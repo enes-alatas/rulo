@@ -6566,6 +6566,8 @@ textarea {
 }
 button.orb {
   z-index: 1;
+  /* how far hover or focus lifts the circle; its warning dot scales back by it */
+  --orb-lift: 1.9;
   cursor: pointer;
   /* A long press opens the Move to… menu, not Safari's own callout. */
   -webkit-touch-callout: none;
@@ -6584,7 +6586,7 @@ button.orb:focus-visible {
 button.orb:hover,
 button.orb:focus-visible:not([data-returned]) {
   z-index: 5;
-  transform: scale(1.9);
+  transform: scale(var(--orb-lift));
   filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.75)) drop-shadow(0 0 1px rgba(255, 255, 255, 0.25));
 }
 .team-card-loops:has(button.orb:hover) .orb-slot:not(:hover),
@@ -6628,6 +6630,9 @@ button.orb:focus-visible:not([data-returned]) {
 }
 .team-cards.dragging button.orb:hover .orb-peek {
   opacity: 0;
+}
+.team-cards.dragging button.orb:hover .orb-dot {
+  transform: none;
 }
 /* The place a dragged loop left, or one the hub is still moving, held by an
    empty circle until the cards are redrawn. */
@@ -6706,6 +6711,32 @@ button.orb:focus-visible:not([data-returned]) {
 }
 .row-orb .orb-initial {
   font-size: var(--fs-body);
+}
+/* A warning on the circle (#1749): a dot at its upper right, ringed in the
+   page's colour so it reads clear of the rings under it. */
+.orb-dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.row-orb .orb-dot {
+  top: 0;
+  right: 0;
+  width: 8px;
+  height: 8px;
+}
+.orb-dot.warn {
+  background: var(--active);
+}
+/* the lift scales the circle's children too, so the dot scales back about
+   its own centre: the size it is at rest, on the same spot of the ring */
+button.orb:hover .orb-dot,
+button.orb:focus-visible:not([data-returned]) .orb-dot {
+  transform: scale(calc(1 / var(--orb-lift)));
 }
 .orb.calm .orb-initial {
   color: var(--text-muted);

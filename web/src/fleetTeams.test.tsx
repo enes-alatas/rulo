@@ -2,9 +2,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import type { LoopView, Team } from './api'
+import type { CloudScriptState, LoopView, Team } from './api'
 import { FleetTeams, handBack } from './components/FleetTeams'
-import { orbLabel } from './components/LoopOrb'
+import { LoopOrb, orbLabel, RowOrb } from './components/LoopOrb'
 import { LoopTeam } from './components/LoopTeam'
 import Dashboard from './pages/Dashboard'
 import css from './styles.css?raw'
@@ -174,10 +174,10 @@ describe('LoopTeam', () => {
 
 // The page itself, rendered from a seeded cache: what shows before and after
 // the hub answers for its teams.
-function renderPage(teams: Team[] | undefined, role = 'admin') {
+function renderPage(teams: Team[] | undefined, role = 'admin', fleet: LoopView[] = loops) {
   const client = new QueryClient()
   client.setQueryData(['session'], { role })
-  client.setQueryData(['loops'], loops)
+  client.setQueryData(['loops'], fleet)
   if (teams) client.setQueryData(['teams'], teams)
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
@@ -295,10 +295,67 @@ describe('handBack', () => {
 
   it('is skipped by every focus lift of a circle but the outline', () => {
     const lifts = css.match(/button\.orb:focus-visible[^,{]*/g) ?? []
-    // the outline, then the lift, the initial and the peek
-    expect(lifts).toHaveLength(4)
+    // the outline, then the lift, the initial, the peek and the warning dot
+    expect(lifts).toHaveLength(5)
     expect(lifts.filter((sel) => !sel.includes(':not([data-returned])'))).toEqual([
       'button.orb:focus-visible ',
     ])
+  })
+
+  it('is undone under a drag for everything the hover changes inside a circle', () => {
+    const changed = (prefix: string) =>
+      new Set([...css.matchAll(new RegExp(prefix + 'button\\.orb:hover (\\.[\\w-]+)', 'g'))].map((m) => m[1]))
+    const hovered = changed('(?<!dragging )')
+    // the initial, the peek and the warning dot
+    expect(hovered.size).toBe(3)
+    expect(changed('\\.team-cards\\.dragging ')).toEqual(hovered)
+  })
+})
+
+// A cloud loop whose setup script is out of date (#1749): a dot on its
+// circle, on the card and on its Fleet row, and none for current or
+// unheard.
+describe("the setup script's warning dot", () => {
+  const cloud = (cloud_script_state?: CloudScriptState) =>
+    loop({ name: 'aster', team: 'docs', runtime: 'cloud', cloud_script_state })
+  const card = (l: LoopView) =>
+    renderToStaticMarkup(
+      <MemoryRouter>
+        <LoopOrb loop={l} spentToday={1} onOpen={() => {}} />
+      </MemoryRouter>,
+    )
+  const row = (l: LoopView) => renderToStaticMarkup(<RowOrb loop={l} spentToday={1} marksScript />)
+
+  it('marks an outdated script on the circle, saying what and where', () => {
+    for (const html of [card(cloud('outdated')), row(cloud('outdated'))]) {
+      expect(html).toContain(
+        '<span class="orb-dot warn" title="Setup script out of date: see Setup on the loop&#x27;s page"></span>',
+      )
+    }
+    expect(card(cloud('outdated'))).toContain(', setup script out of date"')
+  })
+
+  it('marks nothing for a current or unheard script, or a loop that is not cloud', () => {
+    for (const l of [cloud('current'), cloud('unheard'), loop({ name: 'aster' })]) {
+      expect(card(l)).not.toContain('orb-dot')
+      expect(row(l)).not.toContain('orb-dot')
+    }
+  })
+
+  it('marks it only on the Fleet list, which also says it in the row', () => {
+    // the loop's page and its chat rows share the row circle, but not the dot
+    expect(renderToStaticMarkup(<RowOrb loop={cloud('outdated')} spentToday={1} />)).not.toContain('orb-dot')
+    const stored = new Map([['spool.fleet.layout', 'list']])
+    vi.stubGlobal('localStorage', { getItem: (k: string) => stored.get(k) ?? null, setItem: () => {} })
+    try {
+      const html = renderPage([docs], 'admin', [cloud('outdated')])
+      expect(html).toContain('class="orb-dot warn"')
+      expect(html).toContain(
+        '<span class="loop-name">aster</span><span class="sr-only">, setup script out of date</span>',
+      )
+      expect(renderPage([docs], 'admin', [cloud('current')])).not.toContain('setup script out of date')
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })
