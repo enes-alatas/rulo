@@ -65,6 +65,10 @@ export interface LoopView {
   // Set on a cloud loop while its environment's allowlist isn't confirmed
   // on its setup view (ADR-0061): a warning, never a hold.
   cloud_allowlist_unconfirmed?: boolean
+  // A cloud loop's setup script against the one the hub serves now, as the
+  // setup view's script_state reads it: `current`, `outdated` or `unheard`.
+  // Absent on any other loop (#1748).
+  cloud_script_state?: CloudScriptState
   // A cloud loop's GitHub repo, owner/name, its branch, the further repos
   // its sessions attach, and its claude.ai environment (ADR-0061); '' and
   // [] on any other loop, or until they are set. Changed only while the

@@ -13,7 +13,7 @@ import { RowOrb } from '../components/LoopOrb'
 import { FleetColumns } from '../components/FleetColumns'
 import { undeliveredNote } from '../messages'
 import { workstationNote } from '../workstation'
-import { unnamedCloudHold, useCloudSettings } from '../cloudLoop'
+import { loopScriptOutdated, unnamedCloudHold, useCloudSettings } from '../cloudLoop'
 import { useEffect, useState } from 'react'
 import { cappedBy } from '../dailyCap'
 import { loopPlanCapped } from '../planCap'
@@ -67,9 +67,12 @@ function FleetRow({
   const cappedNext = planCapped || !!loop.daily_cap_reached
   return (
     <Link to={`/loops/${loop.name}`} className="fleet-row">
-      <RowOrb loop={loop} spentToday={spentToday} />
+      <RowOrb loop={loop} spentToday={spentToday} marksScript />
       <div className="identity">
         <span className="loop-name">{loop.name}</span>
+        {/* The circle is only a picture, so its dot's words go to the row's
+            name too, as the card's circle says them in its label (#1749). */}
+        {loopScriptOutdated(loop) && <span className="sr-only">, setup script out of date</span>}
         {/* One row, so every loop's row is the same height whatever its
             mission says; the hover and the loop's page have the whole of it
             (#752). */}

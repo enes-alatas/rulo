@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import type { LoopView } from '../api'
 import { formatUsd, inTurn, nextWake, spendShare } from '../format'
 import { problemLine } from '../health'
+import { loopScriptOutdated, SCRIPT_OUTDATED_TITLE } from '../cloudLoop'
 import { needsYou } from '../teams'
 import { OrbControls } from './LoopControls'
 import { useMinuteClock } from './PlanUsage'
@@ -98,8 +99,18 @@ function Rings({ loop, spentToday, big }: { loop: LoopView; spentToday: number; 
 
 // The circle at the head of the loop's row in the Fleet list (#1484): the
 // same rings and initial as its card's circle, smaller, and only a picture;
-// the row is the link.
-export function RowOrb({ loop, spentToday }: { loop: LoopView; spentToday: number }) {
+// the row is the link. Only the Fleet list's rows mark an outdated setup
+// script; the loop's own page and its chat rows say it in words, or not at
+// all (#1749).
+export function RowOrb({
+  loop,
+  spentToday,
+  marksScript = false,
+}: {
+  loop: LoopView
+  spentToday: number
+  marksScript?: boolean
+}) {
   const fault = needsYou(loop)
   return (
     <span
@@ -108,8 +119,17 @@ export function RowOrb({ loop, spentToday }: { loop: LoopView; spentToday: numbe
     >
       <Rings loop={loop} spentToday={spentToday} big={false} />
       <span className="orb-initial">{loop.name.charAt(0).toUpperCase()}</span>
+      {marksScript && <ScriptDot loop={loop} />}
     </span>
   )
+}
+
+// A warning dot on a cloud loop's circle while its environment runs an
+// older setup script (#1749): a warning, never a hold, so not the red halo.
+// Its hover names what's wrong and where to fix it.
+function ScriptDot({ loop }: { loop: LoopView }) {
+  if (!loopScriptOutdated(loop)) return null
+  return <span className="orb-dot warn" title={SCRIPT_OUTDATED_TITLE} />
 }
 
 // The circle in its team's card: the loop's initial, and on hover or focus its
@@ -139,7 +159,7 @@ export function LoopOrb({
       type="button"
       className={`orb${fault ? ' fault' : ''}${!fault && !inTurn(loop.state) ? ' calm' : ''}`}
       style={{ width: ORB, height: ORB }}
-      aria-label={`${loop.name}: ${orbLabel(loop)}${loop.undelivered > 0 ? `, ${loop.undelivered} undelivered` : ''}`}
+      aria-label={`${loop.name}: ${orbLabel(loop)}${loop.undelivered > 0 ? `, ${loop.undelivered} undelivered` : ''}${loopScriptOutdated(loop) ? ', setup script out of date' : ''}`}
       aria-haspopup={onMenu ? 'menu' : undefined}
       aria-keyshortcuts={onMenu ? 'Shift+F10' : undefined}
       onClick={() => {
@@ -169,6 +189,7 @@ export function LoopOrb({
       <span className="orb-initial" aria-hidden>
         {loop.name.charAt(0).toUpperCase()}
       </span>
+      <ScriptDot loop={loop} />
       <span className="orb-peek" aria-hidden>
         <span className="orb-name">{loop.name}</span>
         <span className={`orb-state${fault ? ' fault' : ''}`}>{orbLabel(loop)}</span>

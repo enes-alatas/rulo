@@ -135,6 +135,15 @@ export function killQuestion(loop: Pick<LoopView, 'name' | 'cloud_turn'>, now: n
   )
 }
 
+// Whether a cloud loop's environment runs an older setup script, from the
+// loop list (#1748), for the Fleet page's warning dot (#1749).
+export function loopScriptOutdated(loop: Pick<LoopView, 'cloud_script_state'>): boolean {
+  return loop.cloud_script_state === 'outdated'
+}
+
+// The dot's hover: what the loop's page says, and where to fix it.
+export const SCRIPT_OUTDATED_TITLE = "Setup script out of date: see Setup on the loop's page"
+
 // Whether the loop's environment runs an older setup script than the one
 // the hub serves (#1412). A warning, never a hold: the older script still
 // runs turns. False with no script to offer in its place.
