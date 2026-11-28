@@ -173,11 +173,9 @@ func (server *Server) cloudLoopSetup(ctx context.Context, loopRecord *store.Loop
 		if view.Script, err = server.CloudHooks.SetupScript(address + "/mcp"); err != nil {
 			return view, err
 		}
-		digest, err := server.CloudHooks.ScriptDigest(address + "/mcp")
-		if err != nil {
+		if view.ScriptState, err = server.cloudLoopScriptState(ctx, loopRecord); err != nil {
 			return view, err
 		}
-		view.ScriptState = cloudScriptState(loopRecord.CloudScriptDigest, digest)
 		if parsed, err := url.Parse(address); err == nil {
 			view.SecretHost = parsed.Host
 		}
@@ -409,6 +407,21 @@ const (
 	cloudScriptOutdated = "outdated"
 	cloudScriptUnheard  = "unheard"
 )
+
+// cloudLoopScriptState is whether the loop's environment runs the setup
+// script the hub serves now: unheard while the hub serves none, as with no
+// public address. It reads only the store and the hub's settings.
+func (server *Server) cloudLoopScriptState(ctx context.Context, loopRecord *store.Loop) (string, error) {
+	address, err := server.storedCloudAddress(ctx)
+	if err != nil || address == "" || server.CloudHooks == nil {
+		return cloudScriptUnheard, err
+	}
+	digest, err := server.CloudHooks.ScriptDigest(address + "/mcp")
+	if err != nil {
+		return cloudScriptUnheard, err
+	}
+	return cloudScriptState(loopRecord.CloudScriptDigest, digest), nil
+}
 
 // cloudScriptState compares the digest a loop's environment last reported,
 // "" for none yet, with the digest of the script the hub serves now.
