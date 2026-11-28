@@ -118,7 +118,7 @@ keys file (see Back up and restore), not in shell history or a ticket.
 
 The rest of this page builds this:
 
-{{< diagram name="service" alt="How a hub runs as a service. On the internet are your browser and the cloud sessions your cloud loops run in. The server's firewall lets in only SSH, 80 and 443. A TLS proxy, Caddy, nginx or another, holds 443 with the certificate for your name and is the browser's only way in. It forwards to the hub on loopback: the control room on 127.0.0.1:8080 and, when the cloud listener shares the control room's name, the cloud paths (/mcp, /mcp/check/ and /hooks) to the cloud listener on 127.0.0.1:8090. The loop listener binds the Docker bridge, 172.17.0.1:8081 by default, and docker loops reach it through the egress proxy, in on docker0. No hub port faces the network." >}}
+{{< diagram name="service" alt="How a hub runs as a service. On the internet are your browser and the cloud sessions your cloud loops run in. The server's firewall lets in only SSH, 80 and 443. A TLS proxy, Caddy, nginx or another, holds 443 with the certificate for your name and is the browser's only way in. It forwards to the hub on loopback: the control room on 127.0.0.1:8080 and, when the cloud listener shares the control room's name, the cloud paths (/mcp, /mcp/check/, /hooks, /hooks/attach and /manage/mcp) to the cloud listener on 127.0.0.1:8090. The loop listener binds the Docker bridge, 172.17.0.1:8081 by default, and docker loops reach it through the egress proxy, in on docker0. No hub port faces the network." >}}
 
 Your browser always comes in through the TLS proxy. A cloud loop has
 another way in: a tunnel, such as a Tailscale Funnel, can carry it
@@ -198,14 +198,14 @@ machine.
 ## The cloud listener on the control room's name
 
 A host that already serves the control room through Caddy can make the
-cloud listener public on the same name, with no tunnel. Route the cloud
-listener's three paths to its port, 8090 unless you changed it, and
+cloud listener public on the same name, with no tunnel. Route every path
+the cloud listener serves to its port, 8090 unless you changed it, and
 everything else to the control room. This replaces the site block in
 [TLS with Caddy](#tls-with-caddy):
 
 ```caddyfile
 spool.example.com {
-	@cloud path /mcp /mcp/check/* /hooks
+	@cloud path /mcp /mcp/check/* /hooks /hooks/attach /manage/mcp
 	handle @cloud {
 		reverse_proxy 127.0.0.1:8090
 	}
@@ -216,8 +216,14 @@ spool.example.com {
 ```
 
 Reload Caddy, and paste `https://spool.example.com` as the Public address.
-The control room serves none of those paths, so routing them away takes
-nothing from it. The trade-off: the cloud listener then shares the control
+A path left off the list reaches the control room instead, and the
+address check doesn't notice: it requests only `/mcp/check/`. Before
+v0.9.0 the guide's list stopped at `/hooks`, so a cloud loop's file never
+arrived. If your block is older, add `/hooks/attach /manage/mcp` and
+reload Caddy. Check the block after each upgrade against this page at the
+new release. The control room serves `/manage/mcp` too, to the same
+tokens, and none of the other paths, so routing them away takes nothing
+from it. The trade-off: the cloud listener then shares the control
 room's origin. The internet reaches both on one name, and a browser sends
 the control room's cookie along to the cloud paths, which ignore it. Give
 the cloud listener a name of its own, a second site block with only the
