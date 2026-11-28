@@ -18,7 +18,9 @@ import (
 // a script from before scripts sent a digest reads as outdated, and so
 // does one under an older script, after an upgrade that changed it: the
 // view carries the new script to paste, and the loop keeps taking turns,
-// since an older script still runs them.
+// since an older script still runs them. The loop list says the same of
+// each cloud loop, for the Fleet page to mark it, and nothing of any other
+// loop (#1748).
 func TestACloudLoopsSetupViewSaysWhenItsScriptIsOutOfDate(t *testing.T) {
 	t.Parallel()
 	hub := startCloudHub(t, "cirrus")
@@ -38,11 +40,38 @@ func TestACloudLoopsSetupViewSaysWhenItsScriptIsOutOfDate(t *testing.T) {
 		}
 	}
 
+	listed := func(name string) string {
+		t.Helper()
+		var loops []struct {
+			Name             string `json:"name"`
+			CloudScriptState string `json:"cloud_script_state"`
+		}
+		hub.mustJSON("GET", "/api/loops", nil, &loops)
+		for _, listedLoop := range loops {
+			if listedLoop.Name == name {
+				return listedLoop.CloudScriptState
+			}
+		}
+		t.Fatalf("the loop list has no %s", name)
+		return ""
+	}
+	listedAs := func(want string) {
+		t.Helper()
+		if got := listed("cirrus"); got != want {
+			t.Errorf("the loop list's cloud_script_state for cirrus = %q, want %q", got, want)
+		}
+	}
+
 	// the harness's check ran under the script the hub serves now
 	var view cloudLoopSetup
 	hub.mustJSON("GET", "/api/loops/cirrus/cloud/setup", nil, &view)
 	if view.ScriptState != "current" {
 		t.Errorf("after a check under the current script, script_state = %q, want current", view.ScriptState)
+	}
+	listedAs("current")
+	hub.createLoop("stratus", nil)
+	if got := listed("stratus"); got != "" {
+		t.Errorf("a loop on the hub's machine lists cloud_script_state %q, want none", got)
 	}
 
 	// a script from before this change sends no digest
@@ -54,6 +83,7 @@ func TestACloudLoopsSetupViewSaysWhenItsScriptIsOutOfDate(t *testing.T) {
 	if view = checkCloudLoop(t, hub, "cirrus"); view.ScriptState != "outdated" || view.Script != current {
 		t.Errorf("under a script that reports no digest: script_state %q, want outdated with the current script", view.ScriptState)
 	}
+	listedAs("outdated")
 	if view.Check == nil || view.Check.State != "ok" {
 		t.Errorf("the check under that script = %+v, want a pass: the script only warns", view.Check)
 	}
@@ -63,6 +93,7 @@ func TestACloudLoopsSetupViewSaysWhenItsScriptIsOutOfDate(t *testing.T) {
 	if view = checkCloudLoop(t, hub, "cirrus"); view.ScriptState != "current" {
 		t.Errorf("after pasting the current script again, script_state = %q, want current", view.ScriptState)
 	}
+	listedAs("current")
 
 	// an older script, as after an upgrade that changed it, sends its own
 	writeSetup(strings.Replace(current, digest, strings.Repeat("0", 63)+"1", 1))
@@ -75,6 +106,7 @@ func TestACloudLoopsSetupViewSaysWhenItsScriptIsOutOfDate(t *testing.T) {
 	if view.ScriptState != "outdated" || view.Script != current {
 		t.Errorf("under an older script: script_state %q, want outdated with the current script", view.ScriptState)
 	}
+	listedAs("outdated")
 	for _, step := range view.Steps {
 		if step == "check" {
 			t.Errorf("an outdated script held the loop: steps %v", view.Steps)

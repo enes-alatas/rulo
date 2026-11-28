@@ -609,6 +609,11 @@ type loopView struct {
 	// environment: the hub's egress allowlist doesn't bind the loop, only
 	// what its environment allows (ADR-0061).
 	CloudAllowlistUnconfirmed bool `json:"cloud_allowlist_unconfirmed,omitempty"`
+	// CloudScriptState is a cloud loop's setup script state, as its setup
+	// view's script_state says it: current, outdated or unheard (#1748).
+	// It is worked out from what the hub records, with no call out. Absent
+	// on any other loop.
+	CloudScriptState string `json:"cloud_script_state,omitempty"`
 	// Langfuse is "unsupported" on a cloud loop, which runs on Anthropic's
 	// machines and can't reach the operator's Langfuse, so it exports no
 	// traces whatever the settings say (ADR-0064). Absent on any other loop:
@@ -745,6 +750,11 @@ func (server *Server) view(ctx context.Context, loopRecord *store.Loop) *loopVie
 	}
 	if loopRecord.Runtime == store.RuntimeCloud {
 		out.CloudAllowlistUnconfirmed = server.cloudLoopAllowlistUnconfirmed(ctx, loopRecord)
+		if state, err := server.cloudLoopScriptState(ctx, loopRecord); err == nil {
+			out.CloudScriptState = state
+		} else {
+			server.Log.Warn("cloud loop's setup script state", "loop", loopRecord.Name, "err", err)
+		}
 		out.Langfuse = langfuseUnsupported
 	}
 	if failures, err := server.Store.Messages().UnresolvedSendFailures(ctx, loopRecord.ID); err == nil {
