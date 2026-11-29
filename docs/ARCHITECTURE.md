@@ -294,7 +294,10 @@ or a body that is not `application/json` for the rest. On the loop listener
 requesting loop's own token. On the cloud listener `/mcp` requires a cloud
 loop's own token and refuses every other loop's, and the address check
 `GET /mcp/check/<value>` asks for none: it answers 204 only for a value the
-hub issued in the last minute, once, and 404 otherwise (ADR-0056). Those
+hub issued in the last minute, once, and 404 otherwise (ADR-0056). The
+same check probes `/mcp`, `/hooks` and `/hooks/attach` with
+`?spool_check=<value>`, which answers 204 for an issued value before any
+bound or token, and is ignored otherwise (#1760). Those
 three and the address check aside nothing is unauthenticated, and neither
 credential is ever handed to the other's audience. The *management MCP*,
 `/manage/mcp` on the operator and cloud listeners, takes a management token

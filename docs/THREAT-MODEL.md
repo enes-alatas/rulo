@@ -444,6 +444,12 @@ agent's management MCP calls (ADR-0067); and the hub's own address check
   once, and 404 for anything else. Values are 130 bits from
   `crypto/rand`, the hub keeps only their SHA-256, and the set is capped,
   so nothing an outsider sends grows it.
+  The same check asks for `/mcp`, `/hooks` and `/hooks/attach` with
+  `?spool_check=<value>` (#1760). An issued value answers 204 before any
+  bound, token or body is read; any other value, or a spent one, leaves
+  the request exactly as it would be without it. Only the cloud listener
+  spends a value, and a failed probe's detail quotes only the status and
+  Content-Type of what answered, never its body or another header.
   `/hooks` is where a cloud session's hooks post its id and each turn
   (ADR-0059). It takes a cloud loop's token alone, as `/mcp` does.
   `/manage/mcp` is the management MCP (ADR-0067, #1404). It takes a

@@ -13,6 +13,7 @@ import (
 	"net/http/httptrace"
 	"net/netip"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -79,6 +80,10 @@ const (
 	// CloudStageOtherServer: something answered, but not this hub's
 	// listener with the value it issued.
 	CloudStageOtherServer = "other_server"
+	// CloudStageRoute: the listener answered the check, but the address
+	// sends one of its other paths elsewhere, such as to the control room.
+	// The detail names the path (#1760).
+	CloudStageRoute = "route"
 	// CloudStageSession: the hub's own check passed, but a cloud session
 	// never reached the hub at the address. It is the session's verdict,
 	// so only a check the operator asks for clears it (ADR-0056).
@@ -441,11 +446,61 @@ func (server *Server) checkCloudAddress(ctx context.Context, address string) Clo
 		result.Detail = fmt.Sprintf("the address answered %d, not this hub's cloud listener", resp.StatusCode)
 		return result
 	}
+	for _, route := range cloudRoutes {
+		if !route.probed {
+			continue
+		}
+		if detail := server.probeCloudRoute(ctx, address, route); detail != "" {
+			result.Stage, result.Detail = CloudStageRoute, detail
+			return result
+		}
+	}
 	result.State = CloudCheckOK
 	if privateRoute(reached) {
 		result.Route = CloudRoutePrivate
 	}
 	return result
+}
+
+// routeAnswerTypeMax bounds the Content-Type a route check's detail
+// quotes, in runes.
+const routeAnswerTypeMax = 80
+
+// probeCloudRoute asks address for route's path with a fresh value, which
+// only this hub's cloud listener answers 204 to, and says what to change
+// when it doesn't: "" when it did. The probe sends no body, token, cookie
+// or loop data, and the detail quotes only the status and Content-Type of
+// what came back, never its body or another header: a control room's page
+// comes with headers of its own (#1760).
+func (server *Server) probeCloudRoute(ctx context.Context, address string, route cloudRoute) string {
+	ctx, cancel := context.WithTimeout(ctx, cloudCheckTimeout)
+	defer cancel()
+	probe := address + route.path + "?" + url.Values{routeCheckParam: {server.IssueCloudCheck()}}.Encode()
+	req, err := http.NewRequestWithContext(ctx, route.method, probe, nil)
+	if err != nil {
+		return roomtext.Plain(fmt.Sprintf("the route check for %s couldn't be sent: %v", route.path, err))
+	}
+	fix := fmt.Sprintf("Route %s to the cloud listener's port, as /mcp/check/ is.", route.path)
+	resp, err := cloudCheckClient.Do(req)
+	if err != nil {
+		_, detail := cloudCheckFailure(err)
+		return roomtext.Plain(fmt.Sprintf("the public address didn't answer for %s: %s. %s", route.path, detail, fix))
+	}
+	defer resp.Body.Close()
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4<<10))
+	if resp.StatusCode == http.StatusNoContent {
+		return ""
+	}
+	answer := strconv.Itoa(resp.StatusCode)
+	if contentType := []rune(resp.Header.Get("Content-Type")); len(contentType) > 0 {
+		// whatever answered chose the header, so it is cut to a length
+		if len(contentType) > routeAnswerTypeMax {
+			contentType = append(contentType[:routeAnswerTypeMax], '…')
+		}
+		answer += " " + string(contentType)
+	}
+	return roomtext.Plain(fmt.Sprintf("the public address doesn't send %s to this hub's cloud listener: it answered %s. %s",
+		route.path, answer, fix))
 }
 
 // cgnat is the shared address space of RFC 6598, which tailnets number

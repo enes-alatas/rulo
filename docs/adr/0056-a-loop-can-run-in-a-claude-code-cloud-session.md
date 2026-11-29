@@ -1,6 +1,6 @@
 # ADR-0056: A loop can run in a Claude Code cloud session, beside contained loops
 
-Date: 2026-10-15 · Status: accepted (operator decision of 2026-10-15 on #859, accepting it as written; operator direction of 2026-10-15 on #758: build it, in a mixed hub, on the undocumented read-back if that is noted, without OpenTelemetry; and of 2026-10-15 on #859: the egress allowlist is the hub's own); superseded in part by ADR-0073: item 2's *Attachments*, for a file a cloud loop sends · Amended: 2026-10-15 (items 2, 3, 5, 6, 7 and 9: the API check, #861; operator decision of 2026-10-15 on #872: cloud turns report their cost); 2026-10-16 (item 4: the page switches the listener on, #864; item 6: what holds a cloud loop, and the cloud_address symptom, #864; item 6: the sign-in is the CLI's own login, #864); 2026-10-17 (item 5: the ingress-credentials probe — no copyable token found, but private-key material is shell-reachable and its scope untested; operator decision of 2026-10-18 on #919: ship as one trust domain, #866); 2026-10-18 (item 6: the account is the hub's Claude login, and how it refreshes, ADR-0058, #928); 2026-10-19 (item 6: a hub with no `claude` signs in with the workstation image's, #952); 2026-10-24 (item 6: what green means, and the session's verdict, #1093); 2026-11-08 (item 4: the cloud listener serves the management MCP, ADR-0067, #1404) · Relates to: ADR-0017, ADR-0018, ADR-0022, ADR-0026, ADR-0028, ADR-0030, ADR-0037, ADR-0039, ADR-0044, ADR-0046, ADR-0047, ADR-0053
+Date: 2026-10-15 · Status: accepted (operator decision of 2026-10-15 on #859, accepting it as written; operator direction of 2026-10-15 on #758: build it, in a mixed hub, on the undocumented read-back if that is noted, without OpenTelemetry; and of 2026-10-15 on #859: the egress allowlist is the hub's own); superseded in part by ADR-0073: item 2's *Attachments*, for a file a cloud loop sends · Amended: 2026-10-15 (items 2, 3, 5, 6, 7 and 9: the API check, #861; operator decision of 2026-10-15 on #872: cloud turns report their cost); 2026-10-16 (item 4: the page switches the listener on, #864; item 6: what holds a cloud loop, and the cloud_address symptom, #864; item 6: the sign-in is the CLI's own login, #864); 2026-10-17 (item 5: the ingress-credentials probe — no copyable token found, but private-key material is shell-reachable and its scope untested; operator decision of 2026-10-18 on #919: ship as one trust domain, #866); 2026-10-18 (item 6: the account is the hub's Claude login, and how it refreshes, ADR-0058, #928); 2026-10-19 (item 6: a hub with no `claude` signs in with the workstation image's, #952); 2026-10-24 (item 6: what green means, and the session's verdict, #1093); 2026-11-08 (item 4: the cloud listener serves the management MCP, ADR-0067, #1404); 2026-11-29 (items 4 and 6: the address check asks for every path, #1760; operator decision of 2026-11-30 on #1760) · Relates to: ADR-0017, ADR-0018, ADR-0022, ADR-0026, ADR-0028, ADR-0030, ADR-0037, ADR-0039, ADR-0044, ADR-0046, ADR-0047, ADR-0053
 
 ## Context
 
@@ -166,6 +166,20 @@ the bar for setup: it has to be really simple.
      nothing. Each value is at least 128 bits from `crypto/rand`, and
      the set of issued values is capped, so the answer is no oracle and
      nothing an outsider sends grows the set.
+
+     **Amendment (2026-11-29, #1760): the route check's probes.** The
+     address check of item 6 also asks for each other path the listener
+     serves, `/mcp`, `/hooks` and `/hooks/attach`, as
+     `<path>?spool_check=<value>`, with a value from the same set. A
+     value the hub issued answers 204, once, before the listener's
+     bounds, any token or any body is read: the answer reads only the
+     URL's query and writes no body. A value it didn't issue, or has
+     spent, changes nothing, so the request goes on exactly as it would
+     without one, and an outsider learns nothing it didn't from
+     `/mcp/check/`. Only the cloud listener spends a value; the operator
+     listener never does, so a path a proxy sends there can't pass. The
+     management MCP isn't probed: the operator listener serves it to
+     the same tokens, so a proxy that routes it there works.
    - It is not the loop listener made public. ADR-0039 binds that one to
      the docker bridge for workstations, and it carries the brokered
      servers.
@@ -431,6 +445,18 @@ the bar for setup: it has to be really simple.
       through that address. Green means a cloud session can reach the
       hub; red says what failed (DNS, TLS, a timeout, or a different
       server answering).
+
+      **Amendment (2026-11-29, #1760): every path is checked.** Once
+      `/mcp/check/` answers, the check probes each of the listener's
+      other paths (item 4's #1760 amendment). The first that doesn't
+      answer 204 fails the check at a stage of its own, `route`. Its
+      detail names the path, the status and Content-Type that came back,
+      and the fix: route that path to the cloud listener's port. It
+      quotes nothing else of the answer, since a misrouted probe gets
+      the control room's page and its headers. A redirect is not
+      followed and counts as not routed. The paths come from the
+      listener's own table, so a path added to it is checked with no
+      second edit.
 
       The address must *stay* this hub's. The environment's proxy hands
       the loop's token to whoever answers for that host, so a hostname
