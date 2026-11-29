@@ -379,6 +379,17 @@ func main() {
 		log.Error("egress hosts", "err", err)
 		os.Exit(1)
 	}
+	// Each team's extra egress hosts, for its docker loops alone (#1737);
+	// the proxy takes them with the fleet's at the first docker wake.
+	teamEgress, err := httpapi.TeamEgressByLoop(context.Background(), db.Teams())
+	if err != nil {
+		log.Error("team egress hosts", "err", err)
+		os.Exit(1)
+	}
+	if err := dockerRuntime.SetTeamEgress(context.Background(), teamEgress); err != nil {
+		log.Error("team egress hosts", "err", err)
+		os.Exit(1)
+	}
 	// The trace relay's settings (ADR-0064), before any loop wakes or is
 	// removed: a proxy that outlived the last hub keeps its tmpfs, and a
 	// removal waits for the relay to forget the loop only once the runtime

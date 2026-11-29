@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -310,10 +311,16 @@ func dialTo(addr string) func(string, string) (net.Conn, error) {
 	}
 }
 
-// The operator's extra hosts reach every loop and move when the file does:
-// the hub adds and removes one without recreating the proxy (#542). The
-// file is re-read when its bytes change, whatever its stamp says, and one
-// that can't be parsed keeps the last good read.
+// loopbackSubnet stands in for the interfaces' answer: every proxy address
+// in these tests is on loopback.
+func loopbackSubnet(netip.Addr) (netip.Prefix, bool) {
+	return netip.MustParsePrefix("127.0.0.0/8"), true
+}
+
+// The operator's extra hosts reach every loop the file names and move when
+// the file does: the hub adds and removes one without recreating the proxy
+// (#542). The file is re-read when its bytes change, whatever its stamp
+// says, and one that can't be parsed keeps the last good read.
 func TestProxyGivesEveryLoopTheFleetEntries(t *testing.T) {
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, "ok")
@@ -329,6 +336,7 @@ func TestProxyGivesEveryLoopTheFleetEntries(t *testing.T) {
 	}
 	proxy := NewProxy(New(nil), NewFleetFile(path, nil), nil)
 	proxy.dial = dialTo(upstream.Listener.Addr().String())
+	proxy.subnet = loopbackSubnet
 	front := httptest.NewServer(proxy)
 	defer front.Close()
 	status := func(target string) int {
@@ -340,7 +348,7 @@ func TestProxyGivesEveryLoopTheFleetEntries(t *testing.T) {
 	if got := status("http://pkg.example/"); got != http.StatusForbidden {
 		t.Fatalf("before the host is added = %d, want 403", got)
 	}
-	write(`{"fleet":["pkg.example"]}`)
+	write(`{"fleet":["pkg.example"],"loops":[{"address":"127.0.0.1","id":"l1"}]}`)
 	if got := status("http://pkg.example/"); got != http.StatusOK {
 		t.Errorf("after the host is added = %d, want 200", got)
 	}
@@ -351,7 +359,7 @@ func TestProxyGivesEveryLoopTheFleetEntries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	write(`{"fleet":["pkg.exampla"]}`)
+	write(`{"fleet":["pkg.exampla"],"loops":[{"address":"127.0.0.1","id":"l1"}]}`)
 	if err := os.Chtimes(path, before.ModTime(), before.ModTime()); err != nil {
 		t.Fatal(err)
 	}
@@ -369,9 +377,68 @@ func TestProxyGivesEveryLoopTheFleetEntries(t *testing.T) {
 	if got := status("http://pkg.exampla/"); got != http.StatusOK {
 		t.Errorf("after an unparseable rewrite = %d, want 200 from the last good read", got)
 	}
-	write(`{}`)
+	write(`{"loops":[{"address":"127.0.0.1","id":"l1"}]}`)
 	if got := status("http://pkg.exampla/"); got != http.StatusForbidden {
 		t.Errorf("after the host is removed = %d, want 403", got)
+	}
+}
+
+// A loop reaches its team's extra hosts and the fleet's; a loop of no team,
+// or of another, doesn't reach the team's; and a request the file names no
+// loop for reaches the proxy's own list alone, the fleet's hosts refused
+// too (#1737). The loop is the proxy address the request came in on, with
+// its sender on that address's subnet.
+func TestProxyGivesALoopItsTeamsHosts(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, "ok")
+	}))
+	defer upstream.Close()
+	path := filepath.Join(t.TempDir(), "fleet.json")
+	file := `{"fleet":["fleet.example"],"loops":[` +
+		`{"address":"127.0.0.1","id":"red-loop","team":["red.example"]},` +
+		`{"address":"127.0.0.2","id":"lone-loop"}]}`
+	if err := os.WriteFile(path, []byte(file), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	proxy := NewProxy(New([]string{"builtin.example"}), NewFleetFile(path, nil), nil)
+	proxy.dial = dialTo(upstream.Listener.Addr().String())
+	proxy.subnet = loopbackSubnet
+	// each front is the proxy's address on one loop's network
+	frontAt := func(address string) string {
+		t.Helper()
+		listener, err := net.Listen("tcp", address+":0")
+		if err != nil {
+			t.Skipf("no loopback address %s here: %v", address, err)
+		}
+		front := httptest.NewUnstartedServer(proxy)
+		front.Listener = listener
+		front.Start()
+		t.Cleanup(front.Close)
+		return front.URL
+	}
+	red, lone, unnamed := frontAt("127.0.0.1"), frontAt("127.0.0.2"), frontAt("127.0.0.3")
+	for _, tc := range []struct {
+		from, name, target string
+		want               int
+	}{
+		{red, "a red loop", "http://red.example/", http.StatusOK},
+		{red, "a red loop", "http://fleet.example/", http.StatusOK},
+		{red, "a red loop", "http://builtin.example/", http.StatusOK},
+		{lone, "a loop of no team", "http://red.example/", http.StatusForbidden},
+		{lone, "a loop of no team", "http://fleet.example/", http.StatusOK},
+		{unnamed, "an address the file doesn't name", "http://fleet.example/", http.StatusForbidden},
+		{unnamed, "an address the file doesn't name", "http://red.example/", http.StatusForbidden},
+		{unnamed, "an address the file doesn't name", "http://builtin.example/", http.StatusOK},
+	} {
+		if resp, _ := viaProxy(t, tc.from, tc.target); resp.StatusCode != tc.want {
+			t.Errorf("%s asking for %s = %d, want %d", tc.name, tc.target, resp.StatusCode, tc.want)
+		}
+	}
+
+	// a sender off the address's subnet is no loop of the file's
+	proxy.subnet = func(netip.Addr) (netip.Prefix, bool) { return netip.MustParsePrefix("10.0.0.0/8"), true }
+	if resp, _ := viaProxy(t, red, "http://red.example/"); resp.StatusCode != http.StatusForbidden {
+		t.Errorf("a sender off the red address's subnet asking for red's host = %d, want 403", resp.StatusCode)
 	}
 }
 

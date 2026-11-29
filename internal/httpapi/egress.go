@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"slices"
 	"time"
@@ -31,6 +32,12 @@ type EgressWall interface {
 	// FleetEgressApplied is when the proxy took the current list, zero when
 	// it hasn't.
 	FleetEgressApplied() time.Time
+	// SetTeamEgress applies each loop's team's extra hosts, by loop ID, to
+	// the proxy, or holds them until there is one (#1737).
+	SetTeamEgress(ctx context.Context, teams map[string][]string) error
+	// TeamEgressApplied is the team hosts, by loop ID, the proxy last
+	// took, and when; zero when it hasn't.
+	TeamEgressApplied() (teams map[string][]string, at time.Time)
 }
 
 // codeEgressHostInvalid refuses an entry the allowlist can't act on, with
@@ -48,20 +55,32 @@ type egressView struct {
 	Flag      []string           `json:"flag,omitzero"` // [] for a hub started with an empty flag
 	ChangedAt int64              `json:"changed_at,omitempty"`
 	AppliedAt int64              `json:"applied_at,omitempty"`
+	// Teams is every team's extra hosts, in the hub's order of its teams,
+	// a team with none among them (ADR-0066, #1737).
+	Teams []teamEgressView `json:"teams"`
+	// TeamsAppliedAt is when the proxy took every loop's team's hosts as
+	// they are stored now, absent while it doesn't hold them: a host
+	// removed, or a loop moved out of a team, whose copy failed keeps the
+	// loop reaching the host until the next wake, and this says so.
+	TeamsAppliedAt int64 `json:"teams_applied_at,omitempty"`
+}
+
+// teamEgressView is one team's extra hosts: its docker loops reach them on
+// top of the built-in list and the hub's.
+type teamEgressView struct {
+	Team      string   `json:"team"`
+	Extra     []string `json:"extra"`
+	ChangedAt int64    `json:"changed_at,omitempty"`
 }
 
 type addEgressHostReq struct {
 	Host string `json:"host"`
+	// Team adds the host to that team's list, "" to the hub's.
+	Team string `json:"team,omitempty"`
 }
 
 func (server *Server) handleGetEgress(w http.ResponseWriter, r *http.Request) {
-	hosts, err := server.egressHosts(r.Context())
-	if err != nil {
-		server.jsonErr(w, 500, "%v", err)
-		return
-	}
-	view := server.egressView(hosts)
-	writeJSON(w, 200, view)
+	server.writeEgressView(w, r)
 }
 
 // handleAddEgressHost adds one host. A port is refused: these routes name
@@ -83,7 +102,7 @@ func (server *Server) handleAddEgressHost(w http.ResponseWriter, r *http.Request
 			"%q: a host without a port; ports are set with `--egress-allow` when the hub starts", req.Host)
 		return
 	}
-	server.changeEgressHosts(w, r, func(hosts []string) []string {
+	server.changeEgressHosts(w, r, req.Team, func(hosts []string) []string {
 		if slices.Contains(hosts, entry) {
 			return hosts
 		}
@@ -91,11 +110,12 @@ func (server *Server) handleAddEgressHost(w http.ResponseWriter, r *http.Request
 	})
 }
 
-// handleRemoveEgressHost removes one entry, as the view lists it. One not
-// on the list changes nothing.
+// handleRemoveEgressHost removes one entry, as the view lists it, from the
+// hub's list or, with ?team=, that team's. One not on the list changes
+// nothing.
 func (server *Server) handleRemoveEgressHost(w http.ResponseWriter, r *http.Request) {
 	entry := r.PathValue("entry")
-	server.changeEgressHosts(w, r, func(hosts []string) []string {
+	server.changeEgressHosts(w, r, r.URL.Query().Get("team"), func(hosts []string) []string {
 		// An entry stored as written goes as written. One with a * stored
 		// before the hub refused it now reads as the domain form (#972), and
 		// removing it must not take that rule in its place.
@@ -107,14 +127,18 @@ func (server *Server) handleRemoveEgressHost(w http.ResponseWriter, r *http.Requ
 	})
 }
 
-// changeEgressHosts stores the list change makes of the current one and
-// applies it. A list that didn't change is neither stored nor applied, so
-// its changed_at stays the moment it last did. A failed apply still answers
-// with the stored list: the proxy takes it at the next wake, and until then
-// the view's applied_at says it hasn't.
-func (server *Server) changeEgressHosts(w http.ResponseWriter, r *http.Request, change func([]string) []string) {
+// changeEgressHosts stores the list change makes of the current one, the
+// hub's or team's, and applies it. A list that didn't change is neither
+// stored nor applied, so its changed_at stays the moment it last did. A
+// failed apply still answers with the stored list: the proxy takes it at
+// the next wake, and until then the view's applied_at says it hasn't.
+func (server *Server) changeEgressHosts(w http.ResponseWriter, r *http.Request, team string, change func([]string) []string) {
 	server.egressMu.Lock()
 	defer server.egressMu.Unlock()
+	if team != "" {
+		server.changeTeamEgressHosts(w, r, team, change)
+		return
+	}
 	hosts, err := server.egressHosts(r.Context())
 	if err != nil {
 		server.jsonErr(w, 500, "%v", err)
@@ -133,7 +157,111 @@ func (server *Server) changeEgressHosts(w http.ResponseWriter, r *http.Request, 
 			}
 		}
 	}
+	server.writeEgressView(w, r)
+}
+
+// changeTeamEgressHosts is changeEgressHosts for team's list; a team the
+// hub doesn't have is 404.
+func (server *Server) changeTeamEgressHosts(w http.ResponseWriter, r *http.Request, team string, change func([]string) []string) {
+	current, err := server.Store.Teams().Get(r.Context(), team)
+	if errors.Is(err, store.ErrNotFound) {
+		server.jsonErrCode(w, 404, codeTeamNotFound, "team %q not found", team)
+		return
+	}
+	if err != nil {
+		server.jsonErr(w, 500, "%v", err)
+		return
+	}
+	next := change(slices.Clone(current.Egress.Hosts))
+	if !slices.Equal(next, current.Egress.Hosts) {
+		hosts := store.EgressHosts{Hosts: next, ChangedAt: time.Now().UnixMilli()}
+		if _, err := server.Store.Teams().Edit(r.Context(), team, store.TeamEdit{Egress: &hosts}); err != nil {
+			server.jsonErr(w, 500, "%v", err)
+			return
+		}
+		server.applyTeamEgress(r.Context())
+	}
+	server.writeEgressView(w, r)
+}
+
+// teamEgressChanged gives the proxy every loop's team's extra hosts as they
+// are stored now: after a team's list changes, and a loop joins, leaves or
+// is made into a team (#1737). A failed apply is logged, and the view's
+// teams_applied_at says it hasn't landed; the proxy takes the hosts at the
+// next wake. The read and the apply sit under egressMu, beside every
+// change of a team's hosts, so a loop's move that read the teams before a
+// host was removed can't copy that host back after the removal's apply.
+func (server *Server) teamEgressChanged(ctx context.Context) {
+	server.egressMu.Lock()
+	defer server.egressMu.Unlock()
+	server.applyTeamEgress(ctx)
+}
+
+// applyTeamEgress is teamEgressChanged for a caller that holds egressMu.
+func (server *Server) applyTeamEgress(ctx context.Context) {
+	if server.Egress == nil {
+		return
+	}
+	teams, err := TeamEgressByLoop(ctx, server.Store.Teams())
+	if err != nil {
+		server.Log.Warn("team egress hosts not read; the proxy keeps what it had", "err", err)
+		return
+	}
+	if err := server.Egress.SetTeamEgress(ctx, teams); err != nil {
+		server.Log.Warn("team egress hosts stored but not yet applied; the next wake retries", "err", err)
+	}
+}
+
+// TeamEgressByLoop is each loop's team's extra hosts, by loop ID: a loop in
+// no team, or in one that opens nothing, is absent.
+func TeamEgressByLoop(ctx context.Context, teams store.TeamStore) (map[string][]string, error) {
+	all, err := teams.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return teamEgressByLoop(all), nil
+}
+
+func teamEgressByLoop(teams []*store.Team) map[string][]string {
+	byLoop := map[string][]string{}
+	for _, team := range teams {
+		if len(team.Egress.Hosts) == 0 {
+			continue
+		}
+		for _, loopID := range team.LoopIDs {
+			byLoop[loopID] = team.Egress.Hosts
+		}
+	}
+	return byLoop
+}
+
+// writeEgressView answers with the hub's extra hosts and every team's.
+func (server *Server) writeEgressView(w http.ResponseWriter, r *http.Request) {
+	hosts, err := server.egressHosts(r.Context())
+	if err != nil {
+		server.jsonErr(w, 500, "%v", err)
+		return
+	}
+	teams, err := server.Store.Teams().List(r.Context())
+	if err != nil {
+		server.jsonErr(w, 500, "%v", err)
+		return
+	}
 	view := server.egressView(hosts)
+	view.Teams = make([]teamEgressView, 0, len(teams))
+	for _, team := range teams {
+		extra := team.Egress.Hosts
+		if extra == nil {
+			extra = []string{}
+		}
+		view.Teams = append(view.Teams, teamEgressView{Team: team.Name, Extra: extra, ChangedAt: team.Egress.ChangedAt})
+	}
+	if view.Enforced {
+		applied, at := server.Egress.TeamEgressApplied()
+		if !at.IsZero() && maps.EqualFunc(applied, teamEgressByLoop(teams), slices.Equal) {
+			view.TeamsAppliedAt = at.UnixMilli()
+		}
+	}
 	writeJSON(w, 200, view)
 }
 

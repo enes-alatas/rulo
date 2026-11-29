@@ -1,6 +1,6 @@
 # ADR-0066: A team is a set of loops with channels and settings of its own
 
-Date: 2026-11-07 · Status: accepted (the operator decided on 2026-11-03 that a team is a native entity, #1289; he accepted this ADR on 2026-11-07, in a direct message to Terra, with item 4 as he set it, recorded on #1397; superseded by ADR-0068: item 1's fleet channel bullet and item 4's `default` team) · Relates to: ADR-0024, ADR-0028, ADR-0032, ADR-0038, ADR-0043, ADR-0048, ADR-0060, ADR-0063 · Amended: 2026-11-09 (item 6: the routes and fields of slice 1, #1410); 2026-11-09 (item 6: the routes and fields of slice 2, #1430); 2026-11-09 (item 6: the fields of fleet rules by scope, #1436); 2026-11-09 (item 7: the control room's teams are on the Fleet page, #1411); 2026-11-09 (item 6: the Claude login by scope, #1440); 2026-11-11 (item 2: a team's loops are on its home channel's chat surface, ADR-0070, #1500); 2026-11-14 (item 6: the hub keeps one order of its teams, #1451); 2026-11-15 (items 3 and 6: a connection attached to a team, #1610)
+Date: 2026-11-07 · Status: accepted (the operator decided on 2026-11-03 that a team is a native entity, #1289; he accepted this ADR on 2026-11-07, in a direct message to Terra, with item 4 as he set it, recorded on #1397; superseded by ADR-0068: item 1's fleet channel bullet and item 4's `default` team) · Relates to: ADR-0024, ADR-0028, ADR-0032, ADR-0038, ADR-0043, ADR-0048, ADR-0060, ADR-0063 · Amended: 2026-11-09 (item 6: the routes and fields of slice 1, #1410); 2026-11-09 (item 6: the routes and fields of slice 2, #1430); 2026-11-09 (item 6: the fields of fleet rules by scope, #1436); 2026-11-09 (item 7: the control room's teams are on the Fleet page, #1411); 2026-11-09 (item 6: the Claude login by scope, #1440); 2026-11-11 (item 2: a team's loops are on its home channel's chat surface, ADR-0070, #1500); 2026-11-14 (item 6: the hub keeps one order of its teams, #1451); 2026-11-15 (items 3 and 6: a connection attached to a team, #1610); 2026-11-29 (item 6: a team's extra egress hosts, #1737)
 
 ## Context
 
@@ -335,6 +335,33 @@ channel, item 1 is amended with it.
      the loop holds a connection shared with its old team". Under a team
      attachment neither holds: a deleted team takes its attachments, and
      a loop that leaves loses them.
+
+   **Amendment (2026-11-29, #1737): the routes and fields of a team's
+   extra egress hosts.** How the one proxy tells a team's loops from the
+   rest is ADR-0028's #1737 amendment, which the operator decided on
+   2026-11-29.
+   - **The routes are the hub's, with a team named.** `POST
+     /api/settings/egress/hosts` takes `team`, absent or `""` meaning the
+     hub's list. `DELETE /api/settings/egress/hosts/{entry}` takes
+     `?team=`. A team's entries follow the hub list's rules: a host
+     without a port, canonical, no IP literal, no one-label domain form.
+     A team the hub doesn't have is 404 `team_not_found`.
+   - **The view.** `GET /api/settings/egress`, and the answer to every
+     change, gains `teams`: one `{team, extra, changed_at}` per team in
+     the hub's order of its teams, a team with no hosts among them with
+     `extra` `[]`, and `teams_applied_at`: when the proxy took every
+     loop's team's hosts as they are stored now, absent while it doesn't
+     hold them. The hub's own list stays `extra`, as before.
+   - **Stored on the team.** A rename carries the hosts and deleting the
+     team deletes them, as item 6 says. An upgrade gives every team none,
+     so every loop reaches what it did.
+   - **A change holds at once.** Adding or removing a team's host, and a
+     loop joining, leaving or being made in a team, rewrites the proxy's
+     file in the request, with no restart. A copy that fails still
+     answers with the stored list, and drops `teams_applied_at` until the
+     next wake's write lands: a host removed, or a loop moved out of a
+     team, stays reachable until then, and the view says so, as the hub
+     list's `applied_at` does.
 
 7. **It ships in slices, as children of #1289,** in this order:
    1. the store and API know a team, and a loop's place in it;

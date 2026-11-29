@@ -375,7 +375,7 @@ func TestProxyRefusesLangfuseWhateverTheAllowlist(t *testing.T) {
 		"langfuse-web":      false,
 		"allowed.example":   true,
 	} {
-		if got := proxy.allows(host, "443"); got != want {
+		if got := proxy.allows(httptest.NewRequest(http.MethodConnect, "http://"+host+":443", nil), host, "443"); got != want {
 			t.Errorf("allows(%q) = %v, want %v", host, got, want)
 		}
 	}

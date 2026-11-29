@@ -47,6 +47,7 @@ case "$*" in
 'network inspect --format '*' spool-egress') sleep 1; echo true ;;
 'network inspect --format '*' spool-egress-loop-'*) echo true spool-ws-x ` + rt.egressContainer() + ` ;;
 *'{{.Id}}'*) echo sha256:1 ;;
+'inspect --format {{json .NetworkSettings.Networks}} '*) echo '` + proxyNetworks(rt, burstLoops()...) + `' ;;
 *'.State'*) echo '{"State":` + tc.state + `,"Image":"sha256:1","Labels":{"` + postureLabel + `":"--cap-drop NET_RAW --network spool-egress-loop-'"${last#spool-ws-}"'","` + egressSpecLabel + `":"` + rt.egressSpecHash("sha256:1") + `"},"Networks":` + tc.networks + `}' ;;
 esac
 `
@@ -95,3 +96,12 @@ esac
 
 // wakeBurst is how many wakes TestABurstOfWakesChecksTheWallOnce makes at once.
 const wakeBurst = 8
+
+// burstLoops are the loops the burst wakes.
+func burstLoops() []string {
+	loopIDs := make([]string, wakeBurst)
+	for i := range loopIDs {
+		loopIDs[i] = fmt.Sprintf("l%d", i)
+	}
+	return loopIDs
+}

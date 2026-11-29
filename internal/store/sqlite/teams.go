@@ -3,7 +3,9 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -16,12 +18,16 @@ import (
 // channels of a team are read from there.
 type teams struct{ db *sql.DB }
 
-const teamCols = `name, description, created_at, COALESCE(home_channel, ''), COALESCE(claude_login, '')`
+const teamCols = `name, description, created_at, COALESCE(home_channel, ''), COALESCE(claude_login, ''), egress_hosts, egress_changed_at`
 
 func scanTeam(row interface{ Scan(...any) error }) (*store.Team, error) {
 	var team store.Team
-	if err := row.Scan(&team.Name, &team.Description, &team.CreatedAt, &team.HomeChannel, &team.ClaudeLogin); err != nil {
+	var hosts string
+	if err := row.Scan(&team.Name, &team.Description, &team.CreatedAt, &team.HomeChannel, &team.ClaudeLogin, &hosts, &team.Egress.ChangedAt); err != nil {
 		return nil, err
+	}
+	if err := json.Unmarshal([]byte(hosts), &team.Egress.Hosts); err != nil {
+		return nil, fmt.Errorf("team %s's egress hosts: %w", team.Name, err)
 	}
 	return &team, nil
 }
@@ -228,6 +234,17 @@ func (table teams) Edit(ctx context.Context, name string, edit store.TeamEdit) (
 	}
 	if edit.ClaudeLogin != nil {
 		sets, args = append(sets, "claude_login=NULLIF(?, '')"), append(args, *edit.ClaudeLogin)
+	}
+	if edit.Egress != nil {
+		hosts := edit.Egress.Hosts
+		if hosts == nil {
+			hosts = []string{}
+		}
+		raw, err := json.Marshal(hosts)
+		if err != nil {
+			return nil, err
+		}
+		sets, args = append(sets, "egress_hosts=?", "egress_changed_at=?"), append(args, string(raw), edit.Egress.ChangedAt)
 	}
 	if len(sets) > 0 {
 		// loops.team and channels.team follow a rename by ON UPDATE CASCADE
