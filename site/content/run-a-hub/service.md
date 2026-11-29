@@ -216,8 +216,9 @@ spool.example.com {
 ```
 
 Reload Caddy, and paste `https://spool.example.com` as the Public address.
-A path left off the list reaches the control room instead, and the
-address check doesn't notice: it requests only `/mcp/check/`. Before
+A path left off the list reaches the control room instead. The address
+check asks the address for each of the cloud listener's paths, so it
+fails at its route stage and names the path to add. Before
 v0.9.0 the guide's list stopped at `/hooks`, so a cloud loop's file never
 arrived. If your block is older, add `/hooks/attach /manage/mcp` and
 reload Caddy. Check the block after each upgrade against this page at the

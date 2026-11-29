@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"io"
 	"net/http"
 	"strings"
 	"sync"
@@ -65,9 +66,14 @@ func CloudHTTPServer(handler http.Handler) *http.Server {
 // carry organisation credentials, and putting them on the internet is a
 // decision of its own.
 func (server *Server) CloudHandler(redacted func(http.Handler) http.Handler) http.Handler {
-	mcpHandler := server.mcpHandler(server.cloudMCPCall)
-	manageHandler := server.manageMCPHandler()
+	routed := cloudRouted{mcp: server.mcpHandler(server.cloudMCPCall), manage: server.manageMCPHandler()}
 	return http.HandlerFunc(func(unredacted http.ResponseWriter, r *http.Request) {
+		// a route check's probe answers before any bound, token or body
+		// read; any other value, or none, goes on as if it were absent
+		if route, ok := cloudRouteOf(r.URL.Path); ok && route.probed && server.redeemRouteCheck(r) {
+			unredacted.WriteHeader(http.StatusNoContent)
+			return
+		}
 		limit := int64(cloudMaxBody)
 		if r.URL.Path == cloudHooksPath {
 			limit = cloudMaxHookBody
@@ -78,32 +84,89 @@ func (server *Server) CloudHandler(redacted func(http.Handler) http.Handler) htt
 		r.Body = http.MaxBytesReader(unredacted, r.Body, limit)
 		r = r.WithContext(context.WithValue(r.Context(), cloudListenerKey{}, true))
 		redacted(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			switch {
-			case r.URL.Path == "/mcp":
-				mcpHandler.ServeHTTP(w, r)
-			case r.URL.Path == manageMCPPath:
-				manageHandler.ServeHTTP(w, r)
-			case r.URL.Path == cloudHooksPath:
-				server.handleCloudHook(w, unredacted, r)
-			case r.URL.Path == cloudAttachPath:
-				server.handleCloudAttach(w, unredacted, r, raw)
-			case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, cloudCheckPrefix):
-				if server.cloudChecks.redeem(strings.TrimPrefix(r.URL.Path, cloudCheckPrefix), time.Now()) {
-					w.WriteHeader(http.StatusNoContent)
-					return
-				}
-				http.NotFound(w, r)
-			default:
-				http.NotFound(w, r)
+			if route, ok := cloudRouteOf(r.URL.Path); ok {
+				route.serve(server, routed, cloudExchange{w: w, unredacted: unredacted, r: r, raw: raw})
+				return
 			}
+			if r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, cloudCheckPrefix) &&
+				server.cloudChecks.redeem(strings.TrimPrefix(r.URL.Path, cloudCheckPrefix), time.Now()) {
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
+			http.NotFound(w, r)
 		})).ServeHTTP(unredacted, r)
 	})
 }
 
+// cloudRoute is one path the cloud listener serves besides the address
+// check's. The address check probes each probed one through the public
+// address (#1760), so a path added here is checked with no second edit.
+type cloudRoute struct {
+	path string
+	// method is the one a session uses on the path, and the probe's.
+	method string
+	// probed is whether the check asks the public address for the path.
+	// The management MCP isn't: the operator listener serves it too, so a
+	// proxy that routes it there works.
+	probed bool
+	serve  func(*Server, cloudRouted, cloudExchange)
+}
+
+// cloudRouted is the handlers CloudHandler builds once for its routes.
+type cloudRouted struct{ mcp, manage http.Handler }
+
+// cloudExchange is one request on a cloud route: w redacts, unredacted is
+// what the hooks' route writes past the redactor on purpose, and raw is
+// the body before the listener's bound.
+type cloudExchange struct {
+	w, unredacted http.ResponseWriter
+	r             *http.Request
+	raw           io.ReadCloser
+}
+
+// cloudRoutes are the cloud listener's paths, the check's aside.
+var cloudRoutes = []cloudRoute{
+	{path: "/mcp", method: http.MethodPost, probed: true, serve: func(_ *Server, routed cloudRouted, exchange cloudExchange) {
+		routed.mcp.ServeHTTP(exchange.w, exchange.r)
+	}},
+	{path: manageMCPPath, method: http.MethodPost, serve: func(_ *Server, routed cloudRouted, exchange cloudExchange) {
+		routed.manage.ServeHTTP(exchange.w, exchange.r)
+	}},
+	{path: cloudHooksPath, method: http.MethodPost, probed: true, serve: func(server *Server, _ cloudRouted, exchange cloudExchange) {
+		server.handleCloudHook(exchange.w, exchange.unredacted, exchange.r)
+	}},
+	{path: cloudAttachPath, method: http.MethodPost, probed: true, serve: func(server *Server, _ cloudRouted, exchange cloudExchange) {
+		server.handleCloudAttach(exchange.w, exchange.unredacted, exchange.r, exchange.raw)
+	}},
+}
+
+func cloudRouteOf(path string) (cloudRoute, bool) {
+	for _, route := range cloudRoutes {
+		if route.path == path {
+			return route, true
+		}
+	}
+	return cloudRoute{}, false
+}
+
+// routeCheckParam carries a route check's value. A query parameter, not a
+// header: a proxy that routes by path keeps the query and may drop a
+// header it doesn't know.
+const routeCheckParam = "spool_check"
+
+// redeemRouteCheck spends the value r carries, reporting whether it was
+// one the hub issued. It reads the URL's query alone: never a form, which
+// would read a body before the listener's bound.
+func (server *Server) redeemRouteCheck(r *http.Request) bool {
+	value := r.URL.Query().Get(routeCheckParam)
+	return value != "" && server.cloudChecks.redeem(value, time.Now())
+}
+
 // IssueCloudCheck returns a fresh address-check value: the hub requests
-// /mcp/check/<value> through its public address, and a 204 proves the
-// request reached this hub. The value answers once, within
-// cloudCheckTTL of being issued.
+// /mcp/check/<value>, or a probed route with it as spool_check, through
+// its public address, and a 204 proves the request reached this hub's
+// cloud listener. The value answers once, within cloudCheckTTL of being
+// issued.
 func (server *Server) IssueCloudCheck() string {
 	return server.cloudChecks.issue(time.Now())
 }
@@ -112,8 +175,9 @@ const (
 	// cloudCheckTTL is how long an issued value answers.
 	cloudCheckTTL = 60 * time.Second
 	// cloudCheckCap is how many values can be outstanding. Only the hub
-	// issues them, one per check, so the cap is never reached in use; it
-	// keeps the set bounded whatever calls IssueCloudCheck.
+	// issues them, one per path a check asks for, four today, so the cap
+	// is never reached in use; it keeps the set bounded whatever calls
+	// IssueCloudCheck.
 	cloudCheckCap = 32
 )
 
