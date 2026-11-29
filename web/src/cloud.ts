@@ -22,7 +22,8 @@ export type Tone = 'ok' | 'warn' | 'bad' | 'todo'
 
 // One stage of the address check, in the order a request meets them: the
 // listener has to be on, the name has to resolve, the address has to take a
-// connection, its certificate has to be good, and this hub has to answer.
+// connection, its certificate has to be good, this hub has to answer, and
+// every path the cloud listener serves has to reach it too (#1767).
 export interface CheckRow {
   key: string
   text: string
@@ -56,6 +57,12 @@ const ROWS: { key: string; text: string; failed: string; stages: CloudCheckStage
     stages: ['tls'],
   },
   { key: 'answer', text: 'this hub answered', failed: 'another server answered', stages: ['other_server'] },
+  {
+    key: 'paths',
+    text: 'every cloud path reaches this hub',
+    failed: 'a path goes elsewhere',
+    stages: ['route'],
+  },
 ]
 
 // What each failing stage asks of the operator.
@@ -68,6 +75,8 @@ const HINT: Record<CloudCheckStage, string> = {
   tls: 'The certificate is not valid for this name. A tunnel serves one for you; a proxy needs its own.',
   other_server:
     'Something answered, but not this hub. Point the tunnel or proxy at the cloud listener’s port.',
+  route:
+    'The address reaches this hub, but sends the path named below somewhere else. Route that path to the cloud listener’s port, as the guide’s proxy block does, then press Check again.',
   session:
     'Make the address reachable from the internet, then press Check again. On Tailscale, run tailscale funnel status to see whether the Funnel is on.',
 }
@@ -75,7 +84,7 @@ const HINT: Record<CloudCheckStage, string> = {
 // The two lines no stage of the hub's own request can say (#1093): it
 // passed over a private route, so the internet is untested, or a cloud
 // session's start never arrived though it passed. Each is a row after
-// the five, since all five passed from this machine.
+// the others, since all of them passed from this machine.
 const SESSION_ROW = {
   key: 'session',
   text: 'a cloud session couldn’t reach this hub at this address, though this machine can',

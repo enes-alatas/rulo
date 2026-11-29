@@ -645,7 +645,17 @@ export interface CloudListenerView {
 // never reached the hub at the address (#1093). It holds until the operator
 // checks again, changes the address or switches the listener.
 export type CloudCheckStage =
-  'listener_off' | 'refused' | 'dns' | 'tls' | 'timeout' | 'unreachable' | 'other_server' | 'session'
+  | 'listener_off'
+  | 'refused'
+  | 'dns'
+  | 'tls'
+  | 'timeout'
+  | 'unreachable'
+  | 'other_server'
+  // this hub answered the address, but the address sends one of the cloud
+  // listener's paths elsewhere; the detail names it (#1760)
+  | 'route'
+  | 'session'
 
 export interface CloudCheck {
   state: 'ok' | 'failed'
