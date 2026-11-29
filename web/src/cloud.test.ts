@@ -39,8 +39,23 @@ describe('checkRows', () => {
       ['connect', 'ok'],
       ['tls', 'bad'],
       ['answer', 'todo'],
+      ['paths', 'todo'],
     ])
     expect(rows[3].hint).toMatch(/certificate/)
+  })
+
+  it('fails a path the address sends elsewhere on a row after this hub answered, and says to route it', () => {
+    const rows = checkRows({ state: 'failed', stage: 'route', checked_at: 0 })
+    expect(rows.map((row) => [row.key, row.tone])).toEqual([
+      ['listener', 'ok'],
+      ['dns', 'ok'],
+      ['connect', 'ok'],
+      ['tls', 'ok'],
+      ['answer', 'ok'],
+      ['paths', 'bad'],
+    ])
+    expect(rows[5].text).toBe('every cloud path reaches this hub')
+    expect(rows[5].hint).toMatch(/Route that path to the cloud listener’s port.*Check again/)
   })
 
   it('names a local :443 proxy when a ts.net certificate fails, and links how to fix it', () => {
@@ -74,7 +89,7 @@ describe('checkRows', () => {
     expect(rows).toEqual([expect.objectContaining({ tone: 'bad', text: 'the check failed (quantum)' })])
   })
 
-  it('puts a session that never arrived on a row of its own, after five passes', () => {
+  it('puts a session that never arrived on a row of its own, after every stage passed', () => {
     const rows = checkRows({ state: 'failed', stage: 'session', checked_at: 0 })
     expect(rows.map((row) => [row.key, row.tone])).toEqual([
       ['listener', 'ok'],
@@ -82,30 +97,33 @@ describe('checkRows', () => {
       ['connect', 'ok'],
       ['tls', 'ok'],
       ['answer', 'ok'],
+      ['paths', 'ok'],
       ['session', 'bad'],
     ])
-    expect(rows[5].text).toBe(
+    expect(rows[6].text).toBe(
       'a cloud session couldn’t reach this hub at this address, though this machine can',
     )
-    expect(rows[5].hint).toMatch(/reachable from the internet.*Check again.*tailscale funnel status/)
+    expect(rows[6].hint).toMatch(/reachable from the internet.*Check again.*tailscale funnel status/)
   })
 
   it('says a pass over a private route is one from this machine, and names the outside test', () => {
     const rows = checkRows({ state: 'ok', route: 'private', checked_at: 0 }, 'https://hub.tail1234.ts.net/')
-    expect(rows.slice(0, 5).every((row) => row.tone === 'ok')).toBe(true)
-    expect(rows[5]).toEqual(
+    expect(rows.slice(0, 6).every((row) => row.tone === 'ok')).toBe(true)
+    expect(rows[6]).toEqual(
       expect.objectContaining({
         key: 'private',
         tone: 'warn',
         text: 'reached over a private route from this machine',
       }),
     )
-    expect(rows[5].hint).toContain('curl -i https://hub.tail1234.ts.net/mcp')
-    expect(rows[5].hint).toContain('401')
+    expect(rows[6].hint).toContain('curl -i https://hub.tail1234.ts.net/mcp')
+    expect(rows[6].hint).toContain('401')
   })
 
-  it('passes every stage when the check passed, and has no rows before one ran', () => {
-    expect(checkRows({ state: 'ok', checked_at: 0 }).every((row) => row.tone === 'ok')).toBe(true)
+  it('passes every stage when the check passed, the paths included, and has no rows before one ran', () => {
+    const rows = checkRows({ state: 'ok', checked_at: 0 })
+    expect(rows.map((row) => row.key)).toContain('paths')
+    expect(rows.every((row) => row.tone === 'ok')).toBe(true)
     expect(checkRows(undefined)).toEqual([])
   })
 })
