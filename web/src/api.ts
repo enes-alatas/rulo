@@ -930,6 +930,20 @@ export interface EgressView {
   // failed or the proxy went away; the next wake copies it.
   changed_at?: number
   applied_at?: number
+  // Every team's own extra hosts, in the hub's order of its teams, a team
+  // with none among them (ADR-0066, #1737): its docker loops reach them on
+  // top of the built-in and the hub's. Absent on a hub from before #1737.
+  teams?: TeamEgress[]
+  // When the proxy took every loop's team hosts as stored now (unix ms),
+  // one stamp for all teams; absent while it doesn't hold them, until the
+  // next docker wake.
+  teams_applied_at?: number
+}
+
+export interface TeamEgress {
+  team: string
+  extra: string[]
+  changed_at?: number
 }
 
 // The Claude plan's usage as the hub last observed it (#647), mirrored from
@@ -2030,8 +2044,16 @@ export const api = {
   // Refused with 400 `egress_host_invalid` and egress.Validate's reason, a
   // port included; a host already on the list, once normalized, changes
   // nothing. Removal takes the entry exactly as listed.
-  addEgressHost: (host: string) =>
-    req<EgressView>('/api/settings/egress/hosts', { method: 'POST', body: JSON.stringify({ host }) }),
-  removeEgressHost: (host: string) =>
-    req<EgressView>(`/api/settings/egress/hosts/${encodeURIComponent(host)}`, { method: 'DELETE' }),
+  // team names a team's own list (#1737), '' the hub's; a team the hub
+  // doesn't have is 404 `team_not_found`.
+  addEgressHost: (host: string, team = '') =>
+    req<EgressView>('/api/settings/egress/hosts', {
+      method: 'POST',
+      body: JSON.stringify({ host, ...(team && { team }) }),
+    }),
+  removeEgressHost: (host: string, team = '') =>
+    req<EgressView>(
+      `/api/settings/egress/hosts/${encodeURIComponent(host)}${team ? `?team=${encodeURIComponent(team)}` : ''}`,
+      { method: 'DELETE' },
+    ),
 }

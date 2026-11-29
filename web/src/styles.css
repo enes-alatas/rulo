@@ -4098,7 +4098,9 @@ textarea {
 .rules-budget {
   margin-bottom: 18px;
 }
-.rules-scopes {
+/* the Egress dialog's scope, the same picker (#1765) */
+.rules-scopes,
+.egress-scopes {
   margin-bottom: 14px;
 }
 /* how much of the injected section is spent — its own meter, deliberately

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError, type EgressView } from '../api'
 import { messageTime } from './MessageKnot'
-import { applying, countHosts, filterHosts } from '../egress'
+import { applying, countHosts, filterHosts, scopeHosts } from '../egress'
 import { Copyable } from './Copyable'
 import { Marked } from './Marked'
 import { DisclosureIcon, PlusIcon } from './Icons'
@@ -100,9 +100,12 @@ function statusLine(view: EgressView): { text: string; tone: 'ok' | 'bad' | 'tod
 // view however long the list grows (#971). The + beside Your hosts opens a
 // dialog of its own on top, and a host it adds shows here, scrolled to and
 // marked.
-function EgressDialog({ onClose }: { onClose: () => void }) {
+export function EgressDialog({ onClose, opensOn = '' }: { onClose: () => void; opensOn?: string }) {
   const qc = useQueryClient()
   const { data } = useEgress()
+  // The list the dialog shows and edits: the hub's (''), or a team's own
+  // (#1765), picked as the fleet rules page picks its scope (ADR-0066).
+  const [scope, setScope] = useState(opensOn)
   // The line on cloud loops shows only on a hub that has one.
   const { data: loops } = useQuery({ queryKey: ['loops'], queryFn: api.loops })
   const hasCloudLoops = loops?.some((l) => l.runtime === 'cloud') ?? false
@@ -114,15 +117,26 @@ function EgressDialog({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState('')
 
   if (!data) return null
-  const extra = filterHosts(data.extra, filter)
-  const filtered = extra.length !== data.extra.length
+  const scopes = ['', ...(data.teams ?? []).map((t) => t.team)]
+  // A team deleted since it was picked falls back to the hub's list.
+  const shown = scopes.includes(scope) ? scope : ''
+  const hosts = scopeHosts(data, shown)
+  const extra = filterHosts(hosts, filter)
+  const filtered = extra.length !== hosts.length
+  const pick = (next: string) => {
+    setScope(next)
+    setFilter('')
+    setAdded('')
+    setError('')
+  }
 
   const remove = async (h: string) => {
-    if (!confirm(`Remove ${h}? Loops lose it within a few seconds, mid-turn included.`)) return
+    const who = shown ? `Team ${shown}'s loops lose` : 'Loops lose'
+    if (!confirm(`Remove ${h}? ${who} it within a few seconds, mid-turn included.`)) return
     setBusy(h)
     setError('')
     try {
-      qc.setQueryData(['egress'], await api.removeEgressHost(h))
+      qc.setQueryData(['egress'], await api.removeEgressHost(h, shown))
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -132,7 +146,23 @@ function EgressDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <StepDialog title="Egress" className="egress-dialog" busy={busy !== ''} onClose={onClose}>
-      <EgressStatus view={data} />
+      {scopes.length > 1 && (
+        <div className="figures-windows egress-scopes" role="group" aria-label="Hosts for">
+          {scopes.map((option) => (
+            <button
+              key={option}
+              type="button"
+              className={`figures-window${option === shown ? ' on' : ''}`}
+              aria-pressed={option === shown}
+              disabled={busy !== ''}
+              onClick={() => pick(option)}
+            >
+              {option || 'All'}
+            </button>
+          ))}
+        </div>
+      )}
+      {shown ? <TeamEgressStatus view={data} team={shown} /> : <EgressStatus view={data} />}
       {error && (
         <div className="form-error" role="alert">
           <Marked text={error} />
@@ -141,9 +171,9 @@ function EgressDialog({ onClose }: { onClose: () => void }) {
 
       <div className="egress-list-head">
         <h3 className="egress-head">
-          Your hosts{' '}
+          {shown ? `Team ${shown}'s hosts` : 'Your hosts'}{' '}
           <span className="egress-count">
-            {filtered ? `${extra.length} of ${data.extra.length}` : data.extra.length}
+            {filtered ? `${extra.length} of ${hosts.length}` : hosts.length}
           </span>
         </h3>
         <button
@@ -156,18 +186,27 @@ function EgressDialog({ onClose }: { onClose: () => void }) {
           <PlusIcon />
         </button>
       </div>
-      {data.extra.length > 0 && (
+      {shown && (
+        <div className="egress-note">
+          Only team {shown}'s docker loops reach these, on top of the hosts under All.
+        </div>
+      )}
+      {hosts.length > 0 && (
         <input
           className="mono egress-filter"
           type="search"
-          aria-label="Filter your hosts"
-          placeholder={`Filter ${plural(data.extra.length, 'host')}`}
+          aria-label={shown ? `Filter team ${shown}'s hosts` : 'Filter your hosts'}
+          placeholder={`Filter ${plural(hosts.length, 'host')}`}
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
         />
       )}
-      {data.extra.length === 0 ? (
-        <div className="egress-none">None yet: a loop reaches the built-in hosts below and nothing else.</div>
+      {hosts.length === 0 ? (
+        <div className="egress-none">
+          {shown
+            ? 'None yet: its loops reach the hosts under All and nothing else.'
+            : 'None yet: a loop reaches the built-in hosts below and nothing else.'}
+        </div>
       ) : extra.length === 0 ? (
         <div className="egress-none">None of yours match.</div>
       ) : (
@@ -181,7 +220,7 @@ function EgressDialog({ onClose }: { onClose: () => void }) {
           ))}
         </div>
       )}
-      {data.flag && (
+      {!shown && data.flag && (
         <div className="egress-note">
           From the command line (<Copyable text="--egress-allow" />
           ): {data.flag.length > 0 ? data.flag.join(', ') : 'empty'}. It seeded this list on first start; the
@@ -222,6 +261,7 @@ function EgressDialog({ onClose }: { onClose: () => void }) {
       )}
       {adding && (
         <AddHostDialog
+          team={shown}
           onClose={() => setAdding(false)}
           onAdded={(h) => {
             setAdding(false)
@@ -250,7 +290,15 @@ function Row({ host, added, children }: { host: string; added: boolean; children
 
 // Adding a host, over the list: what an entry may be, and the hub's reason
 // when it refuses one, kept beside what was typed.
-function AddHostDialog({ onClose, onAdded }: { onClose: () => void; onAdded: (host: string) => void }) {
+function AddHostDialog({
+  team,
+  onClose,
+  onAdded,
+}: {
+  team: string
+  onClose: () => void
+  onAdded: (host: string) => void
+}) {
   const qc = useQueryClient()
   const [host, setHost] = useState('')
   const [error, setError] = useState('')
@@ -261,7 +309,7 @@ function AddHostDialog({ onClose, onAdded }: { onClose: () => void; onAdded: (ho
     setBusy(true)
     setError('')
     try {
-      qc.setQueryData(['egress'], await api.addEgressHost(h))
+      qc.setQueryData(['egress'], await api.addEgressHost(h, team))
       onAdded(h)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -271,7 +319,12 @@ function AddHostDialog({ onClose, onAdded }: { onClose: () => void; onAdded: (ho
   }
 
   return (
-    <StepDialog title="Add a host" className="egress-add-dialog" busy={busy} onClose={onClose}>
+    <StepDialog
+      title={team ? `Add a host for team ${team}` : 'Add a host'}
+      className="egress-add-dialog"
+      busy={busy}
+      onClose={onClose}
+    >
       <form
         className="egress-add"
         onSubmit={(e) => {
@@ -325,6 +378,27 @@ function EgressStatus({ view }: { view: EgressView }) {
   return (
     <div className="egress-status ok">
       Applied to every running docker loop at {messageTime(view.applied_at)}.
+    </div>
+  )
+}
+
+// The same for a team's own list. The hub sends teams_applied_at only while
+// the proxy holds every team's hosts as stored (#1737), so its presence is
+// the whole answer: there is no "on its way" to read from it, and an older
+// stamp is a list the proxy had nothing new to copy for, as a team with no
+// loops has.
+function TeamEgressStatus({ view, team }: { view: EgressView; team: string }) {
+  if (!view.enforced) return <EgressStatus view={view} />
+  if (view.teams_applied_at === undefined)
+    return (
+      <div className="egress-status pending">
+        Not applied yet: the filter doesn't have the teams' hosts. It takes them the next time a docker loop
+        wakes.
+      </div>
+    )
+  return (
+    <div className="egress-status ok">
+      Applied to team {team}'s running docker loops at {messageTime(view.teams_applied_at)}.
     </div>
   )
 }
