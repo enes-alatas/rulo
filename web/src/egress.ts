@@ -13,6 +13,13 @@ export function applying(view?: EgressView): boolean {
   )
 }
 
+// The hosts a scope of the Egress dialog lists: the hub's under All (''),
+// or a team's own, which its loops reach on top of the hub's.
+export function scopeHosts(view: EgressView, scope: string): string[] {
+  if (!scope) return view.extra
+  return view.teams?.find((t) => t.team === scope)?.extra ?? []
+}
+
 // The operator's hosts under the Egress dialog's filter (#971): those whose
 // name contains it, in any case. An empty filter, or one of spaces, keeps
 // them all.
