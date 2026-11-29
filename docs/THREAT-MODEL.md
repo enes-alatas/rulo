@@ -1008,8 +1008,16 @@ the CLI (ADR-0018).
 - **An allowlist, checked before any dial.** The proxy matches host and
   port against a built-in list (`internal/egress/allowlist.go`: Anthropic,
   GitHub, the Go, npm, PyPI and Debian archives) plus the fleet's stored
-  extra hosts, which an admin edits. Entries without a port allow 80 and
-  443 only. IP literals are refused as entries, an IPv4 one in every
+  extra hosts and the loop's team's, which an admin edits. Entries without
+  a port allow 80 and 443 only.
+- **A team's hosts reach its own loops alone** (ADR-0066, #1737). The
+  proxy knows a loop by its own address the request reached, on the
+  loop's network, with the sender on that subnet, as the trace relay
+  does. Its file names every docker loop. A request it names no loop for
+  gets the built-in list and the hub's port alone, not even the fleet's
+  extra hosts. A wake writes the file before the workstation runs and
+  fails if it can't, so a workstation never runs under an entry another
+  loop's network left at a reused address. IP literals are refused as entries, an IPv4 one in every
   spelling a resolver reads (10.0.0.1, 127.1, 0x7f000001); one stored
   before that permits nothing, and the hub warns at boot (#901).
 - **The hub is reachable** on the loop listener's port and no other.

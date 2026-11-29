@@ -1,6 +1,6 @@
 # ADR-0028: Workstation egress runs through an allowlist proxy
 
-Date: 2026-09-20 · Status: accepted · Amends: ADR-0017 (decision 9, "open egress") · Amended 2026-09-20 (decision 3: the hub entry is the MCP listener, #238); 2026-10-01 (consequences: a docker loop behind a loopback listener is refused, #474); 2026-10-01 (decision 3: the loop listener does not refuse a host.docker.internal Host, #508); 2026-10-05 (decision 4: a loop's own entries, keyed by its proxy token, #599); 2026-10-06 (decision 4: the operator's extra hosts are stored and change while the hub runs, #542); 2026-10-06 (decision 4: brokered MCP servers open no host, #622); 2026-10-07 (decision 4: a loop's own entries are removed, #626); 2026-10-08 (decision 5: the wall is ensured at every docker wake, #657); 2026-10-11 (decision 5: a rebuilt proxy image replaces the proxy, #715); 2026-10-16 (decision 1: each workstation has a network of its own, and no NET_RAW, #906); 2026-10-20 (decision 4: `*.example.com` is the domain form, #972); 2026-10-20 (decision 4: a domain form names a domain, not a top-level one, #981)
+Date: 2026-09-20 · Status: accepted · Amends: ADR-0017 (decision 9, "open egress") · Amended 2026-09-20 (decision 3: the hub entry is the MCP listener, #238); 2026-10-01 (consequences: a docker loop behind a loopback listener is refused, #474); 2026-10-01 (decision 3: the loop listener does not refuse a host.docker.internal Host, #508); 2026-10-05 (decision 4: a loop's own entries, keyed by its proxy token, #599); 2026-10-06 (decision 4: the operator's extra hosts are stored and change while the hub runs, #542); 2026-10-06 (decision 4: brokered MCP servers open no host, #622); 2026-10-07 (decision 4: a loop's own entries are removed, #626); 2026-10-08 (decision 5: the wall is ensured at every docker wake, #657); 2026-10-11 (decision 5: a rebuilt proxy image replaces the proxy, #715); 2026-10-16 (decision 1: each workstation has a network of its own, and no NET_RAW, #906); 2026-10-20 (decision 4: `*.example.com` is the domain form, #972); 2026-10-20 (decision 4: a domain form names a domain, not a top-level one, #981); 2026-11-29 (decision 4: a loop is known by the proxy's address on its network, for its team's hosts, #1737)
 
 ## Context
 
@@ -251,6 +251,44 @@ by asking the agent nicely (#193).
    permits nothing at the wall and is left off cloud environments, as a
    stored `*` is: a narrowing, so the operator checks Settings → Egress for
    one.
+
+   **Amendment (2026-11-29, #1737): a loop is known by the proxy's
+   address on its network, for its team's hosts.** #626 asked for the
+   per-loop source to be named before per-loop reach came back. A team's
+   extra egress hosts (ADR-0066) are that source. The operator chose
+   this keying on 2026-11-29, in a direct message to Terra recorded on
+   #1737, after Elliot's security read.
+   - **Keyed on the network, not a token.** Since #906 each workstation
+     sits alone with the proxy on its own loop network, so the proxy's
+     address that a request reaches names the loop. The sender must also
+     be on that address's subnet: the relay's check (ADR-0064), which
+     the allowlist shares. The loop sends nothing new, and its proxy URL
+     still carries no token.
+   - **The proxy's file names every docker loop,** in a team or not, at
+     the proxy's address on its network, with its team's extra hosts.
+   - **Only a loop the file names reaches the operator's extra hosts,**
+     and its team's on top. A request the file names no loop for gets
+     the built-in list and the gateway entry alone. This narrows #542's
+     "Requests with and without a token both get the list" and #626's
+     "every loop gets the same list", which stand as the record of what
+     held until now. The throwaway login check, on the wall's network,
+     needs only Anthropic, which is built in.
+   - **A wake writes the file before the workstation runs.** Once the
+     loop's network is up, the hub rewrites the file whenever an address
+     or a list moved since the last write, and a write that fails, or a
+     file that doesn't name the loop, fails the wake. So a workstation
+     never runs under the entry another loop's network left at a reused
+     address.
+   - **A removed loop network leaves the file.** Destroy rewrites the
+     file once the proxy has left the network.
+   - **A change of a team's hosts, or of a loop's team, rewrites the file
+     at once.** The proxy re-reads it as #542 describes, so no tunnel is
+     cut. A copy that fails is retried at the next wake, and until it
+     lands the egress view's `teams_applied_at` is absent, so a narrowing
+     that hasn't held is seen.
+   - **An older proxy is replaced.** The file format in the proxy's spec
+     changes, so a proxy that would give every request the fleet's hosts,
+     and no loop its team's, is recreated once.
 
 5. **Lifecycle matches the workstation's.** The network and the proxy are
    ensured idempotently before a workstation is provisioned, and the proxy runs

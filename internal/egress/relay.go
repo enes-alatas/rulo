@@ -193,38 +193,51 @@ func (relay *Relay) forward(ctx context.Context, config RelayFile, body []byte, 
 // on another loop's network would arrive on its own, so it is refused
 // rather than taken for the other loop.
 func (relay *Relay) identify(r *http.Request, loops []RelayLoop) (RelayLoop, bool) {
+	addresses := make([]string, len(loops))
+	for i, loop := range loops {
+		addresses[i] = loop.Address
+	}
+	at, ok := identifyLoop(r, addresses, relay.subnet)
+	if !ok {
+		return RelayLoop{}, false
+	}
+	return loops[at], true
+}
+
+// identifyLoop is which of addresses, the proxy's own on each loop
+// network, the request came in on, with its sender on that address's
+// subnet: the relay's way of knowing a loop, which the proxy's allowlist
+// shares (#1737). subnet finds an address's subnet; nil asks the
+// interfaces.
+func identifyLoop(r *http.Request, addresses []string, subnet func(netip.Addr) (netip.Prefix, bool)) (int, bool) {
 	localAddr, _ := r.Context().Value(http.LocalAddrContextKey).(net.Addr)
 	if localAddr == nil {
-		return RelayLoop{}, false
+		return 0, false
 	}
 	local, err := netip.ParseAddrPort(localAddr.String())
 	if err != nil {
-		return RelayLoop{}, false
+		return 0, false
 	}
 	remote, err := netip.ParseAddrPort(r.RemoteAddr)
 	if err != nil {
-		return RelayLoop{}, false
+		return 0, false
+	}
+	if subnet == nil {
+		subnet = interfaceSubnet
 	}
 	at := local.Addr().Unmap()
-	for _, loop := range loops {
-		address, err := netip.ParseAddr(loop.Address)
-		if err != nil || address.Unmap() != at {
+	for i, address := range addresses {
+		parsed, err := netip.ParseAddr(address)
+		if err != nil || parsed.Unmap() != at {
 			continue
 		}
-		subnet, ok := relay.subnetOf(at)
-		if !ok || !subnet.Contains(remote.Addr().Unmap()) {
-			return RelayLoop{}, false
+		prefix, ok := subnet(at)
+		if !ok || !prefix.Contains(remote.Addr().Unmap()) {
+			return 0, false
 		}
-		return loop, true
+		return i, true
 	}
-	return RelayLoop{}, false
-}
-
-func (relay *Relay) subnetOf(local netip.Addr) (netip.Prefix, bool) {
-	if relay.subnet != nil {
-		return relay.subnet(local)
-	}
-	return interfaceSubnet(local)
+	return 0, false
 }
 
 // interfaceSubnet is the subnet of the interface that holds local.

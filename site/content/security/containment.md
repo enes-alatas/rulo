@@ -20,6 +20,9 @@ network of its own that no other loop is on, with no route off it except an allo
 (`spool-egress-proxy`), and the single hub port that serves the MCP endpoint.
 You add hosts to that allowlist under **Settings → Egress**. A change reaches
 every docker loop within seconds, with nothing restarted.
+A team can also hold hosts of its own, which only that team's loops reach.
+For now they are set through the API, `POST /api/settings/egress/hosts` with
+the team named.
 An http MCP server you attach to a loop is reached through the hub, which adds
 its credential, so the loop calls the server without ever holding its secret.
 It cannot reach your control room API, your files, or the rest of your network.

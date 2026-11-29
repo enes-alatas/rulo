@@ -1965,6 +1965,9 @@ type Team struct {
 	// Channels are every channel of the team, its home channel among them,
 	// by name.
 	Channels []string
+	// Egress is the team's extra egress hosts: its docker loops reach them
+	// on top of the built-in list and the hub's (ADR-0066, #1737).
+	Egress EgressHosts
 }
 
 // TeamEdit names what a team edit changes; nil leaves a field alone.
@@ -1978,6 +1981,8 @@ type TeamEdit struct {
 	HomeChannel *string
 	// ClaudeLogin sets the team's default Claude login, "" for none.
 	ClaudeLogin *string
+	// Egress replaces the team's extra egress hosts.
+	Egress *EgressHosts
 	// At stamps the loops a new home channel takes in.
 	At int64
 }

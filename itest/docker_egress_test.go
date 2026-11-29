@@ -345,3 +345,61 @@ func dockerEgressHostReachesASurvivingProxy(t *testing.T) {
 		t.Fatalf("applied_at %d before changed_at %d after the wake that copied the list", after.AppliedAt, added.ChangedAt)
 	}
 }
+
+// A team's extra egress hosts open for its own loops alone, and a change
+// holds without a restart: a host added to red's list reaches red's loop
+// and is refused to a loop of no team, a loop moved into red reaches it,
+// and a host taken off red's list is refused again (#1737). An allowed
+// host that doesn't resolve answers 502, a refused one 403.
+func dockerTeamEgressHosts(t *testing.T) {
+	hub := startDockerServer(t, t.TempDir())
+	hub.mustJSON("POST", "/api/teams", map[string]any{"name": "red"}, nil)
+	hub.createLoop("wsred", map[string]any{"team": "red"})
+	cleanupWorkstation(t, hub.loop("wsred").ID)
+	hub.createLoop("wslone", nil)
+	cleanupWorkstation(t, hub.loop("wslone").ID)
+	const target = "red.spool-itest.invalid"
+	// scripted once each: setting a script again would end the session
+	// (#609)
+	for _, name := range []string{"wsred", "wslone"} {
+		hub.scriptLoop(name, "!get http://"+target+"/\n")
+	}
+	reach := func(name string) string {
+		t.Helper()
+		earlier := map[string]bool{}
+		for _, tr := range hub.turns(name) {
+			earlier[tr.ID] = true
+		}
+		hub.message(name, "reach out")
+		return hub.waitTurn(name, 90*time.Second, func(tr turn) bool {
+			return !earlier[tr.ID] && strings.Contains(tr.ResultText, target)
+		}).ResultText
+	}
+	wantStatus := func(name, status, why string) {
+		t.Helper()
+		if got := reach(name); !strings.Contains(got, status) {
+			t.Fatalf("%s: %s must answer %s, got:\n%s", why, name, status, got)
+		}
+	}
+
+	wantStatus("wsred", "403 Forbidden", "before red opens the host")
+	var view struct {
+		Extra []string `json:"extra"`
+		Teams []struct {
+			Team  string   `json:"team"`
+			Extra []string `json:"extra"`
+		} `json:"teams"`
+	}
+	hub.mustJSON("POST", "/api/settings/egress/hosts", map[string]string{"host": target, "team": "red"}, &view)
+	if len(view.Extra) != 0 || len(view.Teams) != 1 || view.Teams[0].Team != "red" || !slices.Equal(view.Teams[0].Extra, []string{target}) {
+		t.Fatalf("view after adding red's host = %+v, want it on red's list alone", view)
+	}
+	wantStatus("wsred", "502 Bad Gateway", "once red opens the host")
+	wantStatus("wslone", "403 Forbidden", "a loop of no team, once red opens the host")
+
+	hub.mustJSON("PATCH", "/api/loops/wslone", map[string]any{"team": "red"}, nil)
+	wantStatus("wslone", "502 Bad Gateway", "moved into red")
+
+	hub.mustJSON("DELETE", "/api/settings/egress/hosts/"+target+"?team=red", nil, &view)
+	wantStatus("wsred", "403 Forbidden", "once red's host is removed")
+}

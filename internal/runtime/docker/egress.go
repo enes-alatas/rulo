@@ -35,8 +35,10 @@ const (
 	// and an older proxy would refuse every one of them, and the file lost
 	// its loops' entries with #626, along with the flag that names it. The
 	// relay (ADR-0064) added a listener, a tmpfs and a second file, which
-	// an older proxy has none of.
-	egressFileFormat = "file:fleet,relay"
+	// an older proxy has none of. The file names each loop with #1737, and
+	// an older proxy would give every request the fleet's hosts and no
+	// loop its team's.
+	egressFileFormat = "file:fleet,loops,relay"
 )
 
 // The wall is named after the image that enforces it: one daemon can carry a
@@ -160,6 +162,7 @@ func (rt *Runtime) connectProxy(ctx context.Context, network string) error {
 		return err
 	}
 	rt.relayMoved()
+	rt.egressFileMoved()
 	return nil
 }
 
@@ -193,6 +196,9 @@ func (rt *Runtime) removeLoopNetwork(ctx context.Context, loopID string) error {
 		return err
 	}
 	if err := rt.forgetRelayLoop(ctx, loopID); err != nil {
+		return err
+	}
+	if err := rt.forgetEgressLoop(ctx); err != nil {
 		return err
 	}
 	if _, err := rt.command(ctx, startTimeout, "network", "rm", network); err != nil && !networkGone(err) {

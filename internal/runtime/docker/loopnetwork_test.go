@@ -30,6 +30,7 @@ func wallDocker(t *testing.T, createErr string) (bin, calls string) {
 		"'network inspect '*) echo true ;;\n" +
 		"'network create '*spool-egress-loop-*) " + create + " ;;\n" +
 		"'network ls '*) echo spool-egress-loop-other ;;\n" +
+		"'inspect --format {{json .NetworkSettings.Networks}} '*) echo '" + wallProxyNetworks + "' ;;\n" +
 		"*'{{.Id}}'*) echo sha256:1 ;;\n" +
 		"*'.State'*) echo 'Error: No such object' >&2; exit 1 ;;\n" +
 		"esac\n"
@@ -38,6 +39,10 @@ func wallDocker(t *testing.T, createErr string) (bin, calls string) {
 	}
 	return bin, calls
 }
+
+// wallProxyNetworks is the proxy's networks on wallDocker's wall: on loop
+// l1's and the other loop's.
+var wallProxyNetworks = proxyNetworks(New(Options{EgressImage: "spool-egress"}), "l1", "other")
 
 func readCalls(t *testing.T, calls string) []string {
 	t.Helper()
@@ -154,6 +159,7 @@ func TestANetworkThatIsNotInternalIsRefused(t *testing.T) {
 				"case \"$*\" in\n" +
 				"'network inspect --format " + internalNetworkFormat + " " + network + "') echo false ;;\n" +
 				"'network inspect '*) echo true ;;\n" +
+				"'inspect --format {{json .NetworkSettings.Networks}} '*) echo '" + wallProxyNetworks + "' ;;\n" +
 				"*'{{.Id}}'*) echo sha256:1 ;;\n" +
 				"*'.State'*) echo 'Error: No such object' >&2; exit 1 ;;\n" +
 				"esac\n"

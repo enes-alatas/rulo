@@ -191,3 +191,52 @@ func TestEgressHostsRefuseAnIPv4Literal(t *testing.T) {
 		t.Fatalf("extra after removing the stored literal = %q, want %q", removed.Extra, want)
 	}
 }
+
+// A team holds extra egress hosts of its own, under the hub list's rules:
+// added and removed through the egress routes with the team named, shown
+// per team in the hub's order of its teams, carried through a rename, and
+// refused for a team the hub doesn't have (#1737).
+func TestATeamHoldsItsOwnEgressHosts(t *testing.T) {
+	t.Parallel()
+	hub := startServerArgs(t, t.TempDir(), "--runtime", "bare", "--egress-image", "")
+	hub.mustJSON("POST", "/api/teams", map[string]any{"name": "red"}, nil)
+	hub.mustJSON("POST", "/api/teams", map[string]any{"name": "blue"}, nil)
+
+	type teamHosts struct {
+		Team  string   `json:"team"`
+		Extra []string `json:"extra"`
+	}
+	var view struct {
+		Extra []string    `json:"extra"`
+		Teams []teamHosts `json:"teams"`
+	}
+	hub.mustJSON("GET", "/api/settings/egress", nil, &view)
+	if want := []teamHosts{{"red", []string{}}, {"blue", []string{}}}; !reflect.DeepEqual(view.Teams, want) {
+		t.Fatalf("teams before any host = %+v, want %+v", view.Teams, want)
+	}
+	hub.mustJSON("POST", "/api/settings/egress/hosts", map[string]string{"host": "*.Registry.example", "team": "red"}, &view)
+	hub.mustJSON("POST", "/api/settings/egress/hosts", map[string]string{"host": "pkg.example.dev", "team": "red"}, &view)
+	if want := []teamHosts{{"red", []string{".registry.example", "pkg.example.dev"}}, {"blue", []string{}}}; !reflect.DeepEqual(view.Teams, want) || len(view.Extra) != 0 {
+		t.Fatalf("after adding red's hosts = %+v, want them on red's list alone", view)
+	}
+	for _, refused := range []struct {
+		body   map[string]string
+		status int
+		code   string
+	}{
+		{map[string]string{"host": "pkg.example.dev:8443", "team": "red"}, http.StatusBadRequest, "egress_host_invalid"},
+		{map[string]string{"host": "10.0.0.1", "team": "red"}, http.StatusBadRequest, "egress_host_invalid"},
+		{map[string]string{"host": "pkg.example.dev", "team": "green"}, http.StatusNotFound, "team_not_found"},
+	} {
+		resp, body := hub.do("POST", "/api/settings/egress/hosts", refused.body)
+		if resp.StatusCode != refused.status || !strings.Contains(string(body), `"`+refused.code+`"`) {
+			t.Errorf("adding %v = %d %s, want %d %s", refused.body, resp.StatusCode, body, refused.status, refused.code)
+		}
+	}
+
+	hub.mustJSON("PATCH", "/api/teams/red", map[string]any{"name": "crimson"}, nil)
+	hub.mustJSON("DELETE", "/api/settings/egress/hosts/"+url.PathEscape("pkg.example.dev")+"?team=crimson", nil, &view)
+	if want := []teamHosts{{"crimson", []string{".registry.example"}}, {"blue", []string{}}}; !reflect.DeepEqual(view.Teams, want) {
+		t.Fatalf("after renaming red and removing a host = %+v, want %+v", view.Teams, want)
+	}
+}

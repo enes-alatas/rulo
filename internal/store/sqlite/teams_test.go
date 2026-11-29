@@ -383,3 +383,31 @@ func TestATeamNamesItsClaudeLogin(t *testing.T) {
 		t.Errorf("deleting ada once no team names it: %v", err)
 	}
 }
+
+// A team keeps its extra egress hosts through a rename, in the order they
+// were added, and a team made before them has none (#1737).
+func TestATeamKeepsItsEgressHosts(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	if err := db.Teams().Create(ctx, &store.Team{Name: "red", CreatedAt: 1}); err != nil {
+		t.Fatal(err)
+	}
+	red, err := db.Teams().Get(ctx, "red")
+	if err != nil || red.Egress.Hosts == nil || len(red.Egress.Hosts) != 0 || red.Egress.ChangedAt != 0 {
+		t.Fatalf("a new team's egress = %+v, %v; want none, never changed", red.Egress, err)
+	}
+	hosts := store.EgressHosts{Hosts: []string{"registry.example.test", ".pkg.example.test"}, ChangedAt: 7}
+	if _, err := db.Teams().Edit(ctx, "red", store.TeamEdit{Egress: &hosts}); err != nil {
+		t.Fatal(err)
+	}
+	renamed := "blue"
+	blue, err := db.Teams().Edit(ctx, "red", store.TeamEdit{Name: &renamed})
+	if err != nil || !reflect.DeepEqual(blue.Egress, hosts) {
+		t.Fatalf("red renamed blue = %+v, %v; want its hosts %+v kept", blue, err, hosts)
+	}
+	cleared := store.EgressHosts{ChangedAt: 9}
+	blue, err = db.Teams().Edit(ctx, "blue", store.TeamEdit{Egress: &cleared})
+	if err != nil || len(blue.Egress.Hosts) != 0 || blue.Egress.ChangedAt != 9 {
+		t.Errorf("blue with its hosts cleared = %+v, %v", blue.Egress, err)
+	}
+}

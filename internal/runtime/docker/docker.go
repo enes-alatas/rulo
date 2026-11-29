@@ -87,6 +87,19 @@ type Runtime struct {
 	// egressFileWritten is whether this run has written the proxy's file
 	// yet: until it has, the file may hold a previous run's entries.
 	egressFileWritten bool
+	// teamEgress is each loop's team's extra hosts, by loop ID, as the hub
+	// last gave them (#1737); a loop in no team, or one whose team opens
+	// nothing, is absent.
+	teamEgress map[string][]string
+	// teamApplied is the team hosts the proxy's file last took, and
+	// teamAppliedAt when; zero until this run has written it.
+	teamApplied   map[string][]string
+	teamAppliedAt time.Time
+	// egressFileStale is whether something the file is built from moved
+	// since it was written: the proxy's addresses or the teams' hosts.
+	egressFileStale bool
+	// egressFileLoops are the loops the file last written names.
+	egressFileLoops map[string]bool
 
 	// relay is the trace relay's settings and what the proxy last took
 	// of them (ADR-0064), under relayMu.
@@ -243,6 +256,12 @@ func (rt *Runtime) Ensure(ctx context.Context, spec runtime.Spec) error {
 	if rt.egressEnabled() {
 		rt.relayLoopSeen(spec.LoopID, spec.LoopName)
 		rt.catchUpRelayOrWarn(ctx)
+		// The proxy's file names the loop before its workstation runs, so
+		// it never runs under an entry another loop's network left at the
+		// same address; a file that can't be written fails the wake (#1737).
+		if err := rt.nameLoopInEgressFile(ctx, spec.LoopID); err != nil {
+			return err
+		}
 	}
 	if err == nil {
 		var stale bool

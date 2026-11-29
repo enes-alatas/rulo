@@ -66,6 +66,7 @@ func TestDockerRows(t *testing.T) {
 		{"DockerLoopReachesItsMCPServerThroughTheHub", dockerLoopReachesItsMCPServerThroughTheHub},
 		{"DockerEgressHostsApplyLive", dockerEgressHostsApplyLive},
 		{"DockerEgressHostReachesASurvivingProxy", dockerEgressHostReachesASurvivingProxy},
+		{"DockerTeamEgressHosts", dockerTeamEgressHosts},
 		{"DockerSessionExportsToTheRelay", dockerSessionExportsToTheRelay},
 		{"DockerWorkstationCannotReachTheAPI", dockerWorkstationCannotReachTheAPI},
 		{"DockerEchoTurn", dockerEchoTurn},

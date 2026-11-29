@@ -174,9 +174,9 @@ type Server struct {
 	// against the whole enabled set, so two writes must not interleave
 	// between the check and the store.
 	rulesMu sync.Mutex
-	// egressMu serializes changes to the extra egress hosts: each reads the
-	// stored list before writing it, and the proxy must take them in the
-	// order they were stored.
+	// egressMu serializes changes to the extra egress hosts, the hub's and
+	// the teams': each reads the stored lists before writing or applying
+	// them, and the proxy must take them in the order they were stored.
 	egressMu sync.Mutex
 	// attachMu serializes changes to which env-vars and github-apps a loop
 	// holds: creating a private env-var and attaching a connection each
@@ -1139,6 +1139,9 @@ func (server *Server) storeLoop(ctx context.Context, loopRecord *store.Loop) *re
 	case err != nil:
 		return refusalf(500, "", "%v", err)
 	}
+	if loopRecord.Team != "" {
+		server.teamEgressChanged(ctx)
+	}
 	return nil
 }
 
@@ -1480,6 +1483,7 @@ func (server *Server) handlePatchLoop(w http.ResponseWriter, r *http.Request) {
 	if updated.Team != loopRecord.Team {
 		server.roomsChanged(r, updated.ID)
 		server.teamConnectionsChanged(r.Context(), updated.ID, loopRecord.Team, updated.Team)
+		server.teamEgressChanged(r.Context())
 	}
 	// The stored row, not the edited copy: everything this request did not
 	// name reaches the actor and the surface as it actually stands.
@@ -1539,6 +1543,9 @@ func (server *Server) handleDeleteLoop(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	server.secretsChanged(r.Context()) // the connections only it held went with it
+	if loopRecord.Team != "" {
+		server.teamEgressChanged(r.Context()) // so teams_applied_at compares lists without it
+	}
 	// The workstation goes last: the loop's hub token went with its
 	// record, so a cloud loop's archive calls, up to a minute, or a
 	// failed one, leave no token that works (ADR-0056).
