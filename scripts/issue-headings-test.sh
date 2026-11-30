@@ -129,6 +129,7 @@ issue() { # created body labels...
 	shift 2
 	jq -nc --arg c "$c" --arg b "$b" '{created_at: $c, body: $b, labels: ($ARGS.positional | map({name: .}))}' --args "$@"
 }
+closed() { issue "$@" | jq -c '.state = "closed"'; }
 new=2026-11-11T09:00:00Z
 old=2026-11-10T14:59:59Z
 add="issue edit 7 -R o/r --add-label needs-type"
@@ -140,6 +141,10 @@ step "untyped, flagged already, nothing" "$(issue $new "$chore" needs-type)" 0 0
 step "a community report is exempt and cleared" "$(issue $new "x" community triage needs-type)" 0 0 "$remove"
 step "typed with headings, nothing" "$(issue $new "$chore" chore)" 0 0 ""
 step "two type labels are flagged" "$(issue $new "$chore" chore bug)" 0 0 "$add"
+step "a closed issue is not checked" "$(closed $new "x" chore)" 0 0 ""
+step "a closed untyped issue is not checked" "$(closed $new "x")" 0 0 ""
+step "a closed issue with two type labels is not checked" "$(closed $new "x" chore bug)" 0 0 ""
+step "a closed issue's flag is left as it is" "$(closed $new "x" chore needs-type)" 0 0 ""
 step "an old issue with two type labels is flagged too" "$(issue $old "x" chore bug)" 0 0 "$add"
 step "typed now, the flag comes off" "$(issue $new "$chore" chore needs-type)" 0 0 "$remove"
 step "a bug with no severity is flagged and told" "$(issue $new "$bug" bug)" 0 0 "$tell"

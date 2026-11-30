@@ -16,6 +16,7 @@
 #
 # Exempt: a `community` issue, from the Report a problem form, which sets no
 # type; triage types it (ADR-0014, #502). Its flag, if any, comes off.
+# Not checked: a closed issue, which is not filed again (#1775).
 #
 # The issue is fetched rather than read from the event, so a label event
 # judges the current labels and body. The body goes to a file, never
@@ -39,6 +40,7 @@ gh api "repos/$repo/issues/$num" > "$work/issue.json"
 jq -r '.body // ""' "$work/issue.json" > "$work/body.md"
 jq -r '.labels[].name' "$work/issue.json" > "$work/labels"
 created=$(jq -r '.created_at // ""' "$work/issue.json")
+state=$(jq -r '.state // "open"' "$work/issue.json")
 labelled() { grep -qxF -- "$1" "$work/labels"; }
 clear() {
 	if labelled needs-type; then
@@ -48,6 +50,14 @@ clear() {
 		echo "Issue #$num $1 — nothing to do." >> "$summary"
 	fi
 }
+
+# A closed issue is not filed again, so it is not held to the filing rules:
+# relabelling a closed epic fires `labeled` too (#1775). Nothing is written
+# to it, an old flag included.
+if [ "$state" = closed ]; then
+	echo "Issue #$num is closed — not checked." >> "$summary"
+	exit 0
+fi
 
 types=$(bash "$here/issue-headings.sh" --types)
 n=$(grep -cE "^($types)$" "$work/labels" || true)
