@@ -1,0 +1,35 @@
+name: Epic
+description: A goal delivered by two or more child issues, and by no pull request of its own
+labels: ["epic"]
+body:
+  - type: markdown
+    attributes:
+      value: 'An epic is closed by the product owner once its children have landed, never by a pull request: a PR names it with `Part of #n` and closes a child. File each child with its own type and attach it as a sub-issue of this one.'
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What the operator can do or see once every child has landed, and what they see today, in 2-3 sentences.
+    validations:
+      required: true
+  - type: textarea
+    id: proposed-shape
+    attributes:
+      label: Proposed shape
+      description: How the work splits, one child per line with its type. The children carry their own acceptance scenarios and coupling points.
+    validations:
+      required: true
+  - type: textarea
+    id: done-when
+    attributes:
+      label: Done when
+      description: What has to be true for the product owner to close it, beyond every child being closed.
+    validations:
+      required: true
+  - type: input
+    id: out-of-scope
+    attributes:
+      label: Out of scope
+      description: One line on what this epic does not cover.
+    validations:
+      required: true

@@ -190,6 +190,12 @@ step "a feature filed before the rule is not flagged" \
 	"$(issue_at 2026-11-06T23:59:59Z "$good" "$(feat "")" "new feature")" 0 ""
 step "an improvement needs none" \
 	"$(issue_at 2026-11-07T09:00:00Z "$good" "$(feat "")" improvement)" 0 ""
+step "an epic needs none, its children carry them" \
+	"$(issue_at 2026-11-30T09:00:00Z "$good" "$(feat "")" epic)" 0 ""
+step "an epic still labelled a feature needs none either" \
+	"$(issue_at 2026-11-30T09:00:00Z "$good" "$(feat "")" epic "new feature")" 0 ""
+step "a closed epic relabelled, its old title and opening, nothing" \
+	"$(issue_at 2026-09-01T09:00:00Z "$bad" "Part of #1." epic | jq -c '.state = "closed"')" 0 ""
 
 [ "$fails" -eq 0 ] || { echo "$fails case(s) failed"; exit 1; }
 echo "all cases pass"

@@ -10,9 +10,11 @@
 #
 # The headings are held on an issue created from the day the rule began:
 # one filed before is fixed when someone picks it up, so an edit to it is
-# not flagged. A missing heading is told once, in a comment with a marker,
-# naming only the headings the form wants; nothing of the issue's own text
-# is echoed. An untyped issue gets the label alone, as before.
+# not flagged. An epic's are held from the day its form began, since every
+# epic filed before was written as something else. A missing heading is
+# told once, in a comment with a marker, naming only the headings the form
+# wants; nothing of the issue's own text is echoed. An untyped issue gets
+# the label alone, as before.
 #
 # Exempt: a `community` issue, from the Report a problem form, which sets no
 # type; triage types it (ADR-0014, #502). Its flag, if any, comes off.
@@ -34,6 +36,7 @@ summary=${GITHUB_STEP_SUMMARY:-/dev/null}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 headings_from=2026-11-10T15:00:00Z
+epics_from=2026-12-01T00:00:00Z
 marker='<!-- spool:needs-headings -->'
 
 gh api "repos/$repo/issues/$num" > "$work/issue.json"
@@ -83,6 +86,12 @@ fi
 
 if [ -n "$created" ] && [[ $created < $headings_from ]]; then
 	clear "is typed, filed before the headings rule"
+	exit 0
+fi
+# An epic filed before its form existed was written with a feature's
+# headings, or none, and is relabelled `epic` afterwards (#1775).
+if labelled epic && [ -n "$created" ] && [[ $created < $epics_from ]]; then
+	clear "is an epic filed before the epic form"
 	exit 0
 fi
 
