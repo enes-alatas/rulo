@@ -1,6 +1,6 @@
 # ADR-0061: A cloud loop starts from its GitHub repo, in an environment of its own
 
-Date: 2026-10-28 · Status: accepted (operator decision of 2026-10-29 on #1180, comment 6498693769: the flow as written, with multi-repo loops; the operator decision of 2026-10-29 on #1185, comment 6498931340: the deny rules and the `add_repo` guard of item 2, with a dedicated GitHub user recommended, not required; the operator decision of 2026-10-28 on #1168: the setup-script route, with the token as an environment variable; the network secret in its place is Terra's correction of the same day on #1180, comment 6478145150, agreed by Elliot in 6478162314, which narrows that posture; and the operator decision of 2026-10-29 on #1180, comment 6493335622, that a kill revokes the token for good) · Amended: 2026-10-29 (the `SessionStart` answer's shape, #1181); 2026-10-30 (`/mcp` takes the handshake between turns, #1181); 2026-10-30 (item 6: the setup check, #1182); 2026-10-31 (item 7: what the CLI answers, #1078); 2026-10-31 (item 7: every start confirms its environment, #1232); 2026-10-31 (item 7: the account behind a login, #1230); 2026-11-07 (item 3: a turn the API fails posts too, #1280); 2026-11-08 (item 3: the setup view tells an outdated script apart, #1381); 2026-11-21 (item 2: the tools CLI 2.1.330 lists, #1715); 2026-11-21 (item 2: a loop may name no repo, #1712); 2026-11-22 (item 2: a new remote tool is found by hand, #1725) · Supersedes: the operator's park of #975's hardened mode (option A, 2026-10-28), which this route builds as the only mode; ADR-0059 item 1 (that the hub doesn't read the TUI, and the binding's "only on that start's token"), item 2 (the loop home a start bundles), item 4 (a fresh hub token per session, in the VM), item 6 (one environment for every cloud loop) and its #978 amendment's single stored choice, item 8's #1094 amendment (`CCR_ENABLE_BUNDLE`), item 10's *The repo field goes* and its #1169 amendment, and item 9's #977 amendment's create refusal · Relates to: ADR-0022, ADR-0028, ADR-0043, ADR-0053, ADR-0056, ADR-0058, ADR-0059, ADR-0060
+Date: 2026-10-28 · Status: accepted (operator decision of 2026-10-29 on #1180, comment 6498693769: the flow as written, with multi-repo loops; the operator decision of 2026-10-29 on #1185, comment 6498931340: the deny rules and the `add_repo` guard of item 2, with a dedicated GitHub user recommended, not required; the operator decision of 2026-10-28 on #1168: the setup-script route, with the token as an environment variable; the network secret in its place is Terra's correction of the same day on #1180, comment 6478145150, agreed by Elliot in 6478162314, which narrows that posture; and the operator decision of 2026-10-29 on #1180, comment 6493335622, that a kill revokes the token for good) · Amended: 2026-10-29 (the `SessionStart` answer's shape, #1181); 2026-10-30 (`/mcp` takes the handshake between turns, #1181); 2026-10-30 (item 6: the setup check, #1182); 2026-10-31 (item 7: what the CLI answers, #1078); 2026-10-31 (item 7: every start confirms its environment, #1232); 2026-10-31 (item 7: the account behind a login, #1230); 2026-11-07 (item 3: a turn the API fails posts too, #1280); 2026-11-08 (item 3: the setup view tells an outdated script apart, #1381); 2026-11-21 (item 2: the tools CLI 2.1.330 lists, #1715); 2026-11-21 (item 2: a loop may name no repo, #1712); 2026-11-22 (item 2: a new remote tool is found by hand, #1725); 2026-11-30 (Alternatives: the session's environment tools, #1719) · Supersedes: the operator's park of #975's hardened mode (option A, 2026-10-28), which this route builds as the only mode; ADR-0059 item 1 (that the hub doesn't read the TUI, and the binding's "only on that start's token"), item 2 (the loop home a start bundles), item 4 (a fresh hub token per session, in the VM), item 6 (one environment for every cloud loop) and its #978 amendment's single stored choice, item 8's #1094 amendment (`CCR_ENABLE_BUNDLE`), item 10's *The repo field goes* and its #1169 amendment, and item 9's #977 amendment's create refusal · Relates to: ADR-0022, ADR-0028, ADR-0043, ADR-0053, ADR-0056, ADR-0058, ADR-0059, ADR-0060
 
 ## Context
 
@@ -656,6 +656,27 @@ sign-in, in throwaway environments since archived.
 - **The environments API**, so Spool creates each loop's environment.
   Setup stays automatic, but the API is unpublished and can't set a
   network secret (ADR-0056 item 5's amendment).
+
+  **Amendment (2026-11-30, #1719): the session's environment tools.**
+  CLI 2.1.330 lists `create_environment`, `update_environment`,
+  `get_environment` and `switch_environment` among the
+  `claude-code-remote` tools. A schema probe on 2026-11-22 read what they
+  take (#1719), and they don't change this choice:
+  - No tool sets a network secret. Their descriptions send a key to
+    `request_credential`, whose schema the probe didn't read and which a
+    loop's session is denied (item 2), so the hub token's step stays by
+    hand.
+  - Every create, update and switch shows the user an approval prompt in
+    every permission mode, so there is no unattended route, even through
+    a model turn the hub starts.
+  - A setup script is at most 100 lines of at most 200 bytes. Spool's is
+    longer, and its embedded settings line is far wider.
+  - `allowed_hosts` refuses IP addresses, so a hub reached by IP can't
+    be listed.
+
+  Item 1's by-hand setup stands. It is worth another look if a later CLI
+  adds an unattended route or a secret field. The tools stay denied to a
+  loop's own session (item 2).
 - **The sessions API with a source and a bundle** (#1168, comment
   6467741001). REST access worked and the bundle's hooks ran, but it is
   the unpublished surface ADR-0059 left.
