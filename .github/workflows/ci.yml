@@ -579,6 +579,11 @@ jobs:
       - name: the epic-close check still refuses what it claims to
         if: needs.changes.outputs.workflows == 'true'
         run: bash scripts/gate-annotate.sh epic-close-test -- bash scripts/epic-close-test.sh
+      # issue-guards flags an epic whose children have all landed on events
+      # PR CI never fires (#1775).
+      - name: the landed-epic flag still flags what it claims to
+        if: needs.changes.outputs.workflows == 'true'
+        run: bash scripts/gate-annotate.sh epic-landed-flag-test -- bash scripts/epic-landed-flag-test.sh
       # pr-guards checks every PR's commit messages with it; a rule that
       # stopped matching would pass every commit green (#1011).
       - name: the commit-subject check still refuses what it claims to
