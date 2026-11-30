@@ -238,6 +238,7 @@ workflow-lint:
 	bash scripts/fleet-mention-test.sh
 	bash scripts/issue-rewrite-test.sh
 	bash scripts/issue-headings-test.sh
+	bash scripts/epic-close-test.sh
 	bash scripts/commit-subjects-test.sh
 
 e2e-m1: server

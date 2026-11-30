@@ -60,6 +60,28 @@ jobs:
           gh api "repos/$GH_REPO/pulls/$PR/commits" --paginate \
             -q '.[] | {sha, author: (.author.login // ""), parents: (.parents | length), message: .commit.message}' > "$work/commits.jsonl"
           bash scripts/gate-annotate.sh commit-subjects -- bash scripts/commit-subjects.sh "$work/commits.jsonl"
+      # A PR never closes an epic (#1775): the product owner closes it once
+      # its children have landed. The body's keywords are read from the
+      # event file, and GitHub's own closing references, which also hold an
+      # issue linked from the sidebar, through GraphQL; both into files,
+      # never through `${{ }}`. After a red step above too, since each says
+      # something different.
+      - name: no epic is closed by this PR
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          work=$(mktemp -d)
+          jq -r '.pull_request.body // ""' "$GITHUB_EVENT_PATH" > "$work/body"
+          gh api graphql -F owner="${GH_REPO%/*}" -F name="${GH_REPO#*/}" -F pr="$PR" \
+            -f query='query($owner: String!, $name: String!, $pr: Int!) {
+              repository(owner: $owner, name: $name) {
+                pullRequest(number: $pr) { closingIssuesReferences(first: 50) { nodes { number } } }
+              }
+            }' --jq '.data.repository.pullRequest.closingIssuesReferences.nodes[].number' > "$work/linked"
+          bash scripts/gate-annotate.sh epic-close -- bash scripts/epic-close.sh "$work/body" "$work/linked"
 
   # A PR touching a path in .github/security-review-paths is labelled for a
   # security review, and its merge request waits for that review (#742).

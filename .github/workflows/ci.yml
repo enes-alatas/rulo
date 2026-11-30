@@ -574,6 +574,11 @@ jobs:
       - name: the issue-heading check still flags what it claims to
         if: needs.changes.outputs.workflows == 'true'
         run: bash scripts/gate-annotate.sh issue-headings-test -- bash scripts/issue-headings-test.sh
+      # pr-guards refuses a PR that closes an epic with it, in every phrasing
+      # GitHub reads as closing (#1775).
+      - name: the epic-close check still refuses what it claims to
+        if: needs.changes.outputs.workflows == 'true'
+        run: bash scripts/gate-annotate.sh epic-close-test -- bash scripts/epic-close-test.sh
       # pr-guards checks every PR's commit messages with it; a rule that
       # stopped matching would pass every commit green (#1011).
       - name: the commit-subject check still refuses what it claims to
