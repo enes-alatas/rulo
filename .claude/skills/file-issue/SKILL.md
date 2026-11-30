@@ -43,11 +43,17 @@ that form's label yourself (exactly one type label), copy its `###`
 headings in order, and add a `severity:*` label too for a bug: `gh`
 applies none of them. Feature: Problem statement, Coupling points,
 Seams / ADRs touched, Proposed shape, Acceptance scenarios, Open questions,
-Out of scope. For any other type, read the form; don't go from memory.
+Out of scope. Epic: Goal, Proposed shape, Done when, Out of scope. For any
+other type, read the form; don't go from memory.
+
+Whether work is an epic is in `docs/CONVENTIONS.md` ("An epic"). File
+one with `--label epic` and the Epic form's headings, and each child with
+its own type. To retype an issue as one, swap the label in one call:
+`gh issue edit <n> --add-label epic --remove-label "<old type>"`.
 
 *Prevents:* `needs-type` from issue-guards, which flags an issue with no
-type label, or one without its form's required headings or, for a bug,
-its `severity:*` label (`scripts/issue-headings.sh`). The repo's hook
+type label or two, or one without its form's required headings or, for a
+bug, its `severity:*` label (`scripts/issue-headings.sh`). The repo's hook
 refuses such a `gh issue create` before it runs.
 
 ## 4. Title: one sentence in the operator's words
@@ -92,7 +98,8 @@ Under the `### Acceptance scenarios` heading, write one line per behaviour
 the operator can check:
 `WHEN <situation> THEN <what is seen> (check: <tier-2 test | web test or screenshot | manual check the reviewer runs>)`.
 The feature form requires them. The improvement form offers them, so
-write them whenever the change is visible.
+write them whenever the change is visible. An epic lists none: its
+children carry them.
 
 *Prevents:* the `--scenarios` rule (`needs-rewrite` on a new feature with
 none), and a review finding on the PR for a scenario with no check.
@@ -103,7 +110,9 @@ Set `--milestone` to the ladder rung the work belongs to. For an epic
 child, put `Part of #n` in the body (not first) and attach it natively:
 `gh issue create … --parent n`, or later `gh issue edit <child> --parent n`.
 Keep the `Part of` line, because search reads it. `Part of #n` names an
-epic or a split parent, never an unsplit issue.
+epic, never an unsplit issue. A child's PR says `Part of #<epic>` and
+`Closes #<child>`, never `Closes #<epic>`; who closes the epic is in
+`docs/CONVENTIONS.md` ("An epic").
 
 *Prevents:* an issue with no rung on the ladder,
 and a child that doesn't show in the epic's sub-issue list.

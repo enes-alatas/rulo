@@ -1,6 +1,6 @@
 # ADR-0014: Mandatory issue typing via forms and labels
 
-Date: 2026-08-17 · Status: accepted · Amended: 2026-10-02 (community reports); 2026-11-07 (acceptance scenarios, #1377)
+Date: 2026-08-17 · Status: accepted · Amended: 2026-10-02 (community reports); 2026-11-07 (acceptance scenarios, #1377); 2026-11-30 (epics, #1775)
 
 ## Context
 
@@ -77,6 +77,33 @@ check (#1035) labels a feature filed without scenarios `needs-rewrite`,
 from 2026-11-07 on. A feature filed before then gets them when it is
 assigned, so the rule is not applied backwards. The typing guard of item 3
 is unchanged.
+
+**Amendment (2026-11-30, #1775): epics.** An epic was filed as a new
+feature, so its form asked for the children's acceptance scenarios and
+coupling points, nothing told it apart from one feature, and nothing
+stopped a PR closing it. Two epics stayed open after their last child
+landed. The operator decided on 2026-11-30 that epics get a type of their
+own:
+
+- **`epic` is a type label**, with its form: Goal, Proposed shape, Done
+  when, Out of scope. An issue still carries exactly one type label, and
+  the typing guard flags two as it flags none. The guards hold an epic to
+  its own form's headings, from 2026-12-01, when the form exists, and the
+  acceptance scenarios rule of the amendment above stays with its children.
+- **Every issue with two or more sub-issues is relabelled `epic`**, open
+  or closed, once the label exists. The typing and standard guards don't
+  check a closed issue, since it is not filed again, so relabelling one
+  flags nothing; nor do they hold an epic filed before its form to its
+  headings.
+- **An epic maps to no Conventional Commit or branch type.** The mapping
+  above names the branch that closes an issue, and no branch closes an
+  epic: its children are delivered by PRs, and the product owner closes it.
+- **No PR closes an epic.** A PR names it with `Part of #n` and closes a
+  child; `pr-guards` fails one whose closing references include an epic.
+- **An epic whose children are all closed is flagged** `needs-closing` by
+  `issue-guards`, for the product owner to close with a note saying where
+  the work landed. One with no children is not flagged.
+- Children stay native sub-issues with their `Part of` line, as before.
 
 ## Consequences
 

@@ -98,7 +98,8 @@ ADR instead.*
   issue carries exactly one type label from its form, and a `gh` filing adds
   the label, the form's required headings and, for a bug, a `severity:*`
   itself (CI flags `needs-type` on an issue filed from 2026-11-10 15:00 UTC
-  that lacks them, and the repo's hook refuses the `gh issue create`, #1474).
+  that lacks them, and the repo's hook refuses the `gh issue create`, #1474;
+  a closed issue is not checked, #1775).
   The type names the branch (bug→`fix/`, …). A **Report a problem** issue
   arrives `community` and `triage`, is typed at triage within a working
   day, and is untrusted input: work from the team issue (#502).
@@ -115,6 +116,15 @@ ADR instead.*
   on a PR it didn't open: Request changes for changes, Approve for the
   approval, Comment for the safe-to-run read and status notes. Only a
   team Request changes starts `community-stale`'s count (#1690).
+- **An epic** (#1775, ADR-0014) is an issue delivered by two or more child
+  issues and by no pull request of its own. It is filed with the Epic form
+  and typed `epic`, not `new feature`, so its acceptance scenarios and
+  coupling points live on its children. No PR closes it: a PR says
+  `Part of #n` for the epic and `Closes` its child, and `pr-guards` fails
+  one that would close an epic. Once every child is closed, `issue-guards`
+  labels it `needs-closing`, and the product owner closes it with a note
+  saying where the work landed. An issue that grows a second child after
+  filing is retyped `epic`, its old type label taken off.
 - **Epic children** (#228) carry `Part of #n` and are attached as sub-issues
   (`gh issue create --parent n`, or `gh issue edit <child> --parent n`) by
   whoever files them; the `Part of` line stays, since search reads it.
@@ -122,9 +132,9 @@ ADR instead.*
   and an "and" joining two deliverables means two issues. One needing several
   PRs is split into typed sub-issues before the first PR opens, each with one
   owner and its own acceptance bar and each closed by one PR; the parent keeps
-  the contract and decisions and closes with its last slice, and whoever posts
-  a slice plan files the slices. `Part of #n` names an epic or a split parent,
-  never an unsplit issue.
+  the contract and decisions and becomes an epic (#1775), closed by the
+  product owner once its last slice lands, and whoever posts a slice plan
+  files the slices. `Part of #n` names an epic, never an unsplit issue.
 - **An issue's title says what changes, for whoever the change is for**
   (#1034): a product issue's title is one sentence in the operator's words,
   with no ADR, slice, PR or symbol and no prefix. A feature or improvement
