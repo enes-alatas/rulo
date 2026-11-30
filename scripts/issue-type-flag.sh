@@ -2,7 +2,7 @@
 # The issue-guards typing step (ADR-0014, #1474). Issue forms pre-apply a
 # type label and print their headings; a gh or API filing skips the form, so
 # this flags `needs-type` on an issue that arrives
-#   - with no type label, or
+#   - with no type label, or more than one, or
 #   - typed, but without its form's required headings, or, for a bug,
 #     without a `severity:*` label (scripts/issue-headings.sh, which reads
 #     them from the forms);
@@ -56,11 +56,18 @@ if [ "$n" -eq 0 ] && labelled community; then
 	clear "is a community report, typed at triage"
 	exit 0
 fi
-if [ "$n" -eq 0 ]; then
+# Two type labels are flagged as none is (#1775): an issue retyped without
+# its old label taken off would otherwise pass unchecked, since the
+# headings check picks a form only for a single type label.
+if [ "$n" -ne 1 ]; then
 	if ! labelled needs-type; then
 		gh issue edit "$num" -R "$repo" --add-label needs-type
 	fi
-	echo "Issue #$num has no type label — flagged \`needs-type\`." >> "$summary"
+	if [ "$n" -eq 0 ]; then
+		echo "Issue #$num has no type label — flagged \`needs-type\`." >> "$summary"
+	else
+		echo "Issue #$num has $n type labels — flagged \`needs-type\`." >> "$summary"
+	fi
 	exit 0
 fi
 
