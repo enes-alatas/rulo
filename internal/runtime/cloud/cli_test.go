@@ -20,7 +20,9 @@ import (
 )
 
 // cliRuntime is a cloud runtime driving its sessions through cli, a shell
-// script standing in for the claude CLI.
+// script standing in for the claude CLI. Its start deadline is wide, so a
+// fake's start on a loaded runner under -race never meets it (#1764): no
+// test waits it out, and those about the deadline set their own.
 func cliRuntime(t *testing.T, cli string) *Runtime {
 	t.Helper()
 	binary := filepath.Join(t.TempDir(), "claude")
@@ -32,7 +34,7 @@ func cliRuntime(t *testing.T, cli string) *Runtime {
 		Account: func(context.Context, string) (Account, error) { return testAccount, nil },
 		Dir:     t.TempDir(),
 		HubKey:  []byte("synthetic-hub-key-for-cloud-tests"),
-		CLI:     &CLI{Binary: binary, Dir: filepath.Join(t.TempDir(), "cli"), Env: os.Environ(), StartWithin: 2 * time.Second},
+		CLI:     &CLI{Binary: binary, Dir: filepath.Join(t.TempDir(), "cli"), Env: os.Environ(), StartWithin: 20 * time.Second},
 		Bounds:  Bounds{Quiet: 5 * time.Second},
 	}
 }
