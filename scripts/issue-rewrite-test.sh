@@ -172,6 +172,7 @@ step "already labelled, no second comment" "$(issue "$bad" "$clean" chore needs-
 step "fixed, the label comes off" "$(issue "$good" "$clean" chore needs-rewrite)" 0 "$remove"
 step "clean and unlabelled, nothing" "$(issue "$good" "$clean" chore)" 0 ""
 step "a community report is exempt" "$(issue "$bad" "Part of #1." community triage)" 0 ""
+step "a closed issue is not checked" "$(issue "$bad" "Part of #1." chore | jq -c '.state = "closed"')" 0 ""
 step "one-deliverable clears a joined title" \
 	"$(issue "The room shows a missed wake, and its grace" "$clean" chore one-deliverable needs-rewrite)" 0 "$remove"
 step "a null body" '{"title":"The room shows a missed wake","body":null,"labels":[]}' 0 ""

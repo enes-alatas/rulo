@@ -14,6 +14,7 @@
 # Exempt: a `community` issue, whose text is the reporter's own and is
 # rewritten into a team issue at triage (ADR-0014, #502). Flagging it would
 # ask an outside reporter to follow the team's standard.
+# Not checked: a closed issue, which is not rewritten (#1775).
 #
 # The comment is posted when the label goes on, not on every failing edit:
 # it says what to do, and the label carries the state from then on.
@@ -38,6 +39,12 @@ labelled() { grep -qxF "$1" <<<"$labels"; }
 
 if labelled community; then
 	echo "Issue #$num is a community report, rewritten at triage — not checked." >> "$summary"
+	exit 0
+fi
+# A closed issue is not rewritten: relabelling a closed epic fires
+# `labeled` too, and its title was written before the standard (#1775).
+if [ "$(jq -r '.state // "open"' "$work/issue.json")" = closed ]; then
+	echo "Issue #$num is closed — not checked." >> "$summary"
 	exit 0
 fi
 
