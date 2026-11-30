@@ -26,6 +26,7 @@ check() {
 nl=$'\n'
 bug="### Observed behavior${nl}x${nl}### Expected behavior${nl}y${nl}### Where it lives${nl}z"
 chore="### What needs doing${nl}x${nl}### Where it lives${nl}y${nl}### Out of scope${nl}z"
+epic="### Goal${nl}g${nl}### Proposed shape${nl}p${nl}### Done when${nl}d${nl}### Out of scope${nl}o"
 feat="### Problem statement${nl}a${nl}### Coupling points${nl}b${nl}### Seams / ADRs touched${nl}c${nl}### Proposed shape${nl}d${nl}### Acceptance scenarios${nl}e${nl}### Out of scope${nl}f"
 
 check 0 "" "a bug with its headings and severity" "bug,severity:low" "$bug"
@@ -58,6 +59,13 @@ check 1 "heading: ### Observed behavior|heading: ### Expected behavior|heading: 
 check 0 "" "a security issue's Severity dropdown is not a heading" "security" \
 	"### Affected surface${nl}a${nl}### Impact and exploit path${nl}b${nl}### Proposed hardening${nl}c${nl}### Out of scope${nl}d"
 check 0 "" "every form's own headings pass it" "question" "### Question${nl}q"
+# An epic (#1775): its own form's headings, and none of a feature's.
+check 0 "" "an epic filed through gh with the label and its headings" "epic" "$epic"
+check 1 "heading: ### Goal|heading: ### Done when" "an epic with a feature's headings" "epic" "$feat"
+check 0 "" "an epic needs no acceptance scenarios" "epic" "${epic}${nl}### Acceptance scenarios${nl}_No response_"
+check 1 "heading: ### Goal|heading: ### Proposed shape|heading: ### Done when|heading: ### Out of scope" \
+	"an epic filed with the label alone" "epic" "Several children."
+check 0 "" "an epic beside a feature label is the typing step's" "epic,new feature" "$feat"
 
 # A form with a quoted label, in a scratch forms dir.
 mkdir -p "$work/forms"
@@ -132,6 +140,7 @@ issue() { # created body labels...
 closed() { issue "$@" | jq -c '.state = "closed"'; }
 new=2026-11-11T09:00:00Z
 old=2026-11-10T14:59:59Z
+formed=2026-12-01T09:00:00Z
 add="issue edit 7 -R o/r --add-label needs-type"
 tell="$add | issue comment 7 -R o/r --body-file"
 remove="issue edit 7 -R o/r --remove-label needs-type"
@@ -146,6 +155,12 @@ step "a closed untyped issue is not checked" "$(closed $new "x")" 0 0 ""
 step "a closed issue with two type labels is not checked" "$(closed $new "x" chore bug)" 0 0 ""
 step "a closed issue's flag is left as it is" "$(closed $new "x" chore needs-type)" 0 0 ""
 step "an old issue with two type labels is flagged too" "$(issue $old "x" chore bug)" 0 0 "$add"
+step "an epic with its headings, nothing" "$(issue $formed "$epic" epic)" 0 0 ""
+step "an epic with a feature's headings is flagged and told" "$(issue $formed "$feat" epic)" 0 0 "$tell"
+step "an epic filed before its form, with a feature's headings, nothing" "$(issue $new "$feat" epic)" 0 0 ""
+step "an epic filed before its form, an old flag comes off" "$(issue $new "$feat" epic needs-type)" 0 0 "$remove"
+step "a closed epic relabelled, with a feature's headings, nothing" "$(closed $new "$feat" epic)" 0 0 ""
+step "a closed epic still labelled a feature, nothing" "$(closed $new "$feat" epic "new feature")" 0 0 ""
 step "typed now, the flag comes off" "$(issue $new "$chore" chore needs-type)" 0 0 "$remove"
 step "a bug with no severity is flagged and told" "$(issue $new "$bug" bug)" 0 0 "$tell"
 if ! grep -qxF '<!-- spool:needs-headings -->' "$stub/note" || ! grep -qF -- '- label: severity:*' "$stub/note"; then

@@ -52,9 +52,11 @@ args=()
 labelled one-deliverable && args+=(--one-deliverable)
 # A new feature lists its acceptance scenarios (#1377), from the day the
 # rule began: one filed before gets them when it is assigned, so an edit
-# to it is not flagged.
+# to it is not flagged. An epic lists none, beside a feature label too:
+# its children carry them (#1775), and the typing step flags the second
+# type label.
 created=$(jq -r '.created_at // ""' "$work/issue.json")
-if labelled "new feature" && [[ ! $created < $scenarios_from ]]; then
+if labelled "new feature" && ! labelled epic && [[ ! $created < $scenarios_from ]]; then
 	args+=(--scenarios)
 fi
 status=0

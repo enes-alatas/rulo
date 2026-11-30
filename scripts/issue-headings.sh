@@ -27,7 +27,7 @@ set -euo pipefail
 
 # The type labels, one per form. The typing step reads the same list with
 # `issue-headings.sh --types`, so it is written once.
-types='bug|new feature|improvement|refactor|chore|security|documentation|question'
+types='bug|new feature|improvement|refactor|chore|security|documentation|question|epic'
 if [ "${1:-}" = --types ]; then
 	echo "$types"
 	exit 0
