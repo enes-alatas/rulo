@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/enes-alatas/spool/internal/datadir"
 )
 
 type chatMemberJSON struct {
@@ -191,7 +193,7 @@ func TestTheChannelChatUpgradeKeepsTheEarliestChat(t *testing.T) {
 	srv.stop()
 
 	const earlier = "-1007770001"
-	db, err := sql.Open("sqlite", "file:"+dataDir+"/spool.db")
+	db, err := sql.Open("sqlite", "file:"+datadir.DBPath(dataDir))
 	if err != nil {
 		t.Fatal(err)
 	}

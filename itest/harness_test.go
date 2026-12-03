@@ -106,6 +106,25 @@ func startServerArgs(t *testing.T, dataDir string, extraArgs ...string) *server 
 // passes no --mcp-listen does (#475).
 func startServerOn(t *testing.T, dataDir, mcpHost string, extraArgs ...string) *server {
 	t.Helper()
+	return startHub(t, dataDir, mcpHost, "", extraArgs...)
+}
+
+// startServerHome spawns spool on the bare runtime with no --data-dir and
+// HOME set to home, so the hub picks its own data directory, as an operator
+// who names none gets. dataDir is the one it is expected to pick, which the
+// harness keeps its own files in.
+func startServerHome(t *testing.T, home, dataDir string) *server {
+	t.Helper()
+	if err := os.MkdirAll(dataDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return startHub(t, dataDir, "127.0.0.1", home, "--runtime", "bare")
+}
+
+// startHub is startServerOn with a home: when home is set the hub gets no
+// --data-dir and runs with HOME=home.
+func startHub(t *testing.T, dataDir, mcpHost, home string, extraArgs ...string) *server {
+	t.Helper()
 	root := repoRoot(t)
 	spoolBin := filepath.Join(root, "bin", "spool")
 	fakeBin := filepath.Join(root, "bin", "fakeclaude")
@@ -130,8 +149,10 @@ func startServerOn(t *testing.T, dataDir, mcpHost string, extraArgs ...string) *
 	} else {
 		args = append(args, "--mcp-listen", net.JoinHostPort(mcpHost, "0"))
 	}
+	if home == "" {
+		args = append(args, "--data-dir", dataDir)
+	}
 	args = append(args,
-		"--data-dir", dataDir,
 		"--claude-bin", fakeBin,
 		"--partial-messages=false",
 		// never the checkout's own Langfuse file, which a
@@ -159,6 +180,9 @@ func startServerOn(t *testing.T, dataDir, mcpHost string, extraArgs ...string) *
 		t.Fatal(err)
 	}
 	cmd.Env = append(os.Environ(), "FAKECLAUDE_STATE="+fkState, "CLAUDE_CONFIG_DIR="+claudeConfigDir(dataDir), "BROWSER="+browser)
+	if home != "" {
+		cmd.Env = append(cmd.Env, "HOME="+home)
+	}
 	output, listening, copied := watchListening(logFile)
 	cmd.Stdout = output
 	cmd.Stderr = cmd.Stdout

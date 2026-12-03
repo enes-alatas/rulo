@@ -5,12 +5,13 @@ package itest
 import (
 	"database/sql"
 	"fmt"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/enes-alatas/spool/internal/datadir"
 )
 
 // react queues one bot's message_reaction update: from's reactions on the
@@ -46,7 +47,7 @@ func (tg *fakeTelegram) react(token string, chatID, messageID int64, from user, 
 // "reactor_key emoji", oldest first.
 func (s *server) reactionsOn(messageID int64) []string {
 	s.t.Helper()
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(s.dataDir, "spool.db")+"?mode=ro")
+	db, err := sql.Open("sqlite", "file:"+datadir.DBPath(s.dataDir)+"?mode=ro")
 	if err != nil {
 		s.t.Fatal(err)
 	}

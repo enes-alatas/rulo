@@ -7,11 +7,11 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
-	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 
+	"github.com/enes-alatas/spool/internal/datadir"
 	"github.com/enes-alatas/spool/internal/store"
 	"github.com/enes-alatas/spool/internal/store/sqlite"
 )
@@ -131,7 +131,7 @@ func TestEgressHostsReadTheStarSpellingAsTheDomainForm(t *testing.T) {
 	}
 	s.stop()
 
-	db, err := sqlite.Open(filepath.Join(dir, "spool.db"))
+	db, err := sqlite.Open(datadir.DBPath(dir))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +164,7 @@ func TestEgressHostsRefuseAnIPv4Literal(t *testing.T) {
 	}
 	hub.stop()
 
-	db, err := sqlite.Open(filepath.Join(dir, "spool.db"))
+	db, err := sqlite.Open(datadir.DBPath(dir))
 	if err != nil {
 		t.Fatal(err)
 	}

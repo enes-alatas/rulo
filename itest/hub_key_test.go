@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/enes-alatas/spool/internal/datadir"
 	"github.com/enes-alatas/spool/internal/store/sqlite"
 )
 
@@ -46,8 +47,9 @@ func TestTheHubSealsItsSecretsUnderItsKey(t *testing.T) {
 	token := hubMCPToken(t, s, "keeper")
 	s.stop()
 
-	for _, file := range []string{"spool.db", "spool.db-wal"} {
-		data, err := os.ReadFile(filepath.Join(dataDir, file))
+	db := datadir.DBPath(dataDir)
+	for _, file := range []string{db, db + "-wal"} {
+		data, err := os.ReadFile(file)
 		if err != nil && !os.IsNotExist(err) {
 			t.Fatal(err)
 		}

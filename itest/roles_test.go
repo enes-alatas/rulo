@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/enes-alatas/spool/internal/datadir"
 )
 
 // signedInAs adds a user with role through `spool user`, signs them in and
@@ -159,7 +161,7 @@ func TestAMemberReadsNoPairingCode(t *testing.T) {
 	srv := startServer(t, dataDir)
 	srv.stop()
 	seedSlackSender(t, dataDir, "U0ALICE", "T0ACME", "Alice", "pending")
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "spool.db"))
+	db, err := sql.Open("sqlite", "file:"+datadir.DBPath(dataDir))
 	if err != nil {
 		t.Fatal(err)
 	}

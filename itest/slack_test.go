@@ -10,7 +10,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -19,6 +18,8 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+
+	"github.com/enes-alatas/spool/internal/datadir"
 )
 
 // fakeSlack stands in for Slack, in the spirit of fakeclaude (ADR-0009):
@@ -631,12 +632,12 @@ func TestSlackAttachRefusals(t *testing.T) {
 	}
 }
 
-// seedSlackSender writes a Slack sender straight into spool.db, the way
+// seedSlackSender writes a Slack sender straight into the hub database, the way
 // archiveLoop writes a status: nothing registers one until the Socket Mode
 // slice lands. The server must be stopped.
 func seedSlackSender(t *testing.T, dataDir, userID, teamID, display, status string) {
 	t.Helper()
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "spool.db"))
+	db, err := sql.Open("sqlite", "file:"+datadir.DBPath(dataDir))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -649,12 +650,12 @@ func seedSlackSender(t *testing.T, dataDir, userID, teamID, display, status stri
 }
 
 // seedSlackLink adds a user named name and links them to userID, a seeded
-// Slack sender, straight in spool.db, as a confirmed link code would. The
+// Slack sender, straight in the hub database, as a confirmed link code would. The
 // server must be stopped.
 func seedSlackLink(t *testing.T, srv *server, name, userID string) {
 	t.Helper()
 	srv.spoolUser("add", name, "--role", "member")
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(srv.dataDir, "spool.db"))
+	db, err := sql.Open("sqlite", "file:"+datadir.DBPath(srv.dataDir))
 	if err != nil {
 		t.Fatal(err)
 	}

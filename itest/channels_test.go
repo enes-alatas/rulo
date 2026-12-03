@@ -4,9 +4,10 @@ package itest
 
 import (
 	"database/sql"
-	"path/filepath"
 	"reflect"
 	"testing"
+
+	"github.com/enes-alatas/spool/internal/datadir"
 )
 
 type channelJSON struct {
@@ -153,7 +154,7 @@ func TestAnUpgradedHubKeepsItsFleetChannelAsFleet(t *testing.T) {
 // operator took out, and the next start runs the shipped migration over it.
 func unmigrateFleetChannel(t *testing.T, dataDir string, outside ...string) {
 	t.Helper()
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "spool.db"))
+	db, err := sql.Open("sqlite", "file:"+datadir.DBPath(dataDir))
 	if err != nil {
 		t.Fatal(err)
 	}

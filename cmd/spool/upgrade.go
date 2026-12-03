@@ -20,6 +20,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/enes-alatas/spool/internal/datadir"
 	"github.com/enes-alatas/spool/internal/store/sqlite"
 )
 
@@ -490,7 +491,7 @@ func (up *upgrader) printPlan(p plan) {
 		scriptsCheck = "check " + up.backupDir + " has room and, for a target that carries no scripts, that " + up.backupPath + " and " + up.restorePath + " are installed"
 	}
 	steps = append(steps,
-		"ask the new build, as "+asker+", for its version, migrations and images; refuse a downgrade onto "+filepath.Join(u.DataDir, "spool.db"),
+		"ask the new build, as "+asker+", for its version, migrations and images; refuse a downgrade onto "+datadir.DBPath(u.DataDir),
 		scriptsCheck,
 		u.stopWhat(),
 	)
@@ -1037,7 +1038,7 @@ func (up *upgrader) check(ctx context.Context, p plan, cand candidate) error {
 	if err != nil {
 		return err
 	}
-	applied, err := sqlite.AppliedMigrations(filepath.Join(p.unit.DataDir, "spool.db"))
+	applied, err := sqlite.AppliedMigrations(datadir.DBPath(p.unit.DataDir))
 	if err != nil {
 		return fmt.Errorf("reading the migrations %s has applied: %w", p.unit.DataDir, err)
 	}

@@ -6,11 +6,11 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/enes-alatas/spool/internal/datadir"
 	"github.com/enes-alatas/spool/internal/store/sqlite"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	_ "modernc.org/sqlite"
@@ -20,12 +20,12 @@ import (
 // client — the runner doesn't hand loops the endpoint yet, so the tool's
 // contract (ADR-0026) is exercised directly.
 
-// hubMCPToken reads a loop's bearer token from spool.db through the store,
+// hubMCPToken reads a loop's bearer token from the hub database through the store,
 // which opens it under the hub key (ADR-0046): it is deliberately absent
 // from every API response.
 func hubMCPToken(t *testing.T, s *server, name string) string {
 	t.Helper()
-	db, err := sqlite.Open(filepath.Join(s.dataDir, "spool.db"))
+	db, err := sqlite.Open(datadir.DBPath(s.dataDir))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,11 +37,11 @@ func hubMCPToken(t *testing.T, s *server, name string) string {
 	return loopRecord.HubMCPToken
 }
 
-// sessionEndReason reads why the loop's session id ended from spool.db, ""
+// sessionEndReason reads why the loop's session id ended from the hub database, ""
 // while it runs on.
 func sessionEndReason(t *testing.T, s *server, name, id string) string {
 	t.Helper()
-	db, err := sqlite.Open(filepath.Join(s.dataDir, "spool.db"))
+	db, err := sqlite.Open(datadir.DBPath(s.dataDir))
 	if err != nil {
 		t.Fatal(err)
 	}

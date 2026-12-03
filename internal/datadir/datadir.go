@@ -1,4 +1,5 @@
-// Package datadir owns the file permissions on Spool's data directory.
+// Package datadir owns Spool's data directory: where it is, what the
+// database in it is called, and the file permissions on it.
 //
 // Everything Spool keeps lives under one directory: the database, with bot
 // tokens and injected secrets in it; the loop homes, with transcripts and
@@ -32,12 +33,86 @@ const (
 // redirects it, so its mode comes from their umask rather than from us — but
 // it is where the tokens surfaced in the incident, and covering it costs one
 // line here.
+//
+// A data directory holds one database, under either name (see DBPath); both
+// are listed so the one it has is covered.
 var ownedFiles = []string{
 	"hub.key",
-	"spool.db",
-	"spool.db-wal",
-	"spool.db-shm",
+	DBName,
+	DBName + "-wal",
+	DBName + "-shm",
+	legacyDBName, // until 1.1 (ADR-0074)
+	legacyDBName + "-wal",
+	legacyDBName + "-shm",
 	"server.log",
+}
+
+// DBName is the hub's database, a file in the data directory.
+const DBName = "rulo.db"
+
+// legacyDBName is the database every hub made before the rename. A hub that
+// has one keeps it: nothing renames a live database.
+//
+// until 1.1 (ADR-0074)
+const legacyDBName = "spool.db"
+
+// DBPath is the database a hub with data directory dir opens: DBName, or
+// the pre-rename name when only that one is there (ADR-0074). SQLite keeps
+// its -wal and -shm files beside the one opened, so they follow it.
+func DBPath(dir string) string {
+	path := filepath.Join(dir, DBName)
+	if _, err := os.Lstat(path); err == nil || !os.IsNotExist(err) {
+		return path
+	}
+	// until 1.1 (ADR-0074)
+	if legacy := filepath.Join(dir, legacyDBName); isFile(legacy) {
+		return legacy
+	}
+	return path
+}
+
+// PassedOverDB names the pre-rename database in dir when DBPath took the
+// new one beside it, and is empty otherwise. A data directory holding both
+// opens what looks like a fresh fleet, so the hub says which file it left.
+//
+// until 1.1 (ADR-0074)
+func PassedOverDB(dir string) string {
+	legacy := filepath.Join(dir, legacyDBName)
+	if DBPath(dir) == legacy || !isFile(legacy) {
+		return ""
+	}
+	return legacy
+}
+
+// Default is the data directory a hub uses when none is named: ~/.rulo, or
+// ~/.spool when only that one exists, so a hub made before the rename starts
+// on its own fleet rather than an empty one (ADR-0074). Note is what to log
+// about the choice, empty when there is only the one directory.
+func Default() (dir, note string) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		home = ""
+	}
+	dir = filepath.Join(home, ".rulo")
+	legacy := filepath.Join(home, ".spool") // until 1.1 (ADR-0074)
+	switch {
+	case !isDir(legacy):
+		return dir, ""
+	case isDir(dir):
+		return dir, legacy + " is there too and is not read; name it with --data-dir to run the fleet in it"
+	default:
+		return legacy, "the data directory from before the rename; it is read until 1.1, and nothing moves it"
+	}
+}
+
+func isDir(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.IsDir()
+}
+
+func isFile(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && !info.IsDir()
 }
 
 // Secure creates the data directory private and narrows it, and the files
@@ -52,7 +127,7 @@ func Secure(dir string, log *slog.Logger) error {
 	if err := os.MkdirAll(dir, DirMode); err != nil {
 		return fmt.Errorf("data dir: %w", err)
 	}
-	// The directory is the half that has to succeed: if ~/.spool cannot be
+	// The directory is the half that has to succeed: if the data directory cannot be
 	// made private, nothing under it is safe and starting anyway would be a
 	// lie about where the secrets are.
 	if err := tighten(dir, DirMode, log); err != nil {

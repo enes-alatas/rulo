@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/enes-alatas/spool/internal/datadir"
 	"github.com/enes-alatas/spool/internal/store"
 	"github.com/enes-alatas/spool/internal/store/sqlite"
 )
@@ -67,7 +68,7 @@ func (srv *server) signInClaudeLogin(name, account string) {
 // openStoreAt opens a stopped hub's store.
 func openStoreAt(t *testing.T, dataDir string) *sqlite.DB {
 	t.Helper()
-	db, err := sqlite.Open(filepath.Join(dataDir, "spool.db"))
+	db, err := sqlite.Open(datadir.DBPath(dataDir))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -287,7 +288,7 @@ func TestEachContainedLoopRunsOnItsOwnClaudeLogin(t *testing.T) {
 		t.Fatal(err)
 	}
 	db.Close()
-	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "spool.db"))
+	raw, err := sql.Open("sqlite", "file:"+datadir.DBPath(dataDir))
 	if err != nil {
 		t.Fatal(err)
 	}

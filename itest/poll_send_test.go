@@ -5,18 +5,19 @@ package itest
 import (
 	"database/sql"
 	"fmt"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/enes-alatas/spool/internal/datadir"
 )
 
 // pollChoices reads the votes the hub holds in a poll, as
 // "voter_key choice", oldest first.
 func (s *server) pollChoices(pollID int64) []string {
 	s.t.Helper()
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(s.dataDir, "spool.db")+"?mode=ro")
+	db, err := sql.Open("sqlite", "file:"+datadir.DBPath(s.dataDir)+"?mode=ro")
 	if err != nil {
 		s.t.Fatal(err)
 	}

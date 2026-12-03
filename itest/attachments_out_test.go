@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/enes-alatas/spool/internal/datadir"
 )
 
 // A loop sends a file with send_message's attach (#123). It may send only
@@ -134,7 +136,7 @@ func TestALoopCannotSendAFileItDoesNotOwn(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	db := filepath.Join(dataDir, "spool.db")
+	db := datadir.DBPath(dataDir)
 	must(os.Symlink(db, filepath.Join(ws, "db-link")))
 	must(os.Symlink(dataDir, filepath.Join(ws, "data-link")))
 	must(os.Symlink(outside, filepath.Join(ws, "out-link")))
@@ -161,7 +163,7 @@ func TestALoopCannotSendAFileItDoesNotOwn(t *testing.T) {
 		filepath.Join(ws, "..", "x"):   "attachment_not_owned",
 		outside:                        "attachment_not_owned",
 		"db-link":                      "attachment_not_owned",
-		"data-link/spool.db":           "attachment_not_owned",
+		"data-link/" + datadir.DBName:  "attachment_not_owned",
 		"out-link":                     "attachment_not_owned",
 		"hard-link":                    "attachment_not_owned",
 		"/etc/passwd":                  "attachment_not_owned",
@@ -199,15 +201,15 @@ func TestALoopCannotSendAFileItDoesNotOwn(t *testing.T) {
 func TestALoopWorkingAboveTheHubDataSendsNoFile(t *testing.T) {
 	t.Parallel()
 	home := t.TempDir()
-	if err := os.Mkdir(filepath.Join(home, ".spool"), 0o700); err != nil {
+	if err := os.Mkdir(filepath.Join(home, ".rulo"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	s := startServer(t, filepath.Join(home, ".spool"))
+	s := startServer(t, filepath.Join(home, ".rulo"))
 	writeFile(t, filepath.Join(home, "notes.txt"), []byte("mine, or so it seems"))
 	s.createLoop("aster", map[string]any{"workspace_path": home, "workspace_mode": "dir"})
 	sess := mcpSession(t, s, hubMCPToken(t, s, "aster"))
 
-	for _, path := range []string{"notes.txt", ".spool/spool.db"} {
+	for _, path := range []string{"notes.txt", ".rulo/" + datadir.DBName} {
 		res := callSend(t, sess, map[string]any{"destination": "control_room", "text": "from home", "attach": path})
 		wantSendError(t, res, "attachment_not_owned")
 	}

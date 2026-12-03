@@ -112,7 +112,7 @@ kill "$SPOOL_PID"; wait "$SPOOL_PID" 2>/dev/null || true
 sleep 70
 BASE_TURNS_FILE=$(python3 -c "
 import sqlite3
-db = sqlite3.connect('$DATA/spool.db')
+db = sqlite3.connect('$DATA/rulo.db')
 print(db.execute('SELECT COUNT(*) FROM turns WHERE ended_at>0').fetchone()[0])
 ")
 start_spool

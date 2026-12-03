@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"testing"
 )
@@ -141,5 +142,112 @@ func TestSecureSurvivesAFileItCannotChmod(t *testing.T) {
 	}
 	if got := statPerm(t, root); got != info.Mode().Perm() {
 		t.Fatalf("%s mode changed to %#o", root, got)
+	}
+}
+
+// The database a data directory has is the one opened, under either name;
+// an empty one gets the new name (ADR-0074).
+func TestDBPath(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		files []string
+		want  string
+	}{
+		{"empty", nil, DBName},
+		{"made before the rename", []string{"spool.db", "spool.db-wal"}, "spool.db"},
+		{"made after it", []string{DBName}, DBName},
+		{"both", []string{"spool.db", DBName}, DBName},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			for _, name := range tc.files {
+				if err := os.WriteFile(filepath.Join(dir, name), nil, 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if got := DBPath(dir); got != filepath.Join(dir, tc.want) {
+				t.Errorf("DBPath = %s, want %s", got, tc.want)
+			}
+		})
+	}
+}
+
+// The default data directory is ~/.rulo unless only ~/.spool is there, and
+// the note says so whenever ~/.spool is (ADR-0074).
+func TestDefault(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		dirs     []string
+		want     string
+		wantNote string
+	}{
+		{"fresh", nil, ".rulo", ""},
+		{"made before the rename", []string{".spool"}, ".spool", "before the rename"},
+		{"made after it", []string{".rulo"}, ".rulo", ""},
+		{"both", []string{".spool", ".rulo"}, ".rulo", ".spool is there too"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("HOME", home)
+			for _, name := range tc.dirs {
+				if err := os.Mkdir(filepath.Join(home, name), 0o700); err != nil {
+					t.Fatal(err)
+				}
+			}
+			dir, note := Default()
+			if dir != filepath.Join(home, tc.want) {
+				t.Errorf("Default = %s, want ~/%s", dir, tc.want)
+			}
+			if (tc.wantNote == "") != (note == "") || !strings.Contains(note, tc.wantNote) {
+				t.Errorf("note = %q, want one saying %q", note, tc.wantNote)
+			}
+		})
+	}
+}
+
+// Secure narrows the database under either name.
+func TestSecureNarrowsTheDatabaseUnderEitherName(t *testing.T) {
+	for _, name := range []string{DBName, "spool.db"} {
+		dir := t.TempDir()
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte("secret"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := Secure(dir, quietLog()); err != nil {
+			t.Fatal(err)
+		}
+		if info, _ := os.Stat(path); info.Mode().Perm() != FileMode {
+			t.Errorf("%s mode = %#o, want %#o", name, info.Mode().Perm(), FileMode)
+		}
+	}
+}
+
+// Only a directory holding both databases names the one passed over.
+func TestPassedOverDB(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		files []string
+		want  string
+	}{
+		{"empty", nil, ""},
+		{"old only", []string{"spool.db"}, ""},
+		{"new only", []string{DBName}, ""},
+		{"both", []string{"spool.db", DBName}, "spool.db"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			for _, name := range tc.files {
+				if err := os.WriteFile(filepath.Join(dir, name), nil, 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			want := ""
+			if tc.want != "" {
+				want = filepath.Join(dir, tc.want)
+			}
+			if got := PassedOverDB(dir); got != want {
+				t.Errorf("PassedOverDB = %q, want %q", got, want)
+			}
+		})
 	}
 }
