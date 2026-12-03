@@ -27,6 +27,15 @@ no memory.
 | `spool-volumes-<ts>.tar.gz` | every `spool-ws-*` volume, and a manifest naming each volume's loop; none with `--no-volumes` | with your backups |
 | `spool-keys-<ts>.tar` | `hub.key` and `operator-token` | **apart** from the data file, e.g. in a password manager or on another host |
 
+The script names its files after the name it runs as: as
+`spool-backup.sh`, the names above; as `rulo-backup.sh`, which is where
+`spool upgrade` installs it now, `rulo-data-`, `rulo-volumes-` and
+`rulo-keys-`. Either way it backs up the `rulo-ws-*` volumes as well as
+the `spool-ws-*` ones, and reads `rulo.db` where a hub has it. The
+restore script reads the files of either name, and `--keep` counts both
+as one history, so backups from before and after the rename sit side by
+side in the same directory.
+
 Every secret in `spool.db` is sealed under `hub.key`. The data
 file without the keys file holds them only as ciphertext, and grants no API
 access. Keep the two apart and a leaked copy of either is not enough. The
