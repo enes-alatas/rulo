@@ -33,6 +33,7 @@ Use these words exactly — in code, UI, docs, and prompts. Don't introduce syno
 
 | Term | Meaning |
 |---|---|
+| **Rulo** | The product's name from 1.0: "Rulo" in prose, `rulo` in the binary, paths and identifiers. It was Spool before; old names an operator set or installed keep working until 1.1, and which ones stay for good is ADR-0074's inventory. Until the rename sweep lands, this document still says Spool. |
 | **loop** | The product's core noun: a mission-driven agent on a persistent Claude Code session. Never "bot" (reserved for chat-platform bot identities) or "agent" in user-facing text. |
 | **mission** | The loop's standing purpose, set at creation, restated in its system prompt. |
 | **fleet rule** | An operator-defined rule the loops in its scope follow: a hub rule binds every loop, a team's binds that team's loops (ADR-0066). Enabled rules render into the system prompt as the `FLEET RULES` section ahead of the mission, the hub's then the team's, and win where they conflict with the mission; a hub rule wins over a team's (ADR-0024). |
