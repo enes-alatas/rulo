@@ -266,6 +266,13 @@ window regardless of loop count (ADR-0018).
   `community-pr` labels it `community` and `needs-security-review` and posts
   a fixed comment, running only the base branch's code (ADR-0069).
   workflow-lint rule 7 holds any `pull_request_target` workflow to that.
+  GitHub blocks that event on a public repository unless an Actions
+  policy allows it (since 2026-12-02). The repository's policy
+  `community-pr` allows `pull_request_target` and `workflow_dispatch` for
+  `.github/workflows/community-pr.yml` only, set by the operator on
+  2026-12-03. It lives in Settings, not in git: renaming that file, or
+  adding another `pull_request_target` workflow, needs the policy changed
+  too, or its runs end in `startup_failure`.
   And `community-stale`, on a schedule, marks an outside PR that waits on
   its author `stale` after 7 quiet days and closes it after 7 more, with
   fixed comments and nothing of the PR's text (#1690, CONTRIBUTING.md).
