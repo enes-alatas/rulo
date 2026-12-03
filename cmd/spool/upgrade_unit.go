@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -13,8 +14,8 @@ import (
 type hubUnit struct {
 	Name             string
 	Bin              string // ExecStart's path
-	HookBin          string // --hook-bin, or spool-hook beside Bin
-	GitHubBin        string // --github-bin, or spool-github beside Bin
+	HookBin          string // --hook-bin, or rulo-hook or spool-hook beside Bin
+	GitHubBin        string // --github-bin, or rulo-github or spool-github beside Bin
 	DataDir          string // --data-dir
 	Listen           string // --listen, for the health check
 	WorkstationImage string // --workstation-image, or its default
@@ -63,10 +64,10 @@ func parseUnit(name, show string) (hubUnit, error) {
 		return hubUnit{}, fmt.Errorf("unit %s: the binary and --data-dir must be absolute paths, got %q and %q", name, unit.Bin, unit.DataDir)
 	}
 	if unit.HookBin == "" {
-		unit.HookBin = filepath.Join(filepath.Dir(unit.Bin), "spool-hook")
+		unit.HookBin = besideBin(unit.Bin, "hook")
 	}
 	if unit.GitHubBin == "" {
-		unit.GitHubBin = filepath.Join(filepath.Dir(unit.Bin), "spool-github")
+		unit.GitHubBin = besideBin(unit.Bin, "github")
 	}
 	return unit, nil
 }
@@ -126,3 +127,19 @@ func parseExecStart(value string) (string, []string, error) {
 // installed is every file an upgrade installs, the hub binary first: the
 // others may be missing from a layout older than them.
 func (unit hubUnit) installed() []string { return []string{unit.Bin, unit.HookBin, unit.GitHubBin} }
+
+// defaultUnit is the unit --unit names when it is left out: rulo when a
+// rulo unit is installed, and otherwise spool, the unit a hub installed
+// before the rename keeps (ADR-0074; until 1.1).
+func (up *upgrader) defaultUnit(ctx context.Context) string {
+	show, err := up.host.Run(ctx, hostCmd{Name: "systemctl", Args: []string{"show", newName, "-p", "ExecStart"}})
+	if err != nil {
+		return oldName
+	}
+	for line := range strings.SplitSeq(show, "\n") {
+		if key, value, ok := strings.Cut(strings.TrimSpace(line), "="); ok && key == "ExecStart" && value != "" {
+			return newName
+		}
+	}
+	return oldName
+}

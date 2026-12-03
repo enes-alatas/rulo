@@ -72,7 +72,7 @@ func (host *fakeHost) Run(_ context.Context, cmd hostCmd) (string, error) {
 		host.checkRunsAsNobody(cmd)
 		switch args {
 		case "--version":
-			return "spool " + env.candidateVersion + " (abc1234, built 2026-10-16T00:00:00Z, go1.26)\n", nil
+			return filepath.Base(cmd.Name) + " " + env.candidateVersion + " (abc1234, built 2026-10-16T00:00:00Z, go1.26)\n", nil
 		case "migrations":
 			return env.migrations, nil
 		case "images":
@@ -157,12 +157,13 @@ type upgradeEnv struct {
 	// ranWith is the content of each backup or restore script as it ran
 	ranWith []string
 
-	mu      sync.Mutex
-	serving string // "" while stopped
-	health  *httptest.Server
-	release *httptest.Server
-	archive []byte
-	sums    string
+	mu          sync.Mutex
+	serving     string // "" while stopped
+	health      *httptest.Server
+	release     *httptest.Server
+	archiveName string // the archive the release serves, spool_<tag>_<platform> unless a test says rulo_
+	archive     []byte
+	sums        string
 }
 
 func (env *upgradeEnv) setServing(version string) {
@@ -237,7 +238,7 @@ func goodArchive(t *testing.T) []byte {
 func (env *upgradeEnv) setArchive(archive []byte) {
 	sum := sha256.Sum256(archive)
 	env.archive = archive
-	env.sums = hex.EncodeToString(sum[:]) + "  spool_" + testTag + "_" + goPlatform() + ".tar.gz\n"
+	env.sums = hex.EncodeToString(sum[:]) + "  " + env.archiveName + ".tar.gz\n"
 }
 
 // newUpgradeEnv lays out a hub the way a unit runs one: an installed pair,
@@ -257,6 +258,7 @@ func newUpgradeEnv(t *testing.T) (*upgradeEnv, *upgrader, *fakeHost, *bytes.Buff
 		images:           testImagesOK,
 		startsAs:         testTag,
 		unitUser:         "spool",
+		archiveName:      "spool_" + testTag + "_" + goPlatform(),
 	}
 	env.bin, env.hook = filepath.Join(env.binDir, "spool"), filepath.Join(env.binDir, "spool-hook")
 	write(t, env.bin, "old spool")
@@ -293,7 +295,7 @@ func newUpgradeEnv(t *testing.T) (*upgradeEnv, *upgrader, *fakeHost, *bytes.Buff
 	t.Cleanup(env.health.Close)
 	env.release = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/download/" + testTag + "/spool_" + testTag + "_" + goPlatform() + ".tar.gz":
+		case "/download/" + testTag + "/" + env.archiveName + ".tar.gz":
 			_, _ = w.Write(env.archive)
 		case "/download/" + testTag + "/SHA256SUMS":
 			_, _ = w.Write([]byte(env.sums))
@@ -1218,4 +1220,39 @@ func handedOver(args []string) []string {
 		}
 	}
 	return out
+}
+
+// A release from the rename on carries a rulo archive, which the upgrade
+// takes first: its rulo and rulo-hook are checked under their own name and
+// installed over whatever the unit names, so a hub installed as spool keeps
+// its paths (ADR-0074). A release with only the spool archive,
+// from before the rename, is the fallback the other tests take.
+func TestUpgradeTakesTheRuloArchiveFirst(t *testing.T) {
+	env, up, host, out := newUpgradeEnv(t)
+	name := "rulo_" + testTag + "_" + goPlatform()
+	env.archiveName = name
+	env.setArchive(releaseArchive(t, []tar.Header{
+		{Name: name + "/", Typeflag: tar.TypeDir},
+		{Name: name + "/rulo", Typeflag: tar.TypeReg},
+		{Name: name + "/rulo-hook", Typeflag: tar.TypeReg},
+		{Name: name + "/rulo-github", Typeflag: tar.TypeReg},
+	}, map[string]string{name + "/rulo": "new rulo", name + "/rulo-hook": "new rulo hook", name + "/rulo-github": "new rulo github"}))
+	if err := up.run(context.Background()); err != nil {
+		t.Fatalf("upgrade: %v\n%s", err, out)
+	}
+	if got := host.commands(); !slices.Equal(got, releaseOrder) {
+		t.Errorf("ran\n  %s\nwant\n  %s", strings.Join(got, "\n  "), strings.Join(releaseOrder, "\n  "))
+	}
+	for path, want := range map[string]string{
+		env.bin: "new rulo", env.hook: "new rulo hook", filepath.Join(env.binDir, "spool-github"): "new rulo github",
+	} {
+		if got := read(t, path); got != want {
+			t.Errorf("%s holds %q; want %q", path, got, want)
+		}
+	}
+	for _, stray := range []string{"rulo", "rulo-hook", "rulo-github"} {
+		if _, err := os.Stat(filepath.Join(env.binDir, stray)); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("the upgrade put a %s beside the unit's spool: %v", stray, err)
+		}
+	}
 }

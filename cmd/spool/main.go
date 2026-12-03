@@ -154,7 +154,7 @@ func main() {
 
 	build := version.Resolve(buildVersion, buildCommit, buildTime)
 	if *showVersion {
-		fmt.Println(build)
+		fmt.Println(build.Line(runName()))
 		return
 	}
 
@@ -241,13 +241,13 @@ func main() {
 	})
 	hostRuntime := bare.New(*claudeBin)
 	hostRuntime.KeepOut(*dataDir)
-	if hook := companionBin(*hookBin, "spool-hook"); hook != "" {
+	if hook := companionBin(*hookBin, "hook"); hook != "" {
 		hostRuntime.PinHook(hook)
 	} else {
 		log.Warn("spool-hook not found: bare loops run without the fleet-rule hook (ADR-0042)", "hook_bin", *hookBin)
 	}
 	githubHelpers := map[string]loop.GitHubHelper{store.RuntimeDocker: {Path: docker.WorkstationGitHub}}
-	if helper := companionBin(*githubBin, "spool-github"); helper == "" {
+	if helper := companionBin(*githubBin, "github"); helper == "" {
 		log.Warn("spool-github not found: a bare loop holding a github-app gets no token in its git and gh (#1054)", "github_bin", *githubBin)
 	} else if ghDir, err := githubLinkDir(*dataDir, helper); err != nil {
 		log.Warn("spool-github: a bare loop holding a github-app gets no token in its gh (#1054)", "err", err)
@@ -1392,18 +1392,18 @@ func containsVersion(full, version string) bool {
 	return len(full) >= len(version) && full[:len(version)] == version
 }
 
-// companionBin resolves a binary bare loops run beside the hub: the flag's
-// path, or name next to this binary, where make builds it and the release
-// archive puts it. It returns "" when there is no such file, so a hub built
-// without it starts, and says so.
-func companionBin(flagPath, name string) string {
+// companionBin resolves a helper bare loops run beside the hub: the flag's
+// path, or the helper next to this binary under either name (besideBin),
+// where make builds it and the release archive puts it. It returns "" when
+// there is no such file, so a hub built without it starts, and says so.
+func companionBin(flagPath, helper string) string {
 	path := flagPath
 	if path == "" {
 		self, err := os.Executable()
 		if err != nil {
 			return ""
 		}
-		path = filepath.Join(filepath.Dir(self), name)
+		path = besideBin(self, helper)
 	}
 	path, err := filepath.Abs(path)
 	if err != nil {
