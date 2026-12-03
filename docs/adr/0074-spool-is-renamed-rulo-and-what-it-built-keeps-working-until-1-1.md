@@ -1,6 +1,6 @@
 # ADR-0074: Spool is renamed Rulo, and what it built keeps working until 1.1
 
-Date: 2026-12-03 · Status: accepted (the operator's decisions of 2026-12-03, recorded on epic #1785 and issue #1786) · Relates to: ADR-0028, ADR-0048, ADR-0052, ADR-0056, ADR-0057, ADR-0061, ADR-0064, ADR-0073
+Date: 2026-12-03 · Status: accepted (the operator's decisions of 2026-12-03, recorded on epic #1785 and issue #1786) · Amended: 2026-12-03 · Relates to: ADR-0028, ADR-0048, ADR-0052, ADR-0056, ADR-0057, ADR-0061, ADR-0064, ADR-0073
 
 ## Context
 
@@ -133,6 +133,24 @@ So:
   repository under the old name ends GitHub's redirect for every v0.9 hub,
   and anything in it would be served to those hubs as their releases.
 
+**Amendment (2026-12-03, #1792):** the backup script names its files after
+the name it was run as, `rulo-*` or `spool-*`, as the binary answers to
+its own, and the Rulo upgrader reads either prefix for good. A v0.9
+`spool upgrade` meets the new scripts the same way it meets the binary:
+it installs the target's own pair at `/usr/local/sbin/spool-{backup,restore}.sh`
+(check 5), runs that backup, and takes only `spool-data-*` and
+`spool-keys-*` from what it prints (`cmd/spool/upgrade.go`, `backupFiles`).
+A backup script that always wrote `rulo-*` would fail every v0.9 hub's
+upgrade at its backup, before the new build runs. This is a seventh thing
+the first Rulo release must meet:
+
+7. It runs the installed `spool-backup.sh --data-dir <dir> --out <dir>
+   --no-volumes` as the unit's user and refuses the upgrade unless that
+   prints a `spool-data-*.tar.gz` path.
+
+The bridge release's run of a v0.9.0 upgrade (#1791) asserts the names of
+the backup it takes, beside the image pull and tag (check 6).
+
 ### 3. The inventory
 
 Who holds each name is marked: **hub** (the running build, rewritten each
@@ -169,6 +187,17 @@ operator's own agent).
 | `:spool-previous` image tag | `cmd/spool/upgrade.go` | docker | **R**: the rollback looks for either tag. |
 | Release repo `enes-alatas/spool`, `upgradeRepo` | `cmd/spool/upgrade.go` | every installed binary | **R** (D4): see section 2. |
 | Release archive `spool_<tag>_<os>_<arch>.tar.gz` and its member names | `scripts/release-build.sh`, `upgrade_release.go` | every installed binary | **R**: both archives until 1.1 (section 2). |
+
+**Amendment (2026-12-03, #1792):** the scripts' paths in the repository,
+`scripts/spool-backup.sh` and `scripts/spool-restore.sh`, keep their names
+until 1.1, like the old install paths above. Every published
+release's backup and upgrade docs fetch them from `origin/main` by those
+names (`git show origin/main:scripts/spool-backup.sh`), and a v0.9 hub's
+operator follows those docs until it upgrades; a renamed file would leave
+that command installing nothing, and a link in git would install the
+link's text. The release archives already carry them as `<prog>-backup.sh`
+and `<prog>-restore.sh`, so a `rulo` archive holds `rulo-*.sh`. New docs
+fetch the same file and install it as `rulo-backup.sh`.
 
 #### 3.3 Environment variables
 
