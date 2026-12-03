@@ -4,6 +4,12 @@
 # directory and its workstation volumes, keep the credentials in their own
 # file, and every refusal leaves the host as it was.
 #
+# Most of it runs them as scripts/spool-*.sh, as a v0.9 upgrade installs
+# them and an operator's timer calls them, on a hub of that age:
+# spool.db, spool-ws-* volumes, spool-* files. The part after it runs
+# them as rulo-backup.sh and rulo-restore.sh, on a hub made since the
+# rename and on a mix of both (ADR-0074, #1792).
+#
 # The stub keeps each volume as a directory and runs the image's tar as the
 # host's, so what the test proves is the scripts' bookkeeping (which
 # volumes, which labels, stop and restart, read-only on the way out), not
@@ -21,6 +27,18 @@ fail() { printf 'FAIL %s\n' "$1"; failures=$((failures + 1)); }
 pass() { printf 'ok   %s\n' "$1"; }
 check() { if eval "$2"; then pass "$1"; else fail "$1"; fi; }
 
+# The scripts keep their names in the repository until 1.1, because every
+# published release's docs fetch them from main by those names (ADR-0074).
+# Installed, they are rulo-backup.sh and rulo-restore.sh; what each is
+# called is all that tells the two apart, so a link here stands in.
+sb=scripts/spool-backup.sh
+sr=scripts/spool-restore.sh
+mkdir "$work/names"
+ln -s "$root/scripts/spool-backup.sh" "$work/names/rulo-backup.sh"
+ln -s "$root/scripts/spool-restore.sh" "$work/names/rulo-restore.sh"
+rb=$work/names/rulo-backup.sh
+rr=$work/names/rulo-restore.sh
+
 export STUB=$work/docker
 mkdir -p "$work/bin" "$STUB/volumes" "$STUB/containers"
 cat >"$work/bin/docker" <<'STUB'
@@ -29,7 +47,7 @@ echo "$*" >>"$STUB/log"
 label() { sed -n "s/.*Labels \"\([^\"]*\)\".*/\1/p" <<<"$1"; }
 case $1 in
 info) [ -z "${STUB_DOWN:-}" ] ;;
-image) [ "$3" = spool-workstation ] ;;
+image) case " ${STUB_IMAGES:-spool-workstation} " in *" $3 "*) ;; *) exit 1 ;; esac ;;
 volume)
 	case $2 in
 	ls)
@@ -50,7 +68,17 @@ volume)
 		for l in "${labels[@]}"; do printf '%s' "${l#*=}" >"$STUB/volumes/$1/${l%%=*}"; done
 		echo "$1" ;;
 	esac ;;
-inspect) [ -f "$STUB/containers/$4" ] && cat "$STUB/containers/$4" ;;
+ps)
+	# -q --filter volume=V: the running containers that mount V. A
+	# container mounts the volume of its own name, or the one its .vol
+	# file names.
+	want=${4#volume=}
+	for c in $(ls "$STUB/containers" | grep -v '\.vol$'); do
+		[ "$(cat "$STUB/containers/$c")" = true ] || continue
+		v=$c
+		[ ! -f "$STUB/containers/$c.vol" ] || v=$(cat "$STUB/containers/$c.vol")
+		[ "$v" != "$want" ] || echo "$c"
+	done ;;
 stop) echo false >"$STUB/containers/$2"; echo "$2" ;;
 start) echo true >"$STUB/containers/$2"; echo "$2" ;;
 run)
@@ -62,7 +90,7 @@ run)
 		--rm | -i) shift ;;
 		--network | --user | --entrypoint | --log-driver) shift 2 ;;
 		-v) mounts+=("$2"); shift 2 ;;
-		spool-workstation) shift; break ;;
+		spool-workstation | rulo-workstation) echo "$1" >"$STUB/image"; shift; break ;;
 		*) echo "stub docker: unexpected $1" >&2; exit 1 ;;
 		esac
 	done
@@ -127,27 +155,27 @@ mkdir "$out"
 # A process holding spool.db open is a running hub.
 sleep 30 3<"$src/spool.db" &
 holder=$!
-bash scripts/spool-backup.sh --data-dir "$src" --out "$out" >/dev/null 2>"$work/err"
+bash "$sb" --data-dir "$src" --out "$out" >/dev/null 2>"$work/err"
 check "backup refuses while spool.db is open" '[ $? -ne 0 ] && grep -q "stop the hub" "$work/err" && [ -z "$(ls "$out")" ]'
 kill "$holder" 2>/dev/null
 wait "$holder" 2>/dev/null
 
-STUB_DOWN=1 bash scripts/spool-backup.sh --data-dir "$src" --out "$out" >/dev/null 2>"$work/err"
+STUB_DOWN=1 bash "$sb" --data-dir "$src" --out "$out" >/dev/null 2>"$work/err"
 check "backup refuses without docker unless --no-volumes" '[ $? -ne 0 ] && grep -q -- "--no-volumes" "$work/err"'
 
-bash scripts/spool-backup.sh --data-dir "$src" --out "$src/files" >/dev/null 2>&1
+bash "$sb" --data-dir "$src" --out "$src/files" >/dev/null 2>&1
 check "backup refuses an --out inside the data directory" '[ $? -ne 0 ]'
 
-env -u HOME bash scripts/spool-backup.sh --out "$out" >/dev/null 2>"$work/err"
+env -u HOME bash "$sb" --out "$out" >/dev/null 2>"$work/err"
 check "with no --data-dir and no HOME, backup refuses and says so" '[ $? -ne 0 ] && grep -q "no HOME" "$work/err" && [ -z "$(ls -A "$out")" ]'
-env -u HOME bash scripts/spool-restore.sh --data "$src/spool.db" >/dev/null 2>"$work/err"
+env -u HOME bash "$sr" --data "$src/spool.db" >/dev/null 2>"$work/err"
 check "with no --data-dir and no HOME, restore refuses and says so" '[ $? -ne 0 ] && grep -q "no HOME" "$work/err"'
 
-STUB_RUN_FAIL=1 bash scripts/spool-backup.sh --data-dir "$src" --out "$out" >/dev/null 2>"$work/err"
+STUB_RUN_FAIL=1 bash "$sb" --data-dir "$src" --out "$out" >/dev/null 2>"$work/err"
 check "a backup cut short leaves no half-written file in --out (#1089)" '[ $? -ne 0 ] && [ -z "$(ls -A "$out")" ] && grep -qx "start spool-ws-a" "$STUB/log"'
 
 : >"$STUB/log"
-env -u HOME bash scripts/spool-backup.sh --data-dir "$src" --out "$out" >"$work/stdout" 2>"$work/err"
+env -u HOME bash "$sb" --data-dir "$src" --out "$out" >"$work/stdout" 2>"$work/err"
 check "backup succeeds on a stopped hub, with no HOME as under a system unit (#1601)" '[ $? -eq 0 ]'
 data=$(ls "$out"/spool-data-*.tar.gz)
 vols=$(ls "$out"/spool-volumes-*.tar.gz)
@@ -168,22 +196,22 @@ check "the volumes file holds each volume as a directory" '[ "$(tar -xzOf "$vols
 mv "$STUB/volumes" "$work/old-volumes"
 mkdir "$STUB/volumes"
 dst=$work/dst
-env -u HOME bash scripts/spool-restore.sh --data "$data" --volumes "$vols" --keys "$keys" --data-dir "$dst" >/dev/null 2>"$work/err"
+env -u HOME bash "$sr" --data "$data" --volumes "$vols" --keys "$keys" --data-dir "$dst" >/dev/null 2>"$work/err"
 check "restore succeeds onto a fresh host, with no HOME (#1601)" '[ $? -eq 0 ]'
 check "the data directory round-trips" 'diff -r "$src" "$dst" >"$work/diff"; [ "$(sort "$work/diff" | tr "\n" " ")" = "Only in $src: cloud-sign-in Only in $src: hub.key.123 " ]'
 check "a symlink keeps its target" '[ "$(readlink "$dst/link")" = ./files/0011223344556677-a.txt ]'
 check "the restored directory is 0700 and its keys 0600" '[ "$(stat -c %a "$dst")" = 700 ] && [ "$(stat -c %a "$dst/hub.key" "$dst/operator-token" | sort -u)" = 600 ]'
-check "the volumes round-trip with their labels" 'diff -r "$work/old-volumes/spool-ws-a" "$STUB/volumes/spool-ws-a" && diff -r "$work/old-volumes/spool-ws-b" "$STUB/volumes/spool-ws-b"'
+check "the volumes round-trip with their labels, and gain the new label set (ADR-0074)" '(for v in a b; do diff -r "$work/old-volumes/spool-ws-$v" "$STUB/volumes/spool-ws-$v" -x rulo.loop.id -x rulo.loop.name && [ "$(cat "$STUB/volumes/spool-ws-$v/rulo.loop.id")" = "loop-$v" ] && [ "$(cat "$STUB/volumes/spool-ws-$v/rulo.loop.name")" = "name-$v" ] || exit 1; done)'
 check "a volume backed up with no labels is restored with them" 'diff -r "$work/old-volumes/spool-ws-c/data" "$STUB/volumes/spool-ws-c/data" && [ "$(cat "$STUB/volumes/spool-ws-c/spool.loop.id")" = c ]'
 
 mkdir "$work/out2"
-bash scripts/spool-backup.sh --data-dir "$dst" --out "$work/out2" >"$work/stdout2" 2>&1
+bash "$sb" --data-dir "$dst" --out "$work/out2" >"$work/stdout2" 2>&1
 check "a backup after the restore finds the volume labelled" '[ $? -eq 0 ] && grep -qx "volume spool-ws-c (loop id c)" "$work/stdout2" && ! grep -q "no loop labels" "$work/stdout2"'
 
-bash scripts/spool-restore.sh --data "$data" --volumes "$vols" --keys "$keys" --data-dir "$work/dst2" >/dev/null 2>"$work/err"
+bash "$sr" --data "$data" --volumes "$vols" --keys "$keys" --data-dir "$work/dst2" >/dev/null 2>"$work/err"
 check "restore refuses volumes that exist, before writing anything" '[ $? -ne 0 ] && grep -q "spool-ws-a spool-ws-b" "$work/err" && [ ! -e "$work/dst2" ]'
 
-bash scripts/spool-restore.sh --data "$data" --data-dir "$work/novols" >/dev/null 2>"$work/err"
+bash "$sr" --data "$data" --data-dir "$work/novols" >/dev/null 2>"$work/err"
 check "restore of the data file alone says where the volumes are" '[ $? -eq 0 ] && grep -q -- "--volumes" "$work/err" && [ -f "$work/novols/spool.db" ]'
 
 # A volumes file whose manifest names something other than a volume: the
@@ -192,7 +220,7 @@ mkdir -p "$work/evil"
 printf 'volumes-1\n' >"$work/evil/FORMAT"
 printf 'spool-ws-x:/etc\tx\tx\n' >"$work/evil/manifest.tsv"
 tar -C "$work/evil" -czf "$work/evil.tar.gz" FORMAT manifest.tsv
-bash scripts/spool-restore.sh --data "$data" --volumes "$work/evil.tar.gz" --data-dir "$work/dst-evil" >/dev/null 2>"$work/err"
+bash "$sr" --data "$data" --volumes "$work/evil.tar.gz" --data-dir "$work/dst-evil" >/dev/null 2>"$work/err"
 check "restore refuses a manifest naming anything but a volume, before writing anything" '[ $? -ne 0 ] && grep -q "not a workstation volume" "$work/err" && [ ! -e "$work/dst-evil" ]'
 
 # A backup from before #948 holds its volumes in the data file, one tar
@@ -205,23 +233,23 @@ tar -C "$work/old-volumes/spool-ws-a/data" -cf "$old/volumes/spool-ws-a.tar" .
 cp -a "$src/spool.db" "$src/files" "$old/data/"
 tar -C "$old" -czf "$work/old-data.tar.gz" FORMAT manifest.tsv volumes data
 rm -rf "$STUB/volumes/spool-ws-a"
-bash scripts/spool-restore.sh --data "$work/old-data.tar.gz" --data-dir "$work/dst-old" >/dev/null 2>"$work/err"
+bash "$sr" --data "$work/old-data.tar.gz" --data-dir "$work/dst-old" >/dev/null 2>"$work/err"
 check "a backup from before #948 still restores, volumes and all" '[ $? -eq 0 ] && diff -r "$work/old-volumes/spool-ws-a/data" "$STUB/volumes/spool-ws-a/data" && [ -f "$work/dst-old/spool.db" ]'
 
-bash scripts/spool-restore.sh --data "$data" --keys "$keys" --data-dir "$dst" --no-volumes >/dev/null 2>"$work/err"
+bash "$sr" --data "$data" --keys "$keys" --data-dir "$dst" --no-volumes >/dev/null 2>"$work/err"
 check "restore refuses a data directory that is not empty" '[ $? -ne 0 ] && grep -q "not empty" "$work/err"'
 
-bash scripts/spool-restore.sh --data "$data" --data-dir "$work/nokeys" --no-volumes >/dev/null 2>"$work/err"
+bash "$sr" --data "$data" --data-dir "$work/nokeys" --no-volumes >/dev/null 2>"$work/err"
 check "restore without keys warns that a sealed hub will not start" '[ $? -eq 0 ] && grep -q -- "--forget-secrets" "$work/err" && [ ! -e "$work/nokeys/hub.key" ]'
 
 tar -C "$work" -cf "$work/bad-keys.tar" out
-bash scripts/spool-restore.sh --data "$data" --keys "$work/bad-keys.tar" --data-dir "$work/badkeys" --no-volumes >/dev/null 2>"$work/err"
+bash "$sr" --data "$data" --keys "$work/bad-keys.tar" --data-dir "$work/badkeys" --no-volumes >/dev/null 2>"$work/err"
 check "restore refuses a keys file holding anything else" '[ $? -ne 0 ] && [ ! -e "$work/badkeys" ]'
 
-bash scripts/spool-restore.sh --data "$keys" --data-dir "$work/notdata" --no-volumes >/dev/null 2>&1
+bash "$sr" --data "$keys" --data-dir "$work/notdata" --no-volumes >/dev/null 2>&1
 check "restore refuses a file that is not a backup" '[ $? -ne 0 ] && [ ! -e "$work/notdata" ]'
 
-TMPDIR=$work/no-tmp bash scripts/spool-restore.sh --data "$data" --data-dir "$work/notmp" --no-volumes >/dev/null 2>&1
+TMPDIR=$work/no-tmp bash "$sr" --data "$data" --data-dir "$work/notmp" --no-volumes >/dev/null 2>&1
 check "restore stages beside the target, not in TMPDIR" '[ $? -eq 0 ] && [ -f "$work/notmp/spool.db" ]'
 check "restore leaves no staging directory behind" '! ls -A "$work" | grep -q "^\.spool-restore\."'
 
@@ -235,12 +263,12 @@ echo "pigz $*" >>"$STUB/pigz-log"
 exec gzip "$@"
 PIGZ
 chmod +x "$work/pigz-bin/pigz"
-PATH=$work/pigz-bin:$PATH bash scripts/spool-backup.sh --data-dir "$dst" --out "$work/out3" --no-volumes >/dev/null 2>"$work/err"
+PATH=$work/pigz-bin:$PATH bash "$sb" --data-dir "$dst" --out "$work/out3" --no-volumes >/dev/null 2>"$work/err"
 rc=$?
 data3=$(ls "$work/out3"/spool-data-*.tar.gz)
 check "with pigz the backup compresses through it, and says nothing about one core" '[ "$rc" -eq 0 ] && grep -qx "pigz " "$STUB/pigz-log" && ! grep -q "one core" "$work/err"'
 check "what pigz wrote is gzip that plain tar reads" 'gzip -t "$data3" && tar -tzf "$data3" | grep -qx "data/spool.db"'
-PATH=$work/pigz-bin:$PATH bash scripts/spool-restore.sh --data "$data3" --data-dir "$work/dst3" --no-volumes >/dev/null 2>&1
+PATH=$work/pigz-bin:$PATH bash "$sr" --data "$data3" --data-dir "$work/dst3" --no-volumes >/dev/null 2>&1
 check "with pigz the restore unpacks through it" '[ $? -eq 0 ] && grep -q "^pigz -dc" "$STUB/pigz-log" && [ -f "$work/dst3/spool.db" ]'
 
 # Without pigz: a PATH of everything the host has but pigz, so the check
@@ -253,7 +281,7 @@ for d in "${path_dirs[@]}"; do
 		[ "$n" = pigz ] || [ ! -x "$f" ] || [ -e "$work/nopigz-bin/$n" ] || ln -s "$f" "$work/nopigz-bin/$n"
 	done
 done
-PATH=$work/nopigz-bin bash scripts/spool-backup.sh --data-dir "$dst" --out "$work/out4" --no-volumes >/dev/null 2>"$work/err"
+PATH=$work/nopigz-bin bash "$sb" --data-dir "$dst" --out "$work/out4" --no-volumes >/dev/null 2>"$work/err"
 check "without pigz the backup says it compresses on one core" '[ $? -eq 0 ] && grep -q "one core" "$work/err"'
 
 
@@ -293,7 +321,7 @@ exec "$gnu_tar" "\${args[@]}"
 BSD
 chmod +x "$work/bsd-bin/tar"
 mkdir "$work/out-bsd"
-PATH=$work/bsd-bin:$PATH bash scripts/spool-backup.sh --data-dir "$dst" --out "$work/out-bsd" --no-volumes >/dev/null 2>"$work/err"
+PATH=$work/bsd-bin:$PATH bash "$sb" --data-dir "$dst" --out "$work/out-bsd" --no-volumes >/dev/null 2>"$work/err"
 bsd_data=$(ls "$work/out-bsd"/spool-data-*.tar.gz 2>/dev/null)
 check "with BSD tar the backup renames with -s, into the same layout" '[ -n "$bsd_data" ] && tar -tzf "$bsd_data" | grep -qx "data/spool.db" && ! tar -tzf "$bsd_data" | grep -qE "hub\.key|operator-token"'
 
@@ -301,7 +329,7 @@ check "with BSD tar the backup renames with -s, into the same layout" '[ -n "$bs
 # FORMAT and manifest with -q there (#1314). Onto a fresh host again.
 mv "$STUB/volumes" "$work/pre-bsd-volumes"
 mkdir "$STUB/volumes"
-PATH=$work/bsd-bin:$PATH bash scripts/spool-restore.sh --data "$data" --volumes "$vols" --data-dir "$work/dst-bsd" >/dev/null 2>"$work/err"
+PATH=$work/bsd-bin:$PATH bash "$sr" --data "$data" --volumes "$vols" --data-dir "$work/dst-bsd" >/dev/null 2>"$work/err"
 check "with BSD tar a restore reads the volumes file and restores its volumes" '[ $? -eq 0 ] && [ -f "$work/dst-bsd/spool.db" ] && diff -r "$work/old-volumes/spool-ws-b/data" "$STUB/volumes/spool-ws-b/data" && [ "$(cat "$STUB/volumes/spool-ws-c/spool.loop.id")" = c ]'
 
 
@@ -323,12 +351,12 @@ done
 snapshot() { ls -A "$keepdir" | sort | tr "\n" " "; }
 before=$(snapshot)
 for bad in 0 -1 abc 03 ""; do
-	bash scripts/spool-backup.sh --data-dir "$dst" --out "$keepdir" --no-volumes --keep "$bad" >/dev/null 2>"$work/err"
+	bash "$sb" --data-dir "$dst" --out "$keepdir" --no-volumes --keep "$bad" >/dev/null 2>"$work/err"
 	check "--keep '$bad' refuses before writing anything" '[ $? -ne 0 ] && [ "$(snapshot)" = "$before" ]'
 done
-STUB_RUN_FAIL=1 bash scripts/spool-backup.sh --data-dir "$dst" --out "$keepdir" --keep 3 >/dev/null 2>"$work/err"
+STUB_RUN_FAIL=1 bash "$sb" --data-dir "$dst" --out "$keepdir" --keep 3 >/dev/null 2>"$work/err"
 check "a failed backup with --keep deletes nothing" '[ $? -ne 0 ] && [ "$(snapshot)" = "$before" ]'
-bash scripts/spool-backup.sh --data-dir "$dst" --out "$keepdir" --no-volumes --keep 3 >"$work/stdout" 2>"$work/err"
+bash "$sb" --data-dir "$dst" --out "$keepdir" --no-volumes --keep 3 >"$work/stdout" 2>"$work/err"
 check "a backup with --keep 3 succeeds" '[ $? -eq 0 ]'
 new=$(sed -n "s|^$keepdir/spool-data-\(.*\)\.tar\.gz$|\1|p" "$work/stdout")
 check "--keep 3 leaves the new backup and the two newest before it, whole" \
@@ -337,20 +365,125 @@ check "--keep deletes a backup whose data file is gone too" '[ ! -e "$keepdir/sp
 check "--keep touches no file it did not write" 'for other in notes.txt spool-data-old.tar.gz spool-data-20260101T000000Z.tar.gz.bak spool-keys-2026T1.tar; do [ -e "$keepdir/$other" ] || exit 1; done'
 check "what --keep deletes goes to stderr, never stdout" 'grep -q "deleted the backup of 20260101T000000Z" "$work/err" && ! grep -q 2026010 "$work/stdout"'
 sleep 1 # a backup a second later, so its timestamp is its own
-bash scripts/spool-backup.sh --data-dir "$dst" --out "$keepdir" --no-volumes >/dev/null 2>&1
+bash "$sb" --data-dir "$dst" --out "$keepdir" --no-volumes >/dev/null 2>&1
 check "without --keep nothing is deleted" '[ $? -eq 0 ] && [ "$(ls "$keepdir" | grep -c "^spool-data-[0-9]\{8\}T[0-9]\{6\}Z\.tar\.gz$")" = 4 ]'
 
 # a clock set back leaves a backup dated after the new one; the new one stays
 futuredir=$work/out-future
 mkdir "$futuredir"
 : >"$futuredir/spool-data-20991231T000000Z.tar.gz"
-bash scripts/spool-backup.sh --data-dir "$dst" --out "$futuredir" --no-volumes --keep 1 >"$work/stdout" 2>"$work/err"
+bash "$sb" --data-dir "$dst" --out "$futuredir" --no-volumes --keep 1 >"$work/stdout" 2>"$work/err"
 check "--keep never deletes the backup it just wrote" '[ $? -eq 0 ] && [ -f "$(sed -n 1p "$work/stdout")" ] && [ -f "$futuredir/spool-data-20991231T000000Z.tar.gz" ]'
+
+# Under the new names (#1792). A hub made since the rename: rulo.db, a
+# rulo-ws-d volume, and a loop still on its spool-ws-e volume whose
+# workstation already runs as rulo-ws-e, as one does until its copy
+# (ADR-0074). Only rulo-workstation is built.
+mv "$STUB/volumes" "$work/pre-rulo-volumes"
+mkdir "$STUB/volumes"
+rm -f "$STUB/containers"/*
+: >"$STUB/log"
+new=$work/new-hub
+mkdir -p "$new/files"
+printf 'rulo-db' >"$new/rulo.db"
+printf 'synthetic-hub-key\n' >"$new/hub.key"
+printf 'attachment' >"$new/files/a.txt"
+mkdir -p "$STUB/volumes/rulo-ws-d/data" "$STUB/volumes/spool-ws-e/data"
+printf loop-d >"$STUB/volumes/rulo-ws-d/rulo.loop.id"
+printf name-d >"$STUB/volumes/rulo-ws-d/rulo.loop.name"
+printf memory-d >"$STUB/volumes/rulo-ws-d/data/notes.md"
+printf loop-e >"$STUB/volumes/spool-ws-e/spool.loop.id"
+printf name-e >"$STUB/volumes/spool-ws-e/spool.loop.name"
+printf memory-e >"$STUB/volumes/spool-ws-e/data/notes.md"
+echo true >"$STUB/containers/rulo-ws-e"
+echo spool-ws-e >"$STUB/containers/rulo-ws-e.vol"
+export STUB_IMAGES=rulo-workstation
+
+sleep 30 3<"$new/rulo.db" &
+holder=$!
+mkdir "$work/out-held"
+bash "$rb" --data-dir "$new" --out "$work/out-held" >/dev/null 2>"$work/err"
+check "rulo-backup.sh refuses while rulo.db is open" '[ $? -ne 0 ] && grep -q "rulo.db is open" "$work/err" && grep -q "systemctl stop rulo, or spool" "$work/err" && [ -z "$(ls -A "$work/out-held")" ]'
+kill "$holder" 2>/dev/null
+wait "$holder" 2>/dev/null
+
+# A directory holding both databases: a hub running on the one the
+# backup wouldn't copy still holds the directory, so it is refused too.
+both=$work/both-dbs
+mkdir -p "$both"
+printf 'new' >"$both/rulo.db"
+printf 'old' >"$both/spool.db"
+sleep 30 3<"$both/spool.db" &
+holder=$!
+bash "$rb" --data-dir "$both" --out "$work/out-held" --no-volumes >/dev/null 2>"$work/err"
+check "rulo-backup.sh refuses while spool.db beside rulo.db is open" '[ $? -ne 0 ] && grep -q "spool.db is open" "$work/err" && grep -q "or spool on a hub installed before the rename" "$work/err" && [ -z "$(ls -A "$work/out-held")" ]'
+kill "$holder" 2>/dev/null
+wait "$holder" 2>/dev/null
+
+rout=$work/out-rulo
+mkdir "$rout"
+bash "$rb" --data-dir "$new" --out "$rout" >"$work/stdout" 2>"$work/err"
+check "run as rulo-backup.sh, the backup succeeds and names its files rulo-*" '[ $? -eq 0 ] && [ "$(ls "$rout" | sed "s/-[0-9]\{8\}T[0-9]\{6\}Z\..*//" | sort | tr "\n" " ")" = "rulo-data rulo-keys rulo-volumes " ] && [ -z "$(grep "^$rout/" "$work/stdout" | grep -v "^$rout/rulo-")" ]'
+rdata=$(ls "$rout"/rulo-data-*.tar.gz)
+rvols=$(ls "$rout"/rulo-volumes-*.tar.gz)
+rkeys=$(ls "$rout"/rulo-keys-*.tar)
+check "the data file holds rulo.db" 'tar -tzf "$rdata" | grep -qx "data/rulo.db" && ! tar -tzf "$rdata" | grep -q hub.key'
+check "the volumes file holds both prefixes, each loop read off either label set" 'tar -xzOf "$rvols" manifest.tsv | grep -qx "rulo-ws-d${tab}loop-d${tab}name-d" && tar -xzOf "$rvols" manifest.tsv | grep -qx "spool-ws-e${tab}loop-e${tab}name-e"'
+check "a workstation running on its loop's spool-ws-* volume under the new name is stopped and started" 'grep -qx "stop rulo-ws-e" "$STUB/log" && grep -qx "start rulo-ws-e" "$STUB/log"'
+check "with only rulo-workstation built, the volumes are read through it" '[ "$(cat "$STUB/image")" = rulo-workstation ]'
+
+mkdir "$work/out-timer"
+bash "$sb" --data-dir "$new" --out "$work/out-timer" >"$work/stdout" 2>"$work/err"
+check "a timer still calling spool-backup.sh backs up a renamed hub, volumes of both prefixes, under the old names" '[ $? -eq 0 ] && ls "$work/out-timer" | grep -q "^spool-data-" && ls "$work/out-timer" | grep -q "^spool-keys-" && tar -xzOf "$(ls "$work/out-timer"/spool-volumes-*.tar.gz)" manifest.tsv | grep -q "^rulo-ws-d${tab}" && tar -tzf "$(ls "$work/out-timer"/spool-data-*.tar.gz)" | grep -qx "data/rulo.db"'
+
+# Onto a fresh host: the new restore reads the new files, and the files a
+# v0.9 spool-backup.sh wrote, above.
+mv "$STUB/volumes" "$work/rulo-volumes"
+mkdir "$STUB/volumes"
+bash "$rr" --data "$rdata" --volumes "$rvols" --keys "$rkeys" --data-dir "$work/new-dst" >/dev/null 2>"$work/err"
+check "rulo-restore.sh round-trips a rulo backup" '[ $? -eq 0 ] && diff -r "$new" "$work/new-dst" && diff -r "$work/rulo-volumes/rulo-ws-d/data" "$STUB/volumes/rulo-ws-d/data" && diff -r "$work/rulo-volumes/spool-ws-e/data" "$STUB/volumes/spool-ws-e/data"'
+check "each restored volume carries both label sets" '(for v in rulo-ws-d spool-ws-e; do l=${v#*-ws-}; for k in rulo spool; do [ "$(cat "$STUB/volumes/$v/$k.loop.id")" = "loop-$l" ] && [ "$(cat "$STUB/volumes/$v/$k.loop.name")" = "name-$l" ] || exit 1; done; done)'
+mv "$STUB/volumes" "$work/rulo-restored"
+mkdir "$STUB/volumes"
+bash "$rr" --data "$data" --volumes "$vols" --keys "$keys" --data-dir "$work/old-dst" >/dev/null 2>"$work/err"
+check "rulo-restore.sh restores a backup spool-backup.sh took, data, keys and volumes" '[ $? -eq 0 ] && [ -f "$work/old-dst/spool.db" ] && [ -f "$work/old-dst/hub.key" ] && diff -r "$work/old-volumes/spool-ws-b/data" "$STUB/volumes/spool-ws-b/data" && [ "$(cat "$STUB/volumes/spool-ws-c/rulo.loop.id")" = c ]'
+unset STUB_IMAGES
+
+# --keep counts the backups of both names as one history (ADR-0074).
+mixed=$work/out-mixed
+mkdir "$mixed"
+for n in 1 2; do
+	: >"$mixed/spool-data-2026010${n}T000000Z.tar.gz"
+	: >"$mixed/spool-keys-2026010${n}T000000Z.tar"
+done
+: >"$mixed/rulo-data-20260103T000000Z.tar.gz"
+: >"$mixed/rulo-keys-20260103T000000Z.tar"
+: >"$mixed/spool-volumes-20260103T000000Z.tar.gz"
+bash "$rb" --data-dir "$new" --out "$mixed" --no-volumes --keep 2 >"$work/stdout" 2>"$work/err"
+check "--keep 2 keeps the new backup and the newest before it, whichever name it carries" '[ $? -eq 0 ] && [ "$(ls "$mixed" | grep -c "^spool-\(data\|keys\)-")" = 0 ] && [ -f "$mixed/rulo-data-20260103T000000Z.tar.gz" ] && [ -f "$mixed/spool-volumes-20260103T000000Z.tar.gz" ] && [ "$(ls "$mixed" | grep -c "^rulo-data-")" = 2 ]'
+
+# The data directory each name defaults to, as the hub picks it.
+home=$work/home
+mkdir -p "$home/.spool" "$work/out-home"
+printf 'old' >"$home/.spool/spool.db"
+env -u RULO_DATA_DIR -u SPOOL_DATA_DIR HOME="$home" bash "$rb" --out "$work/out-home" --no-volumes >"$work/stdout" 2>"$work/err"
+check "with only ~/.spool there, the backup reads it" '[ $? -eq 0 ] && tar -tzf "$(sed -n 1p "$work/stdout")" | grep -qx "data/spool.db"'
+mkdir -p "$home/.rulo"
+printf 'new' >"$home/.rulo/rulo.db"
+rm -f "$work/out-home"/*
+env -u RULO_DATA_DIR -u SPOOL_DATA_DIR HOME="$home" bash "$rb" --out "$work/out-home" --no-volumes >"$work/stdout" 2>"$work/err"
+check "with ~/.rulo there, the backup reads it" '[ $? -eq 0 ] && tar -tzf "$(sed -n 1p "$work/stdout")" | grep -qx "data/rulo.db"'
+rm -f "$work/out-home"/*
+RULO_DATA_DIR=$new SPOOL_DATA_DIR=$home/.spool HOME="$home" bash "$rb" --out "$work/out-home" --no-volumes >"$work/stdout" 2>"$work/err"
+check "RULO_DATA_DIR wins over SPOOL_DATA_DIR" '[ $? -eq 0 ] && tar -tzf "$(sed -n 1p "$work/stdout")" | grep -qx "data/files/a.txt"'
+rm -f "$work/out-home"/*
+env -u RULO_DATA_DIR SPOOL_DATA_DIR=$home/.spool HOME="$home" bash "$rb" --out "$work/out-home" --no-volumes >"$work/stdout" 2>"$work/err"
+check "SPOOL_DATA_DIR is still read" '[ $? -eq 0 ] && tar -tzf "$(sed -n 1p "$work/stdout")" | grep -qx "data/spool.db"'
 
 # The runbook runs restore with sudo while the hub runs as its own user, so
 # what root restores must stay readable by the data directory's owner.
 if sudo -n true 2>/dev/null; then
-	sudo -n bash scripts/spool-restore.sh --data "$data" --keys "$keys" --data-dir "$work/asroot" --no-volumes >/dev/null 2>&1
+	sudo -n bash "$sr" --data "$data" --keys "$keys" --data-dir "$work/asroot" --no-volumes >/dev/null 2>&1
 	check "restore run as root leaves every file to the data directory's owner" \
 		'[ $? -eq 0 ] && [ -z "$(find "$work/asroot" ! -user "$(id -un)")" ]'
 else
