@@ -163,8 +163,24 @@ func TestUpgradeWithNoUnitStopsTheHubAndWaitsForTheOperator(t *testing.T) {
 	if want := "start the hub now, where you started it before: " + env.bin + " --data-dir " + env.dataDir + " --listen " + listen; !strings.Contains(term.String(), want) {
 		t.Errorf("the output doesn't name the start:\n%s\nwant %q", term, want)
 	}
-	if want := filepath.Join(filepath.Dir(env.dataDir), "spool-backups"); up.backupDir != want {
+	if want := filepath.Join(filepath.Dir(env.dataDir), "rulo-backups"); up.backupDir != want {
 		t.Errorf("the backup went to %s; want %s beside the data directory", up.backupDir, want)
+	}
+}
+
+// A hub with backups beside its data directory under the old name keeps
+// taking them there, so retention sees one history (ADR-0074).
+func TestUpgradeWithNoUnitKeepsTheBackupDirFromBeforeTheRename(t *testing.T) {
+	env, up, _, term := newManualEnv(t)
+	old := filepath.Join(filepath.Dir(env.dataDir), "spool-backups")
+	if err := os.Mkdir(old, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := up.run(context.Background()); err != nil {
+		t.Fatalf("upgrade: %v\n%s", err, term)
+	}
+	if up.backupDir != old {
+		t.Errorf("the backup went to %s; want %s, the one already there", up.backupDir, old)
 	}
 }
 
@@ -222,8 +238,8 @@ func TestUpgradeWithNoUnitRollsBackAFailedStart(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "rolled back") {
 		t.Fatalf("%v; want a rollback\n%s", err, term)
 	}
-	data := filepath.Join(up.backupDir, "spool-data-20261016T000000Z.tar.gz")
-	keys := filepath.Join(up.backupDir, "spool-keys-20261016T000000Z.tar")
+	data := filepath.Join(up.backupDir, "rulo-data-20261016T000000Z.tar.gz")
+	keys := filepath.Join(up.backupDir, "rulo-keys-20261016T000000Z.tar")
 	want := append(expand(env, manualOrder),
 		"lsof -t -- "+env.dataDir+"/spool.db",
 		"kill -TERM "+testHubPID,
@@ -435,5 +451,20 @@ func TestUpgradeWithNoUnitMakesTheStartPromptStandOut(t *testing.T) {
 	}
 	if strings.Contains(term.String(), "\x1b[") {
 		t.Errorf("output that isn't a terminal carries escapes:\n%q", term)
+	}
+}
+
+// The hub's own user installs no scripts, so on a hub with only the
+// old-named pair, the dry-run names the pair the run backs up through
+// (ADR-0074).
+func TestUpgradeWithNoUnitPlansTheOldScriptsWhenOnlyThoseAreThere(t *testing.T) {
+	env, up, _, term := newManualEnv(t)
+	v09Host(t, env)
+	up.dryRun = true
+	if err := up.run(context.Background()); err != nil {
+		t.Fatalf("dry run: %v\n%s", err, term)
+	}
+	if out := term.String(); !strings.Contains(out, env.legacyBackup+" --data-dir") || strings.Contains(out, env.backupPath) {
+		t.Errorf("the plan doesn't back up through %s alone:\n%s", env.legacyBackup, out)
 	}
 }

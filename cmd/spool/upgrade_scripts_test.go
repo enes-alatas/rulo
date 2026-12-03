@@ -32,7 +32,7 @@ func TestUpgradeRunsTheScriptsAsTheUnitsUser(t *testing.T) {
 	if want := []string{"backup as " + me.Username, "restore as " + me.Username}; !slices.Equal(env.scriptUsers, want) {
 		t.Errorf("the scripts ran %q; want %q", env.scriptUsers, want)
 	}
-	for _, name := range []string{"spool-data-20261016T000000Z.tar.gz", "spool-keys-20261016T000000Z.tar"} {
+	for _, name := range []string{"rulo-data-20261016T000000Z.tar.gz", "rulo-keys-20261016T000000Z.tar"} {
 		info, err := os.Lstat(filepath.Join(env.backupDir, name))
 		if err != nil || !info.Mode().IsRegular() || info.Mode().Perm() != 0o600 {
 			t.Errorf("%s in %s: %v, %v; want a regular file of mode 0600", name, env.backupDir, info, err)

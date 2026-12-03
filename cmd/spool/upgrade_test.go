@@ -78,16 +78,18 @@ func (host *fakeHost) Run(_ context.Context, cmd hostCmd) (string, error) {
 		case "images":
 			return env.images, nil
 		}
-	case cmd.Name == env.backupPath:
+	case cmd.Name == env.backupPath || cmd.Name == env.legacyBackup:
 		env.ranWith = append(env.ranWith, "backup: "+read(host.t, cmd.Name))
 		env.scriptUsers = append(env.scriptUsers, "backup as "+cmd.User)
 		out := argAfter(cmd.Args, "--out")
-		data := filepath.Join(out, "spool-data-20261016T000000Z.tar.gz")
-		keys := filepath.Join(out, "spool-keys-20261016T000000Z.tar")
+		// named as the script names them, after the name it runs as
+		prefix, _, _ := strings.Cut(filepath.Base(cmd.Name), "-")
+		data := filepath.Join(out, prefix+"-data-20261016T000000Z.tar.gz")
+		keys := filepath.Join(out, prefix+"-keys-20261016T000000Z.tar")
 		write(host.t, data, "data")
 		write(host.t, keys, "keys")
 		return "volume spool-ws-1 (loop elliot)\n" + data + "\n" + keys + "   <- store apart from the data file\n", nil
-	case cmd.Name == env.restorePath:
+	case cmd.Name == env.restorePath || cmd.Name == env.legacyRestore:
 		env.ranWith = append(env.ranWith, "restore: "+read(host.t, cmd.Name))
 		env.scriptUsers = append(env.scriptUsers, "restore as "+cmd.User)
 		if data := argAfter(cmd.Args, "--data"); read(host.t, data) != "data" {
@@ -127,9 +129,9 @@ func (host *fakeHost) commands() []string {
 // summarize is a command as the order tests read it.
 func summarize(env *upgradeEnv, cmd hostCmd) string {
 	switch {
-	case cmd.Name == env.backupPath:
+	case cmd.Name == env.backupPath || cmd.Name == env.legacyBackup:
 		return "backup"
-	case cmd.Name == env.restorePath:
+	case cmd.Name == env.restorePath || cmd.Name == env.legacyRestore:
 		return "restore " + strings.Join(handedOver(cmd.Args), " ")
 	case cmd.User == "nobody":
 		return "nobody " + strings.Join(cmd.Args, " ")
@@ -149,11 +151,14 @@ type upgradeEnv struct {
 	backupDir, backupPath            string
 	unitUser                         string // the unit's User=, "" for none
 	// scriptUsers is who each script ran as, "" for the upgrade's own user
-	scriptUsers        []string
-	restorePath        string
-	candidateVersion   string
-	migrations, images string
-	startsAs           string // the version the hub serves once started
+	scriptUsers []string
+	restorePath string
+	// the backup directory and script paths from before the rename,
+	// none there unless a test puts them there (ADR-0074)
+	legacyBackupDir, legacyBackup, legacyRestore string
+	candidateVersion                             string
+	migrations, images                           string
+	startsAs                                     string // the version the hub serves once started
 	// ranWith is the content of each backup or restore script as it ran
 	ranWith []string
 
@@ -251,9 +256,12 @@ func newUpgradeEnv(t *testing.T) (*upgradeEnv, *upgrader, *fakeHost, *bytes.Buff
 		root:             root,
 		binDir:           filepath.Join(root, "usr/local/bin"),
 		dataDir:          filepath.Join(root, "var/lib/spool"),
-		backupDir:        filepath.Join(root, "var/backups/spool"),
-		backupPath:       filepath.Join(root, "usr/local/sbin/spool-backup.sh"),
-		restorePath:      filepath.Join(root, "usr/local/sbin/spool-restore.sh"),
+		backupDir:        filepath.Join(root, "var/backups/rulo"),
+		backupPath:       filepath.Join(root, "usr/local/sbin/rulo-backup.sh"),
+		restorePath:      filepath.Join(root, "usr/local/sbin/rulo-restore.sh"),
+		legacyBackupDir:  filepath.Join(root, "var/backups/spool"),
+		legacyBackup:     filepath.Join(root, "usr/local/sbin/spool-backup.sh"),
+		legacyRestore:    filepath.Join(root, "usr/local/sbin/spool-restore.sh"),
 		candidateVersion: testTag,
 		images:           testImagesOK,
 		startsAs:         testTag,
@@ -329,6 +337,7 @@ func newUpgradeEnv(t *testing.T) (*upgradeEnv, *upgrader, *fakeHost, *bytes.Buff
 	}
 	up.releaseBase, up.apiBase = env.release.URL, env.release.URL
 	up.backupDir, up.backupPath, up.restorePath = env.backupDir, env.backupPath, env.restorePath
+	up.legacyBackupDir, up.legacyBackupPath, up.legacyRestorePath = env.legacyBackupDir, env.legacyBackup, env.legacyRestore
 	up.healthWait, up.healthEvery = 300*time.Millisecond, 20*time.Millisecond
 	up.unitName, up.target = "spool", testTag
 	return env, up, host, &out
@@ -653,7 +662,7 @@ func TestUpgradeRollsBackAFailedCheck(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "rolled back") {
 			t.Fatalf("%s: %v; want a rollback\n%s", label, err, out)
 		}
-		data, keys := "<handed over>/spool-data-20261016T000000Z.tar.gz", "<handed over>/spool-keys-20261016T000000Z.tar"
+		data, keys := "<handed over>/rulo-data-20261016T000000Z.tar.gz", "<handed over>/rulo-keys-20261016T000000Z.tar"
 		want := append(slices.Clone(releaseOrder),
 			"systemctl stop spool",
 			"restore --data "+data+" --data-dir "+env.dataDir+" --no-volumes --keys "+keys,
@@ -692,7 +701,7 @@ func TestUpgradeRollbackStopsAtAFailedStep(t *testing.T) {
 		t.Fatalf("upgrade = %v; want the rollback stopped", err)
 	}
 	got := host.commands()
-	if got[len(got)-1] != "restore --data <handed over>/spool-data-20261016T000000Z.tar.gz --data-dir "+env.dataDir+" --no-volumes --keys <handed over>/spool-keys-20261016T000000Z.tar" {
+	if got[len(got)-1] != "restore --data <handed over>/rulo-data-20261016T000000Z.tar.gz --data-dir "+env.dataDir+" --no-volumes --keys <handed over>/rulo-keys-20261016T000000Z.tar" {
 		t.Errorf("a command ran after the failed restore: %q", got[len(got)-1])
 	}
 	for _, left := range []string{"left to do by hand", "docker tag spool-workstation:spool-previous spool-workstation && docker tag spool-egress:spool-previous spool-egress", "put back " + env.bin + ".previous", "systemctl start spool"} {
@@ -1289,6 +1298,129 @@ func TestUpgradeAcceptsAnAttestationUnderEitherRepositoryName(t *testing.T) {
 		}
 		if !verifies && !slices.Equal(asked, attestedRepos) {
 			t.Errorf("signed as %s: asked %v; want each of %v", signedAs, asked, attestedRepos)
+		}
+	}
+}
+
+// v09Host makes env a hub a v0.9 upgrade brought here: its scripts only at
+// their paths from before the rename (ADR-0074).
+func v09Host(t *testing.T, env *upgradeEnv) {
+	t.Helper()
+	for _, path := range []string{env.backupPath, env.restorePath} {
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(t, env.legacyBackup, "#!/bin/sh\n# v0.9 backup\n")
+	write(t, env.legacyRestore, "#!/bin/sh\n# v0.9 restore\n")
+}
+
+// On a hub whose scripts are at their old paths, the upgrade installs the
+// target's at the new ones and leaves the old ones as links to them, so an
+// operator's timer still backs up; a rollback puts the old files back
+// (ADR-0074).
+func TestUpgradeLeavesTheOldScriptPathsAsLinks(t *testing.T) {
+	env, up, _, out := newUpgradeEnv(t)
+	v09Host(t, env)
+	env.setArchive(scriptsArchive(t))
+	if err := up.run(context.Background()); err != nil {
+		t.Fatalf("upgrade: %v\n%s", err, out)
+	}
+	for old, target := range map[string]string{env.legacyBackup: env.backupPath, env.legacyRestore: env.restorePath} {
+		if to, err := os.Readlink(old); err != nil || to != target {
+			t.Errorf("%s links to %q, %v; want %s", old, to, err, target)
+		}
+	}
+	if got := read(t, env.legacyBackup); got != "#!/bin/sh\n# new backup\n" {
+		t.Errorf("%s reads %q; want the target's script through the link", env.legacyBackup, got)
+	}
+	if got := read(t, env.legacyBackup+".previous"); got != "#!/bin/sh\n# v0.9 backup\n" {
+		t.Errorf("%s.previous holds %q; want the old script", env.legacyBackup, got)
+	}
+	if want := []string{"backup: #!/bin/sh\n# new backup\n"}; !slices.Equal(env.ranWith, want) {
+		t.Errorf("the backup ran with %q; want the target's script", env.ranWith)
+	}
+	if !strings.Contains(out.String(), "rulo-data-20261016T000000Z.tar.gz") {
+		t.Errorf("the output doesn't name the rulo-data backup the new path writes:\n%s", out)
+	}
+
+	// a second upgrade finds the links in place and leaves them be
+	env.setArchive(scriptsArchive(t))
+	up.scriptsKept = nil
+	if err := up.run(context.Background()); err != nil {
+		t.Fatalf("second upgrade: %v\n%s", err, out)
+	}
+	if slices.Contains(up.scriptsKept, env.legacyBackup) {
+		t.Errorf("the second upgrade kept %s, already a link, as a previous script", env.legacyBackup)
+	}
+
+	env, up, _, out = newUpgradeEnv(t)
+	v09Host(t, env)
+	env.setArchive(scriptsArchive(t))
+	env.startsAs = "v0.5.1"
+	if err := up.run(context.Background()); err == nil || !strings.Contains(err.Error(), "rolled back") {
+		t.Fatalf("upgrade = %v; want a rollback\n%s", err, out)
+	}
+	for path, want := range map[string]string{env.legacyBackup: "#!/bin/sh\n# v0.9 backup\n", env.legacyRestore: "#!/bin/sh\n# v0.9 restore\n"} {
+		if info, err := os.Lstat(path); err != nil || !info.Mode().IsRegular() {
+			t.Errorf("after the rollback %s is %v, %v; want a file again", path, info, err)
+		}
+		if got := read(t, path); got != want {
+			t.Errorf("after the rollback %s holds %q; want %q", path, got, want)
+		}
+	}
+}
+
+// A target that carries no scripts backs up through those a v0.9 upgrade
+// installed at the old paths, when the new ones aren't there (ADR-0074).
+func TestUpgradeATargetWithoutScriptsUsesTheOldPaths(t *testing.T) {
+	env, up, _, out := newUpgradeEnv(t)
+	v09Host(t, env)
+	if err := up.run(context.Background()); err != nil {
+		t.Fatalf("upgrade: %v\n%s", err, out)
+	}
+	if want := []string{"backup: #!/bin/sh\n# v0.9 backup\n"}; !slices.Equal(env.ranWith, want) {
+		t.Errorf("the backup ran with %q; want the one installed at the old path", env.ranWith)
+	}
+	if _, err := os.Lstat(env.backupPath); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("a target with no scripts put one at %s: %v", env.backupPath, err)
+	}
+}
+
+// A unit's backups go where they went before the rename while only that
+// directory is there, so retention sees one history (ADR-0074).
+func TestUpgradeKeepsTheBackupDirFromBeforeTheRename(t *testing.T) {
+	env, up, _, out := newUpgradeEnv(t)
+	if err := os.MkdirAll(env.legacyBackupDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := up.run(context.Background()); err != nil {
+		t.Fatalf("upgrade: %v\n%s", err, out)
+	}
+	if up.backupDir != env.legacyBackupDir {
+		t.Errorf("the backup went to %s; want %s, the one there", up.backupDir, env.legacyBackupDir)
+	}
+
+	env, up, _, out = newUpgradeEnv(t)
+	for _, dir := range []string{env.legacyBackupDir, env.backupDir} {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := up.run(context.Background()); err != nil {
+		t.Fatalf("upgrade: %v\n%s", err, out)
+	}
+	if up.backupDir != env.backupDir {
+		t.Errorf("with both there the backup went to %s; want %s", up.backupDir, env.backupDir)
+	}
+}
+
+// The backup's files are read under either name (ADR-0074, for good).
+func TestBackupFilesReadsEitherName(t *testing.T) {
+	for _, prefix := range []string{"rulo", "spool"} {
+		said := "volume rulo-ws-1 (loop elliot)\n/b/" + prefix + "-data-1.tar.gz\n/b/" + prefix + "-keys-1.tar   <- store apart from the data file\n"
+		if data, keys := backupFiles(said); data != "/b/"+prefix+"-data-1.tar.gz" || keys != "/b/"+prefix+"-keys-1.tar" {
+			t.Errorf("%s: backupFiles = %q, %q", prefix, data, keys)
 		}
 	}
 }
