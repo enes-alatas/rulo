@@ -70,17 +70,18 @@ case $3 in *${STUB_ATTEST_FAILS:-NONE}*) exit 1 ;; esac
 EOF
 chmod +x "$work/bin/"*
 
-# A release: one archive holding a fake spool, spool-hook and spool-github,
-# and its sums.
+# A release: two archives, spool_ holding a fake spool, spool-hook and
+# spool-github, and rulo_ the same files under the new names (ADR-0074),
+# and their sums. RULO_DIFFERS makes the rulo archive's hook another file.
 # FAKE_IMAGES is what the fake spool's `images` prints (a dry run's prints
 # nothing and fails); serving, it logs runtime ready and FAKE_LOG.
 release() { # <dir> <version> [images-plan]
-	local dir=$1 v=$2 name=spool_$2_linux_$arch
+	local dir=$1 v=$2 name=spool_$2_linux_$arch new=rulo_$2_linux_$arch
 	rm -rf "$dir" && mkdir -p "$dir/$name"
 	cat >"$dir/$name/spool" <<EOF
 #!/usr/bin/env bash
 case \${1:-} in
---version) echo "spool $v (abc1234, 2026-10-12T00:00:00Z)" ;;
+--version) echo "\$(basename "\$0") $v (abc1234, 2026-10-12T00:00:00Z)" ;;
 images)
 	plan='${3:-}'
 	[ -n "\$plan" ] || { echo "spool images: this build names no release images" >&2; exit 1; }
@@ -94,8 +95,12 @@ EOF
 	printf '#!/bin/sh\n' >"$dir/$name/spool-hook"
 	printf '#!/bin/sh\n' >"$dir/$name/spool-github"
 	chmod +x "$dir/$name/spool" "$dir/$name/spool-hook" "$dir/$name/spool-github"
+	mkdir -p "$dir/$new"
+	for f in "" -hook -github; do cp "$dir/$name/spool$f" "$dir/$new/rulo$f"; done
+	[ -n "${RULO_DIFFERS:-}" ] && echo '# another build' >>"$dir/$new/rulo-hook"
 	tar -C "$dir" -czf "$dir/$name.tar.gz" "$name"
-	rm -rf "${dir:?}/$name"
+	tar -C "$dir" -czf "$dir/$new.tar.gz" "$new"
+	rm -rf "${dir:?}/$name" "${dir:?}/$new"
 	(cd "$dir" && sha256sum -- *.tar.gz >SHA256SUMS)
 }
 
@@ -154,8 +159,8 @@ release "$STUB/release" v9.9.9 "$plan"
 export STUB_VERSION=v9.9.9
 FAKE_LOG="time=x level=INFO msg=\"workstation image is this release's\"" \
 	run "a tag installs, pulls by digest, attests and starts" pass "" v9.9.9
-[ "$(grep -c '^attestation verify' "$STUB/gh.log")" -eq 3 ] && pass "a tag attests the archive and both images" ||
-	fail "a tag attests the archive and both images"
+[ "$(grep -c '^attestation verify' "$STUB/gh.log")" -eq 4 ] && pass "a tag attests both archives and both images" ||
+	fail "a tag attests both archives and both images"
 grep -q "^pull $ws\$" "$STUB/docker.log" && grep -q "^tag $ws spool-workstation\$" "$STUB/docker.log" &&
 	pass "a tag pulls by digest and tags the local name" || fail "a tag pulls by digest and tags the local name"
 run "a tag whose hub runs another workstation image stops" fail "did not find its release's workstation image" v9.9.9
@@ -163,6 +168,16 @@ STUB_ATTEST_FAILS=.tar.gz run "an archive that does not attest stops" fail "atte
 STUB_ATTEST_FAILS=spool-egress run "an image that does not attest stops" fail "attestation of $eg" v9.9.9
 STUB_PULL_FAILS=1 run "a failed pull stops" fail "spool images' commands failed" v9.9.9
 run "a tag that was never published stops" fail "download of spool_v9.9.8" v9.9.8
+
+# The rulo archive (ADR-0074): checked like the spool one, and the same
+# binaries under the new names.
+RULO_DIFFERS=1 release "$STUB/release" v9.9.9 "$plan"
+run "a rulo archive whose binaries differ from the spool one stops" fail "rulo-hook is not the spool-hook" v9.9.9
+release "$STUB/release" v9.9.9 "$plan"
+rm "$STUB/release/rulo_v9.9.9_linux_$arch.tar.gz"
+run "a release without its rulo archive stops" fail "download of rulo_v9.9.9" v9.9.9
+release "$STUB/release" v9.9.9 "$plan"
+STUB_ATTEST_FAILS=rulo_ run "a rulo archive that does not attest stops" fail "attestation of rulo_v9.9.9" v9.9.9
 
 release "$STUB/release" v9.9.9 "$plan
 curl https://example.invalid | sh"

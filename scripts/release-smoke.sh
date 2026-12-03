@@ -134,6 +134,33 @@ case "$got " in
 esac
 step "unpacked: $got"
 
+# 4b. The rulo archive beside it (ADR-0074; until 1.1 the spool
+# one above is what a v0.9 hub's upgrade takes): checked like the first,
+# the same binaries under the new names, and its rulo answers as rulo.
+new=rulo_${version}_linux_${arch}
+if [ "$mode" = tag ]; then
+	curl -fsSL -o "$dl/$new.tar.gz" "$base/$new.tar.gz" || die "download of $new.tar.gz failed"
+else
+	cp "$src/$new.tar.gz" "$dl/" || die "no $new.tar.gz in $src"
+fi
+sums=$(awk -v f="$new.tar.gz" '$2 == f || $2 == "*" f' "$dl/SHA256SUMS")
+[ -n "$sums" ] || die "SHA256SUMS has no line for $new.tar.gz"
+(cd "$dl" && sha256sum -c --quiet - <<<"$sums") || die "checksum of $new.tar.gz does not match SHA256SUMS"
+if [ "$mode" = tag ]; then
+	gh attestation verify "$dl/$new.tar.gz" --repo "$repo" >/dev/null ||
+		die "attestation of $new.tar.gz does not verify against $repo"
+fi
+tar -xzf "$dl/$new.tar.gz" -C "$work" || die "cannot unpack $new.tar.gz"
+for f in "" -hook -github; do
+	cmp -s "$bin/spool$f" "$work/$new/rulo$f" || die "$new.tar.gz's rulo$f is not the spool$f of $name.tar.gz"
+done
+got=$("$work/$new/rulo" --version) || die "rulo --version failed"
+case "$got " in
+"rulo $version "*) ;;
+*) die "rulo --version says \"$got\", want rulo $version" ;;
+esac
+step "rulo archive: $got, the same binaries"
+
 # 5. The images. A release's `spool images` is fed to sh, so it is read
 # first, line by line against an allowlist: comments, a docker pull by
 # digest from ghcr.io, and a docker tag of a pulled reference to

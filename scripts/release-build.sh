@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Builds what a release carries (ADR-0052): one archive per
-# platform holding spool, with the web UI embedded, and spool-hook and
-# spool-github (#1054) beside it, where the hub looks for them. SHA256SUMS
-# covers them all. The release workflow runs this, and so can anyone on
+# Builds what a release carries (ADR-0052): two archives per platform,
+# rulo_<version>_<os>_<arch> holding rulo, with the web UI embedded, and
+# rulo-hook and rulo-github (#1054) beside it, where the hub looks for
+# them; and spool_<version>_<os>_<arch>, the same binaries under the names
+# a v0.9 hub's `spool upgrade` takes out of it (ADR-0074; until
+# 1.1). SHA256SUMS covers them all. The release workflow runs this, and so can anyone on
 # Linux (it takes GNU date, tar and sha256sum). Every timestamp is the
 # commit's, so the same commit built with the same Go and Node gives the
 # same bytes.
@@ -65,21 +67,31 @@ trap 'rm -rf "$stage"' EXIT
 for platform in $platforms; do
 	goos=${platform%/*}
 	goarch=${platform#*/}
-	name="spool_${version}_${goos}_${goarch}"
-	mkdir -p "$stage/$name"
+	bins="$stage/bin_${goos}_${goarch}"
+	mkdir -p "$bins"
 	CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch "$go" build -trimpath -ldflags "$ldflags" \
-		-o "$stage/$name/spool" ./cmd/spool
+		-o "$bins/hub" ./cmd/spool
 	CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch "$go" build -trimpath \
-		-o "$stage/$name/spool-hook" ./cmd/spool-hook
+		-o "$bins/hook" ./cmd/spool-hook
 	CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch "$go" build -trimpath \
-		-o "$stage/$name/spool-github" ./cmd/spool-github
-	cp LICENSE NOTICE README.md "$stage/$name/"
-	# the scripts spool upgrade installs, out of the top level that the docs
-	# site's From a release copies spool* from (#1583)
-	install -d "$stage/$name/scripts"
-	install -m 0755 scripts/spool-backup.sh scripts/spool-restore.sh "$stage/$name/scripts/"
-	tar -C "$stage" --sort=name --owner=0 --group=0 --numeric-owner \
-		--mtime="@$epoch" -cf - "$name" | gzip -n -9 > "$out/$name.tar.gz"
+		-o "$bins/github" ./cmd/spool-github
+	# one build, two archives: the binary answers to the name it is run as
+	# (ADR-0074), so the spool archive is the rulo one under the old names
+	for prog in rulo spool; do
+		name="${prog}_${version}_${goos}_${goarch}"
+		mkdir -p "$stage/$name"
+		install -m 0755 "$bins/hub" "$stage/$name/$prog"
+		install -m 0755 "$bins/hook" "$stage/$name/$prog-hook"
+		install -m 0755 "$bins/github" "$stage/$name/$prog-github"
+		cp LICENSE NOTICE README.md "$stage/$name/"
+		# the scripts the upgrade installs, out of the top level that the
+		# docs site's From a release copies the binaries from (#1583)
+		install -d "$stage/$name/scripts"
+		install -m 0755 scripts/spool-backup.sh "$stage/$name/scripts/$prog-backup.sh"
+		install -m 0755 scripts/spool-restore.sh "$stage/$name/scripts/$prog-restore.sh"
+		tar -C "$stage" --sort=name --owner=0 --group=0 --numeric-owner \
+			--mtime="@$epoch" -cf - "$name" | gzip -n -9 > "$out/$name.tar.gz"
+	done
 done
 
 (cd "$out" && sha256sum -- *.tar.gz > SHA256SUMS)
