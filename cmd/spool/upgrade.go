@@ -223,7 +223,7 @@ func upgradeCommand(args []string, stdout, stderr io.Writer) int {
 	up.attention = colourTerminal(stdout)
 	fs := flag.NewFlagSet("spool upgrade", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	fs.StringVar(&up.unitName, "unit", "spool", "the systemd unit that runs the hub")
+	fs.StringVar(&up.unitName, "unit", "", "the systemd unit that runs the hub (default rulo, or spool when only it is installed)")
 	fs.StringVar(&up.fromSource, "from-source", "", "build the target in this checkout, as its owner, rather than download a release")
 	fs.BoolVar(&up.requireAttestation, "require-attestation", false, "refuse a release whose attestation can't be checked with gh")
 	fs.BoolVar(&up.dryRun, "dry-run", false, "print the plan with the unit's paths and change nothing")
@@ -352,6 +352,9 @@ func (up *upgrader) resolve(ctx context.Context) (plan, error) {
 			up.backupDir = filepath.Join(filepath.Dir(unit.DataDir), "spool-backups")
 		}
 	} else {
+		if up.unitName == "" {
+			up.unitName = up.defaultUnit(ctx)
+		}
 		show, err := up.host.Run(ctx, hostCmd{Name: "systemctl", Args: []string{"show", up.unitName, "-p", "ExecStart", "-p", "User"}})
 		if err != nil {
 			return plan{}, err
@@ -408,7 +411,7 @@ func (up *upgrader) resolve(ctx context.Context) (plan, error) {
 		if p.homeOwner, err = up.ownerOf(home); err != nil {
 			return plan{}, fmt.Errorf("the owner of %s: %w", home, err)
 		}
-		p.buildIsInstall = p.checkout == home && sameFile(unit.Bin, filepath.Join(home, "bin", "spool"))
+		p.buildIsInstall = p.checkout == home && sameFile(unit.Bin, filepath.Join(home, "bin", checkoutBuild(home)))
 	}
 	if p.checkout != "" {
 		if p.owner, err = up.ownerOf(p.checkout); err != nil {
@@ -971,15 +974,16 @@ func (up *upgrader) build(ctx context.Context, p plan) (candidate, error) {
 		return candidate{}, err
 	}
 	cand := candidate{version: strings.TrimSpace(described), cleanup: func() { _ = os.RemoveAll(dir) }}
-	for _, name := range []string{"spool", "spool-hook"} {
+	prog := checkoutBuild(p.checkout)
+	for _, name := range []string{prog, prog + "-hook"} {
 		if err := installFile(filepath.Join(p.checkout, "bin", name), filepath.Join(dir, name), nil); err != nil {
 			return cand, err
 		}
 	}
-	cand.spool, cand.hook = filepath.Join(dir, "spool"), filepath.Join(dir, "spool-hook")
-	github := filepath.Join(p.checkout, "bin", "spool-github")
+	cand.spool, cand.hook = filepath.Join(dir, prog), filepath.Join(dir, prog+"-hook")
+	github := filepath.Join(p.checkout, "bin", prog+"-github")
 	if _, err := os.Stat(github); err == nil {
-		cand.github = filepath.Join(dir, "spool-github")
+		cand.github = filepath.Join(dir, prog+"-github")
 		if err := installFile(github, cand.github, nil); err != nil {
 			return cand, err
 		}
@@ -1026,8 +1030,8 @@ func (up *upgrader) check(ctx context.Context, p plan, cand candidate) error {
 	}
 
 	printed, err := ask("--version")
-	if fields := strings.Fields(printed); err != nil || len(fields) < 2 || fields[0] != "spool" || fields[1] != cand.version {
-		return fmt.Errorf("the new build says it is %q, want spool %s (%v)", strings.TrimSpace(printed), cand.version, err)
+	if fields := strings.Fields(printed); err != nil || len(fields) < 2 || fields[0] != filepath.Base(cand.spool) || fields[1] != cand.version {
+		return fmt.Errorf("the new build says it is %q, want %s %s (%v)", strings.TrimSpace(printed), filepath.Base(cand.spool), cand.version, err)
 	}
 
 	listed, err := ask("migrations")

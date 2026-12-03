@@ -71,10 +71,10 @@ func (up *upgrader) resolveManual(ctx context.Context) (hubUnit, error) {
 	// the database the process holds is this one, whatever its flag says
 	unit.DataDir = dataDir
 	if unit.HookBin == "" {
-		unit.HookBin = filepath.Join(filepath.Dir(unit.Bin), "spool-hook")
+		unit.HookBin = besideBin(unit.Bin, "hook")
 	}
 	if unit.GitHubBin == "" {
-		unit.GitHubBin = filepath.Join(filepath.Dir(unit.Bin), "spool-github")
+		unit.GitHubBin = besideBin(unit.Bin, "github")
 	}
 	return unit, nil
 }

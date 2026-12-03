@@ -103,14 +103,25 @@ func TestDirtyRevisionSaysSo(t *testing.T) {
 
 func TestStringIsOneReadableLine(t *testing.T) {
 	line := Info{Version: "v0.2.0", Commit: "abcdef1", BuiltAt: "2026-09-20T12:00:00Z", Go: "go1.25.0"}.String()
-	want := "spool v0.2.0 (abcdef1, built 2026-09-20T12:00:00Z, go1.25.0)"
+	want := "rulo v0.2.0 (abcdef1, built 2026-09-20T12:00:00Z, go1.25.0)"
 	if line != want {
 		t.Errorf("--version prints\n%q\nwant\n%q", line, want)
 	}
 	if strings.Contains(Info{Version: Dev, Go: "go1.25.0"}.String(), ", ,") {
 		t.Error("a build with nothing but a version prints empty slots")
 	}
-	if got := (Info{Version: Dev, Go: "go1.25.0"}).String(); got != "spool dev (go1.25.0)" {
+	if got := (Info{Version: Dev, Go: "go1.25.0"}).String(); got != "rulo dev (go1.25.0)" {
 		t.Errorf("dev build prints %q", got)
+	}
+}
+
+// A binary run as spool says spool: a v0.9 upgrader refuses a build whose
+// --version doesn't start "spool <tag>" (ADR-0074).
+func TestLineAnswersToTheNameItIsRunAs(t *testing.T) {
+	info := Info{Version: "v1.0.0", Go: "go1.25.0"}
+	for name, want := range map[string]string{"spool": "spool v1.0.0 (go1.25.0)", "rulo": "rulo v1.0.0 (go1.25.0)"} {
+		if got := info.Line(name); got != want {
+			t.Errorf("Line(%q) = %q, want %q", name, got, want)
+		}
 	}
 }

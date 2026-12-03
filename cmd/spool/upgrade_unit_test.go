@@ -1,6 +1,9 @@
 package main
 
 import (
+	"context"
+	"errors"
+	"io"
 	"reflect"
 	"strings"
 	"testing"
@@ -46,6 +49,39 @@ func TestParseUnitRefusesWhatItCantRead(t *testing.T) {
 	} {
 		if _, err := parseUnit("spool", show); err == nil {
 			t.Errorf("%s: parsed; want a refusal", name)
+		}
+	}
+}
+
+type unitShowHost map[string]string
+
+func (units unitShowHost) Run(_ context.Context, cmd hostCmd) (string, error) {
+	if cmd.Name != "systemctl" || len(cmd.Args) < 2 || cmd.Args[0] != "show" {
+		return "", errors.New("unexpected command")
+	}
+	if out, ok := units[cmd.Args[1]]; ok {
+		return out, nil
+	}
+	return "ExecStart=\n", nil
+}
+
+// Left out, --unit is rulo when a rulo unit is installed and spool
+// otherwise, so a hub installed before the rename upgrades with no flag
+// (ADR-0074).
+func TestDefaultUnitFallsBackToSpool(t *testing.T) {
+	for _, layout := range []struct {
+		name string
+		host upgradeHost
+		want string
+	}{
+		{"only spool", unitShowHost{"spool": "ExecStart={ path=/usr/local/bin/spool ; argv[]=/usr/local/bin/spool --data-dir /var/lib/spool }\n"}, "spool"},
+		{"rulo", unitShowHost{"rulo": "ExecStart={ path=/usr/local/bin/rulo ; argv[]=/usr/local/bin/rulo --data-dir /var/lib/rulo }\n"}, "rulo"},
+		{"neither", unitShowHost{}, "spool"},
+	} {
+		up := newUpgrader(io.Discard)
+		up.host = layout.host
+		if got := up.defaultUnit(t.Context()); got != layout.want {
+			t.Errorf("%s: default unit %q, want %q", layout.name, got, layout.want)
 		}
 	}
 }

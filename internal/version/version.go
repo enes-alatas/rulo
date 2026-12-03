@@ -75,10 +75,15 @@ func resolve(version, commit, builtAt string, bi *debug.BuildInfo, ok bool) Info
 	return info
 }
 
-// String is the --version line: everything on one line, in the order a human
-// reads it — which build, from what, when, with which Go.
-func (info Info) String() string {
-	out := "spool " + info.Version
+// String is the --version line under the product's name, rulo.
+func (info Info) String() string { return info.Line("rulo") }
+
+// Line is the --version line for a binary run as name: everything on one
+// line, in the order a human reads it — which build, from what, when, with
+// which Go. A binary run as spool says spool, which a v0.9 upgrader
+// requires of the build it installs (ADR-0074).
+func (info Info) Line(name string) string {
+	out := name + " " + info.Version
 	var parts []string
 	if info.Commit != "" {
 		parts = append(parts, info.Commit)

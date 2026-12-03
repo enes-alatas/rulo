@@ -41,13 +41,22 @@ func (up *upgrader) download(ctx context.Context, p plan) (candidate, error) {
 		return candidate{}, err
 	}
 	cand := candidate{version: tag, cleanup: func() { _ = os.RemoveAll(dir) }}
-	name := "spool_" + tag + "_" + up.platform
-	archive := filepath.Join(dir, name+".tar.gz")
+	// a release carries the rulo archive, and the spool one until 1.1; a
+	// release from before the rename carries only the spool one (ADR-0074)
 	base := up.releaseBase + "/download/" + tag + "/"
-	up.printf("spool upgrade: downloading %s", base+name+".tar.gz")
-	if err := up.fetch(ctx, base+name+".tar.gz", archive, maxArchive); err != nil {
+	var prog, name, archive string
+	for _, try := range []string{newName, oldName} {
+		prog, name = try, try+"_"+tag+"_"+up.platform
+		archive = filepath.Join(dir, name+".tar.gz")
+		up.printf("spool upgrade: downloading %s", base+name+".tar.gz")
+		err = up.fetch(ctx, base+name+".tar.gz", archive, maxArchive)
+		if !errors.Is(err, errNoAsset) {
+			break
+		}
+	}
+	if err != nil {
 		if errors.Is(err, errNoAsset) {
-			err = noArchive(tag, name)
+			err = noArchive(tag, newName+"_"+tag+"_"+up.platform)
 		}
 		return cand, err
 	}
@@ -61,15 +70,15 @@ func (up *upgrader) download(ctx context.Context, p plan) (candidate, error) {
 	if err := up.attest(ctx, archive); err != nil {
 		return cand, err
 	}
-	if err := extractRelease(archive, name, dir); err != nil {
+	if err := extractRelease(archive, name, prog, dir); err != nil {
 		return cand, err
 	}
-	cand.spool, cand.hook = filepath.Join(dir, "spool"), filepath.Join(dir, "spool-hook")
-	if _, err := os.Stat(filepath.Join(dir, "spool-github")); err == nil {
-		cand.github = filepath.Join(dir, "spool-github")
+	cand.spool, cand.hook = filepath.Join(dir, prog), filepath.Join(dir, prog+"-hook")
+	if _, err := os.Stat(filepath.Join(dir, prog+"-github")); err == nil {
+		cand.github = filepath.Join(dir, prog+"-github")
 	}
 	// a release that carries its scripts has them installed (#1583)
-	backup, restore := filepath.Join(dir, "spool-backup.sh"), filepath.Join(dir, "spool-restore.sh")
+	backup, restore := filepath.Join(dir, prog+"-backup.sh"), filepath.Join(dir, prog+"-restore.sh")
 	if _, err := os.Stat(backup); err == nil {
 		if _, err := os.Stat(restore); err == nil {
 			cand.backup, cand.restore = backup, restore
@@ -222,12 +231,13 @@ func (up *upgrader) attest(ctx context.Context, archive string) error {
 	return nil
 }
 
-// extractRelease takes spool, spool-hook and spool-github, regular files at
-// the top of the archive's one directory, into dir. Any entry that climbs
-// out, is absolute, or is a link, any of the three doubled, and spool or
-// spool-hook missing, is a refusal. A release from before #1054 has no
-// spool-github.
-func extractRelease(archive, name, dir string) error {
+// extractRelease takes prog, prog-hook and prog-github, regular files at
+// the top of the archive's one directory, and the backup and restore
+// scripts under its scripts/, into dir; prog is rulo or spool, the name the
+// archive's files carry (ADR-0074). Any entry that climbs out, is absolute,
+// or is a link, any of them doubled, and prog or prog-hook missing, is a
+// refusal. A release from before #1054 has no spool-github.
+func extractRelease(archive, name, prog, dir string) error {
 	in, err := os.Open(archive)
 	if err != nil {
 		return err
@@ -237,8 +247,8 @@ func extractRelease(archive, name, dir string) error {
 	if err != nil {
 		return fmt.Errorf("reading %s: %w", filepath.Base(archive), err)
 	}
-	want := map[string]string{name + "/spool": "spool", name + "/spool-hook": "spool-hook", name + "/spool-github": "spool-github",
-		name + "/scripts/spool-backup.sh": "spool-backup.sh", name + "/scripts/spool-restore.sh": "spool-restore.sh"}
+	want := map[string]string{name + "/" + prog: prog, name + "/" + prog + "-hook": prog + "-hook", name + "/" + prog + "-github": prog + "-github",
+		name + "/scripts/" + prog + "-backup.sh": prog + "-backup.sh", name + "/scripts/" + prog + "-restore.sh": prog + "-restore.sh"}
 	got := map[string]bool{}
 	entries := tar.NewReader(unzipped)
 	for {
@@ -282,8 +292,8 @@ func extractRelease(archive, name, dir string) error {
 		}
 	}
 	for _, file := range want {
-		// spool-github and the scripts came later than the archive (#1054, #1583)
-		if !got[file] && file != "spool-github" && file != "spool-backup.sh" && file != "spool-restore.sh" {
+		// the helper and the scripts came later than the archive (#1054, #1583)
+		if !got[file] && file != prog+"-github" && file != prog+"-backup.sh" && file != prog+"-restore.sh" {
 			return fmt.Errorf("refusing %s: it holds no %s/%s", filepath.Base(archive), name, file)
 		}
 	}
