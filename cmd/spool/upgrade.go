@@ -44,9 +44,17 @@ var attestedRepos = []string{upgradeRepo, "enes-alatas/rulo"}
 
 const (
 	upgradeRepo        = "enes-alatas/spool"
-	defaultBackupDir   = "/var/backups/spool"
-	defaultBackupPath  = "/usr/local/sbin/spool-backup.sh"
-	defaultRestorePath = "/usr/local/sbin/spool-restore.sh"
+	defaultBackupDir   = "/var/backups/rulo"
+	defaultBackupPath  = "/usr/local/sbin/rulo-backup.sh"
+	defaultRestorePath = "/usr/local/sbin/rulo-restore.sh"
+	// the same three before the rename: a backup directory that only exists
+	// under its old name is used, so retention sees one history, and the
+	// scripts' old paths are kept as links, because an operator's timer
+	// names them (ADR-0074)
+	// until 1.1 (ADR-0074)
+	legacyBackupDir   = "/var/backups/spool"
+	legacyBackupPath  = "/usr/local/sbin/spool-backup.sh"
+	legacyRestorePath = "/usr/local/sbin/spool-restore.sh"
 	// maxArchive bounds a release download; a release archive is a few
 	// tens of MiB.
 	maxArchive = 256 << 20
@@ -145,6 +153,9 @@ type upgrader struct {
 	backupDir   string
 	backupPath  string
 	restorePath string
+	// the backup directory and script paths from before the rename, each
+	// "" for none (ADR-0074)
+	legacyBackupDir, legacyBackupPath, legacyRestorePath string
 	// scriptsKept are the script paths this run replaced, each with its
 	// *.previous beside it, which a rollback puts back (#1583)
 	scriptsKept []string
@@ -188,9 +199,13 @@ func newUpgrader(out io.Writer) *upgrader {
 		backupDir:   defaultBackupDir,
 		backupPath:  defaultBackupPath,
 		restorePath: defaultRestorePath,
-		healthWait:  2 * time.Minute,
-		healthEvery: 2 * time.Second,
-		uidOf:       fileOwner,
+
+		legacyBackupDir:   legacyBackupDir,
+		legacyBackupPath:  legacyBackupPath,
+		legacyRestorePath: legacyRestorePath,
+		healthWait:        2 * time.Minute,
+		healthEvery:       2 * time.Second,
+		uidOf:             fileOwner,
 		selfExe: func() (string, error) {
 			self, err := os.Executable()
 			if err != nil {
@@ -232,7 +247,7 @@ func upgradeCommand(args []string, stdout, stderr io.Writer) int {
 	fs.StringVar(&up.fromSource, "from-source", "", "build the target in this checkout, as its owner, rather than download a release")
 	fs.BoolVar(&up.requireAttestation, "require-attestation", false, "refuse a release whose attestation can't be checked with gh")
 	fs.BoolVar(&up.dryRun, "dry-run", false, "print the plan with the unit's paths and change nothing")
-	fs.StringVar(&up.backupDir, "backup-dir", defaultBackupDir, "where the backup taken before the start goes (with --no-unit: spool-backups beside the data directory)")
+	fs.StringVar(&up.backupDir, "backup-dir", defaultBackupDir, "where the backup taken before the start goes, or /var/backups/spool while only that exists (with --no-unit: rulo-backups beside the data directory, or spool-backups while only that exists)")
 	fs.BoolVar(&up.noUnit, "no-unit", false, "upgrade a hub no systemd unit runs, started by hand; implied where there is no systemctl")
 	fs.StringVar(&up.dataDir, "data-dir", up.dataDir, "with --no-unit: the hub's data directory")
 	fs.StringVar(&up.listen, "listen", up.listen, "with --no-unit: the hub's address, when it isn't running to say")
@@ -354,7 +369,9 @@ func (up *upgrader) resolve(ctx context.Context) (plan, error) {
 			return plan{}, err
 		}
 		if !up.backupDirSet {
-			up.backupDir = filepath.Join(filepath.Dir(unit.DataDir), "spool-backups")
+			up.backupDir = filepath.Join(filepath.Dir(unit.DataDir), "rulo-backups")
+			// until 1.1 (ADR-0074)
+			up.legacyBackupDir = filepath.Join(filepath.Dir(unit.DataDir), "spool-backups")
 		}
 	} else {
 		if up.unitName == "" {
@@ -368,6 +385,17 @@ func (up *upgrader) resolve(ctx context.Context) (plan, error) {
 			return plan{}, err
 		}
 	}
+	// a backup directory there only under its old name is the one used,
+	// so the backups before the rename and after it are one history
+	// until 1.1 (ADR-0074)
+	if !up.backupDirSet && up.legacyBackupDir != "" && !isDir(up.backupDir) && isDir(up.legacyBackupDir) {
+		up.backupDir = up.legacyBackupDir
+	}
+	// the hub's own user installs no scripts whatever the target, so the
+	// pair it backs up through is settled here, before the plan names it
+	if up.asSelf() {
+		up.installedScripts()
+	}
 	p := plan{unit: unit}
 	var err error
 	// a hub with no unit may run no docker at all, such as one of bare
@@ -379,7 +407,7 @@ func (up *upgrader) resolve(ctx context.Context) (plan, error) {
 			p.noDocker = true
 		}
 	}
-	// spool-backup.sh refuses an --out inside the data directory, and it
+	// the backup script refuses an --out inside the data directory, and it
 	// runs only after the stop: refuse it here, before anything moves (#1085)
 	if inside, err := within(up.backupDir, unit.DataDir); err != nil {
 		return plan{}, err
@@ -497,6 +525,9 @@ func (up *upgrader) printPlan(p plan) {
 	scriptsCheck := "check " + up.backupPath + " and " + up.restorePath + " are installed and " + up.backupDir + " has room"
 	if !up.asSelf() {
 		scriptsCheck = "check " + up.backupDir + " has room and, for a target that carries no scripts, that " + up.backupPath + " and " + up.restorePath + " are installed"
+		if up.legacyBackupPath != "" {
+			scriptsCheck += ", or " + up.legacyBackupPath + " and " + up.legacyRestorePath + " when only those are, which it then backs up through"
+		}
 	}
 	steps = append(steps,
 		"ask the new build, as "+asker+", for its version, migrations and images; refuse a downgrade onto "+datadir.DBPath(u.DataDir),
@@ -504,7 +535,11 @@ func (up *upgrader) printPlan(p plan) {
 		u.stopWhat(),
 	)
 	if !up.asSelf() {
-		steps = append(steps, "install the target's spool-backup.sh and spool-restore.sh as "+up.backupPath+" and "+up.restorePath+", keeping those there as *.previous; a target from before #1583 carries none, and those installed are used")
+		links := ""
+		if up.legacyBackupPath != "" {
+			links = ", and turn " + up.legacyBackupPath + " and " + up.legacyRestorePath + ", those there are, into links to them"
+		}
+		steps = append(steps, "install the target's backup and restore scripts as "+up.backupPath+" and "+up.restorePath+", keeping those there as *.previous"+links+"; a target from before #1583 carries none, and those installed are used")
 	}
 	steps = append(steps,
 		up.backupPath+" --data-dir "+u.DataDir+" --out "+up.backupDir+" --no-volumes (the upgrade changes no workstation volume)"+up.scriptsAs(u),
@@ -526,8 +561,8 @@ type candidate struct {
 	github  string
 	version string   // what /api/version must answer
 	pulls   []string // for a release: refs by digest, workstation then egress
-	// backup and restore are the target's own spool-backup.sh and
-	// spool-restore.sh, which the upgrade installs before it backs up;
+	// backup and restore are the target's own backup and restore
+	// scripts, which the upgrade installs before it backs up;
 	// both "" for a target that carries none, whose installed pair must
 	// already be there (#1583)
 	backup, restore string
@@ -596,6 +631,11 @@ func (up *upgrader) execute(ctx context.Context, p plan) error {
 		cand.pulls = nil
 	}
 	if err == nil {
+		// a target that carries no scripts backs up through those
+		// installed, which may be the old-named pair (ADR-0074)
+		if up.scripts(cand) == nil {
+			up.installedScripts()
+		}
 		err = up.check(ctx, p, cand)
 	}
 	if err != nil {
@@ -779,7 +819,62 @@ func (up *upgrader) installScripts(scripts [][2]string) error {
 			return err
 		}
 	}
+	return up.linkLegacyScripts()
+}
+
+// linkLegacyScripts turns each script path from before the rename that is
+// there into a link to its new path, keeping what it was as *.previous for
+// a rollback, which puts it back as it was. An operator's timer names the
+// old path (ADR-0074); run through it, the script still names its files
+// the old way. A path that isn't there gets no link: a hub installed since
+// the rename has no timer naming it.
+// until 1.1 (ADR-0074)
+func (up *upgrader) linkLegacyScripts() error {
+	for old, target := range map[string]string{up.legacyBackupPath: up.backupPath, up.legacyRestorePath: up.restorePath} {
+		if old == "" || old == target {
+			continue
+		}
+		if _, err := os.Lstat(old); errors.Is(err, os.ErrNotExist) {
+			continue
+		} else if err != nil {
+			return err
+		}
+		if to, err := os.Readlink(old); err == nil && to == target {
+			continue
+		}
+		if err := installFile(old, old+".previous", nil); err != nil {
+			return fmt.Errorf("keeping %s: %w", old, err)
+		}
+		up.scriptsKept = append(up.scriptsKept, old)
+		// a link made beside it and renamed over it, so the path never
+		// goes missing for a timer that fires in between
+		scratch := filepath.Join(filepath.Dir(old), "."+filepath.Base(old)+".link")
+		_ = os.Remove(scratch)
+		if err := os.Symlink(target, scratch); err != nil {
+			return err
+		}
+		if err := os.Rename(scratch, old); err != nil {
+			_ = os.Remove(scratch)
+			return err
+		}
+	}
 	return nil
+}
+
+// installedScripts makes the backup and restore paths the pair a target
+// that carries no scripts backs up through: the new ones, or the old ones
+// when only those are installed, as on a hub a v0.9 upgrade brought here.
+// until 1.1 (ADR-0074)
+func (up *upgrader) installedScripts() {
+	if up.legacyBackupPath == "" {
+		return
+	}
+	if _, err := os.Stat(up.backupPath); err == nil {
+		return
+	}
+	if _, err := os.Stat(up.legacyBackupPath); err == nil {
+		up.backupPath, up.restorePath = up.legacyBackupPath, up.legacyRestorePath
+	}
 }
 
 // restoreScripts puts back the scripts installScripts replaced.
@@ -865,14 +960,17 @@ func installFile(src, dst string, owner *user.User) error {
 	return os.Rename(scratch.Name(), dst)
 }
 
-// backupFiles reads the two files spool-backup.sh names on its last lines.
+// backupFiles reads the two files the backup script names on its last
+// lines, under either name: run as spool-backup.sh it writes the old ones.
+//
+// for good (ADR-0074)
 func backupFiles(out string) (data, keys string) {
 	for line := range strings.SplitSeq(out, "\n") {
 		path, _, _ := strings.Cut(strings.TrimSpace(line), " ")
 		switch base := filepath.Base(path); {
-		case strings.HasPrefix(base, "spool-data-") && strings.HasSuffix(base, ".tar.gz"):
+		case (strings.HasPrefix(base, "rulo-data-") || strings.HasPrefix(base, "spool-data-")) && strings.HasSuffix(base, ".tar.gz"):
 			data = path
-		case strings.HasPrefix(base, "spool-keys-") && strings.HasSuffix(base, ".tar"):
+		case (strings.HasPrefix(base, "rulo-keys-") || strings.HasPrefix(base, "spool-keys-")) && strings.HasSuffix(base, ".tar"):
 			keys = path
 		}
 	}
@@ -1269,7 +1367,7 @@ func (up *upgrader) getJSON(ctx context.Context, url string, into any) error {
 // downloaded: main always is, and a tag with --from-source.
 func (up *upgrader) sourceBuild() bool { return up.target == "main" || up.fromSource != "" }
 
-// within reports whether dir is root or inside it, as spool-backup.sh
+// within reports whether dir is root or inside it, as the backup script
 // compares its --out with its --data-dir: absolute, cleaned, symlinks kept.
 func within(dir, root string) (bool, error) {
 	dir, err := filepath.Abs(dir)
@@ -1306,4 +1404,9 @@ func previousImage(image string) string {
 // by hand.
 func (unit hubUnit) retagPrevious() string {
 	return "docker tag " + previousImage(unit.WorkstationImage) + " " + unit.WorkstationImage + " && docker tag " + previousImage(unit.EgressImage) + " " + unit.EgressImage
+}
+
+func isDir(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.IsDir()
 }

@@ -25,15 +25,18 @@ have `gh` 2.49 or later and are logged in; without that it warns, and
 packages can be older: install it from cli.github.com's apt repository
 ([Linux install](https://github.com/cli/cli/blob/trunk/docs/install_linux.md)).
 A target that doesn't know a migration the database has applied is
-refused. It then stops the hub, installs the target's `spool-backup.sh`
-and `spool-restore.sh` in `/usr/local/sbin`, keeping those
-there as `*.previous`, backs up the data directory with that
-`spool-backup.sh --no-volumes` into `/var/backups/spool` (`--backup-dir`, which must lie
+refused. It then stops the hub, installs the target's backup and restore
+scripts as `rulo-backup.sh` and `rulo-restore.sh` in `/usr/local/sbin`,
+keeping those there as `*.previous`, and turns `spool-backup.sh` and
+`spool-restore.sh`, where they are, into links to them, so a backup timer
+that names the old path keeps working. It backs up the data directory with
+that `rulo-backup.sh --no-volumes` into `/var/backups/rulo`, or
+`/var/backups/spool` while only that one exists (`--backup-dir`, which must lie
 outside the data directory and is checked before anything stops), installs,
 starts, and waits two minutes for the hub to answer at the target
 version. If it doesn't, the command rolls the binary, the images, the
 data directory and the scripts back, restoring with the target's
-`spool-restore.sh` before the previous one goes back, leaves the volumes, and prints where the
+`rulo-restore.sh` before the previous one goes back, leaves the volumes, and prints where the
 backup and the failed data directory are. Each step prints as it
 starts, with the time since the run began.
 
@@ -108,9 +111,10 @@ the data directory if it isn't `~/.spool`.
   that off. The upgrade waits ten minutes for the hub to answer at the
   target, and rolls back if it doesn't. A rollback asks you the same
   way to start the previous build.
-- **Backups.** The backup goes into `spool-backups` beside the data
-  directory, so `~/spool-backups` for `~/.spool`, unless you name another
-  with `--backup-dir`. The [installed scripts](../backup/#installing-the-scripts)
+- **Backups.** The backup goes into `rulo-backups` beside the data
+  directory, so `~/rulo-backups` for `~/.rulo`, or into `spool-backups`
+  while only that one is there, unless you name another with
+  `--backup-dir`. The [installed scripts](../backup/#installing-the-scripts)
   are needed as for a unit.
 - **No docker.** If your user reaches no docker, as on a hub of bare
   loops only, the upgrade leaves the images alone and says so.
