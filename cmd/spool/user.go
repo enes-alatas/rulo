@@ -7,10 +7,10 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
 	"text/tabwriter"
 
+	"github.com/enes-alatas/spool/internal/datadir"
 	"github.com/enes-alatas/spool/internal/store"
 	"github.com/enes-alatas/spool/internal/store/sqlite"
 	"github.com/enes-alatas/spool/internal/users"
@@ -60,7 +60,7 @@ func userCommand(args []string, stdout, stderr io.Writer) int {
 
 	// A fleet that never ran has no store to manage, and creating one here
 	// would make a hub nobody started.
-	dbPath := filepath.Join(*dataDir, "spool.db")
+	dbPath := datadir.DBPath(*dataDir)
 	if _, err := os.Stat(dbPath); err != nil {
 		fmt.Fprintf(stderr, "spool user: no fleet has run in %s\n", *dataDir)
 		return 1

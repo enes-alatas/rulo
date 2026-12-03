@@ -91,7 +91,7 @@ done
 # dedup check: every telegram-group message must be stored exactly once
 DUPS=$(python3 -c "
 import sqlite3
-db = sqlite3.connect('$DATA/spool.db')
+db = sqlite3.connect('$DATA/rulo.db')
 n = db.execute('SELECT COUNT(*) FROM (SELECT tg_chat_id, tg_message_id, COUNT(*) c FROM messages WHERE tg_message_id IS NOT NULL GROUP BY 1,2 HAVING c>1)').fetchone()[0]
 print(n)")
 [[ "$DUPS" == "0" ]] || fail "$DUPS duplicated telegram messages stored"

@@ -6,11 +6,11 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/enes-alatas/spool/internal/datadir"
 	"github.com/enes-alatas/spool/internal/store"
 	"github.com/enes-alatas/spool/internal/store/sqlite"
 )
@@ -20,7 +20,7 @@ import (
 // creates any more, then allowed through the senders route.
 func (s *server) allowLegacySender(person user) {
 	s.t.Helper()
-	db, err := sqlite.Open(filepath.Join(s.dataDir, "spool.db"))
+	db, err := sqlite.Open(datadir.DBPath(s.dataDir))
 	if err != nil {
 		s.t.Fatal(err)
 	}

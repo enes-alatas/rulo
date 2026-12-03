@@ -4,12 +4,13 @@ package itest
 
 import (
 	"database/sql"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	_ "modernc.org/sqlite"
+
+	"github.com/enes-alatas/spool/internal/datadir"
 )
 
 // Ported from scripts/e2e/m2.sh (#3): the scheduler's contract, run against
@@ -134,7 +135,7 @@ func TestTickDueDuringSuspendStillFires(t *testing.T) {
 	}
 }
 
-// setNextTick rewrites a loop's scheduled tick directly in spool.db, which is
+// setNextTick rewrites a loop's scheduled tick directly in the hub database, which is
 // how a test makes a tick overdue without waiting for one: the API has no way
 // to say "this was due an hour ago", and sleeping through a real interval
 // would cost the suite a minute per assertion. The server must be stopped, or
@@ -142,7 +143,7 @@ func TestTickDueDuringSuspendStillFires(t *testing.T) {
 // would race this one.
 func setNextTick(t *testing.T, dataDir, name string, at int64) {
 	t.Helper()
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "spool.db")+"?_pragma=busy_timeout(5000)")
+	db, err := sql.Open("sqlite", "file:"+datadir.DBPath(dataDir)+"?_pragma=busy_timeout(5000)")
 	if err != nil {
 		t.Fatal(err)
 	}

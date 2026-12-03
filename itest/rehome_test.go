@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/enes-alatas/spool/internal/datadir"
 )
 
 // remembered is the note a rehomed loop's auto-memory holds on the host.
@@ -211,7 +213,7 @@ func aPendingRehomeShowsOnTheLoop(t *testing.T) {
 // setLoopColumns writes columns of a stopped hub's loop row directly.
 func setLoopColumns(t *testing.T, dataDir, loopID, assignments string) {
 	t.Helper()
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "spool.db"))
+	db, err := sql.Open("sqlite", "file:"+datadir.DBPath(dataDir))
 	if err != nil {
 		t.Fatal(err)
 	}

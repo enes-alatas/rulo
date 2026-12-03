@@ -6,11 +6,11 @@ import (
 	"context"
 	"database/sql"
 	"net/http"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/enes-alatas/spool/internal/datadir"
 	"github.com/enes-alatas/spool/internal/store"
 )
 
@@ -43,7 +43,7 @@ func TestATeamsContainedLoopsRunOnItsClaudeLogin(t *testing.T) {
 		}
 	}
 	db.Close()
-	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "spool.db"))
+	raw, err := sql.Open("sqlite", "file:"+datadir.DBPath(dataDir))
 	if err != nil {
 		t.Fatal(err)
 	}

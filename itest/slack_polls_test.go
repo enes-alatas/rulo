@@ -5,11 +5,11 @@ package itest
 import (
 	"database/sql"
 	"fmt"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/enes-alatas/spool/internal/datadir"
 	"github.com/enes-alatas/spool/internal/route"
 )
 
@@ -58,7 +58,7 @@ func TestSlackPollCarriesVotesToTheHub(t *testing.T) {
 		t.Fatalf("poll refused: %s", resultText(res))
 	}
 	asked := srv.waitGroupMessage(question, func(activityMessage) bool { return true })
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(srv.dataDir, "spool.db")+"?_pragma=busy_timeout(5000)")
+	db, err := sql.Open("sqlite", "file:"+datadir.DBPath(srv.dataDir)+"?_pragma=busy_timeout(5000)")
 	if err != nil {
 		t.Fatal(err)
 	}

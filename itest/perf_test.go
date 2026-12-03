@@ -6,7 +6,6 @@ import (
 	"database/sql"
 	"fmt"
 	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,6 +13,8 @@ import (
 	"time"
 
 	_ "modernc.org/sqlite"
+
+	"github.com/enes-alatas/spool/internal/datadir"
 )
 
 // The scale envelope and the four baselines QUALITY.md holds the
@@ -274,12 +275,12 @@ func hubRSSKB(t *testing.T, s *server) int64 {
 	return 0
 }
 
-// overdueEveryTick makes every loop's tick due at, in spool.db, which is
+// overdueEveryTick makes every loop's tick due at, in the hub database, which is
 // how a test stands in for a hub that was down while they fell due. The hub
 // must be stopped.
 func overdueEveryTick(t *testing.T, dataDir string, at int64) {
 	t.Helper()
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "spool.db")+"?_pragma=busy_timeout(5000)")
+	db, err := sql.Open("sqlite", "file:"+datadir.DBPath(dataDir)+"?_pragma=busy_timeout(5000)")
 	if err != nil {
 		t.Fatal(err)
 	}

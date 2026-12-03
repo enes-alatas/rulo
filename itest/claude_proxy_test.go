@@ -7,11 +7,11 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/enes-alatas/spool/internal/datadir"
 	"github.com/enes-alatas/spool/internal/store"
 	"github.com/enes-alatas/spool/internal/store/sqlite"
 )
@@ -201,7 +201,7 @@ func dockerLoopReachesTheModelThroughTheClaudeProxy(t *testing.T) {
 // with the hub stopped.
 func storeCloudAccount(t *testing.T, dataDir string, account store.CloudAccount) {
 	t.Helper()
-	db, err := sqlite.Open(filepath.Join(dataDir, "spool.db"))
+	db, err := sqlite.Open(datadir.DBPath(dataDir))
 	if err != nil {
 		t.Fatal(err)
 	}

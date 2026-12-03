@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/enes-alatas/spool/internal/datadir"
 )
 
 // A hub no systemd unit runs (#1311, ADR-0057's amendment of 2026-11-04):
@@ -32,8 +34,8 @@ func (up *upgrader) resolveManual(ctx context.Context) (hubUnit, error) {
 	if err != nil {
 		return hubUnit{}, err
 	}
-	if _, err := os.Stat(filepath.Join(dataDir, "spool.db")); err != nil {
-		return hubUnit{}, fmt.Errorf("%s holds no spool.db: name the hub's data directory with --data-dir", dataDir)
+	if _, err := os.Stat(datadir.DBPath(dataDir)); err != nil {
+		return hubUnit{}, fmt.Errorf("%s holds no hub database (%s): name the hub's data directory with --data-dir", dataDir, datadir.DBName)
 	}
 	self, err := up.selfExe()
 	if err != nil {
@@ -83,7 +85,7 @@ func (up *upgrader) hubPID(ctx context.Context, dataDir string) (int, error) {
 	if _, err := up.lookPath("lsof"); err != nil {
 		return 0, errors.New("the upgrade finds a hub with no unit through lsof, which isn't installed")
 	}
-	db := filepath.Join(dataDir, "spool.db")
+	db := datadir.DBPath(dataDir)
 	out, err := up.host.Run(ctx, hostCmd{Name: "lsof", Args: []string{"-t", "--", db}})
 	// lsof exits 1 when nothing holds the file
 	if err != nil && strings.TrimSpace(out) != "" {
@@ -206,7 +208,7 @@ func (up *upgrader) startHub(ctx context.Context, unit hubUnit) error {
 // stopWhat and startWhat name those steps for the plan and the rollback.
 func (unit hubUnit) stopWhat() string {
 	if unit.Manual {
-		return "stop the hub holding " + filepath.Join(unit.DataDir, "spool.db") + " with SIGTERM, and wait for it to let go"
+		return "stop the hub holding " + datadir.DBPath(unit.DataDir) + " with SIGTERM, and wait for it to let go"
 	}
 	return "systemctl stop " + unit.Name
 }

@@ -37,7 +37,7 @@ import (
 )
 
 func main() {
-	dir := flag.String("data-dir", "", "directory to write spool.db into (required)")
+	dir := flag.String("data-dir", "", "directory to write the hub database into (required)")
 	flag.Parse()
 	if *dir == "" {
 		log.Fatal("uifixture: --data-dir is required")
@@ -47,7 +47,7 @@ func main() {
 	}
 	// A directory that already holds a store is someone's data, not a fixture
 	// to write: seeding it would mix invented loops into a real fleet.
-	dbPath := filepath.Join(*dir, "spool.db")
+	dbPath := datadir.DBPath(*dir)
 	if _, err := os.Stat(dbPath); err == nil {
 		log.Fatalf("uifixture: %s already exists; give it a fresh directory", dbPath)
 	}

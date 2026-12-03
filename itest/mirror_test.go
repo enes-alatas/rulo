@@ -5,10 +5,11 @@ package itest
 import (
 	"database/sql"
 	"fmt"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/enes-alatas/spool/internal/datadir"
 )
 
 // groupMessage is fleet's message with exactly this text.
@@ -160,12 +161,12 @@ func TestSendInterruptedByAShutdownIsAFailure(t *testing.T) {
 	srv2.waitGroupMessage(text, mirrorIs("mirrored"))
 }
 
-// storedSendFailure reads a send's failure straight from spool.db, with the
+// storedSendFailure reads a send's failure straight from the hub database, with the
 // hub down: when it failed, why, and how many send_failed events its loop's
 // timeline holds.
 func storedSendFailure(t *testing.T, dataDir, text string) (failedAt int64, sendErr string, events int) {
 	t.Helper()
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "spool.db")+"?_pragma=busy_timeout(5000)")
+	db, err := sql.Open("sqlite", "file:"+datadir.DBPath(dataDir)+"?_pragma=busy_timeout(5000)")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -98,7 +98,8 @@ func main() {
 	mcpPortFlag := flag.String("mcp-port", "8081", "port of the loop listener when --mcp-listen is unset")
 	cloudListen := flag.String("cloud-listen", "", "address to serve the cloud listener on, which loops in Claude Code cloud sessions reach over the internet through a tunnel or TLS proxy in front of it (ADR-0056). Unset: off. A port alone binds loopback")
 	trustedHosts := flag.String("trusted-host", "", "comma-separated Host/Origin names this hub also answers to, each \"host\" or \"host:port\" — for a hub reached through a proxy under that proxy's name (ADR-0030)")
-	dataDir := flag.String("data-dir", defaultDataDir(), "directory for spool.db, loop homes and worktrees")
+	defaultDir, defaultDirNote := datadir.Default()
+	dataDir := flag.String("data-dir", defaultDir, "directory for the database, loop homes and worktrees; unset: ~/.rulo, or ~/.spool when only that one exists")
 	claudeBin := flag.String("claude-bin", "claude", "path to the claude binary (bare runtime)")
 	hookBin := flag.String("hook-bin", "", "path to spool-hook, the PreToolUse hook bare loops run (ADR-0042); unset: spool-hook next to this binary")
 	langfuseEnv := flag.String("langfuse-env", "", "the hub's Langfuse file, which scripts/langfuse-setup.sh writes: read at start, it turns traces on with its keys, and its absence turns traces it set off (ADR-0064, #1388); unset: docker/langfuse/hub.env in the checkout this binary's bin/ is in")
@@ -167,6 +168,11 @@ func main() {
 	// of the log rather than something inferred afterwards from what changed
 	// (#247).
 	log.Info("fleet", "data", *dataDir)
+	if defaultDirNote != "" && !flagPassed("data-dir") {
+		// The rename left two places a fleet can be (ADR-0074); which one
+		// this start took is the operator's to see, not to infer.
+		log.Info("data directory chosen", "data", *dataDir, "note", defaultDirNote)
+	}
 
 	// The SandboxRuntime seam (ADR-0004): both implementations stay wired —
 	// the runtime is a per-loop choice (ADR-0017) — and --runtime only picks
@@ -308,7 +314,13 @@ func main() {
 			operatorToken, *dataDir)
 	}
 
-	db, forgot, err := openDB(filepath.Join(*dataDir, "spool.db"), *forgetSecrets)
+	dbPath := datadir.DBPath(*dataDir)
+	log.Info("database", "path", dbPath)
+	if old := datadir.PassedOverDB(*dataDir); old != "" {
+		log.Info("database chosen", "path", dbPath,
+			"note", old+" is there too and is not read; it holds the fleet from before the rename if this one looks new")
+	}
+	db, forgot, err := openDB(dbPath, *forgetSecrets)
 	if errors.Is(err, sqlite.ErrKeyLost) || errors.Is(err, sqlite.ErrKeyMismatch) {
 		// The secrets are sealed under a key this start doesn't have
 		// (ADR-0046): only the operator can bring it back, or give them up.
@@ -1380,12 +1392,10 @@ func openDB(path string, forgetSecrets bool) (*sqlite.DB, bool, error) {
 	return db, false, err
 }
 
+// defaultDataDir is the data directory a command uses when none is named.
 func defaultDataDir() string {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return ".spool"
-	}
-	return filepath.Join(home, ".spool")
+	dir, _ := datadir.Default()
+	return dir
 }
 
 func containsVersion(full, version string) bool {

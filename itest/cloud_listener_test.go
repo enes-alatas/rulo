@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/enes-alatas/spool/internal/datadir"
 	"github.com/enes-alatas/spool/internal/runtime/cloud"
 )
 
@@ -161,7 +162,7 @@ func mcpAnswer(t *testing.T, baseURL, token, session, body string) (int, string)
 // environment's side once the hub's cloud listener is up.
 func makeCloudLoop(t *testing.T, dataDir, name string) {
 	t.Helper()
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "spool.db"))
+	db, err := sql.Open("sqlite", "file:"+datadir.DBPath(dataDir))
 	if err != nil {
 		t.Fatal(err)
 	}

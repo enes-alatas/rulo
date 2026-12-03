@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/enes-alatas/spool/internal/datadir"
 	"github.com/enes-alatas/spool/internal/store"
 	"github.com/enes-alatas/spool/internal/store/sqlite"
 )
@@ -90,7 +91,7 @@ func startCloudHubAt(t *testing.T, name, address string, args ...string) *server
 // elsewhere, and the bare turn's cost would count in the cloud loop's day.
 func forgetTurns(t *testing.T, dataDir, name string) {
 	t.Helper()
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "spool.db"))
+	db, err := sql.Open("sqlite", "file:"+datadir.DBPath(dataDir))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +105,7 @@ func forgetTurns(t *testing.T, dataDir, name string) {
 // none, as Settings → Cloud will.
 func signInCloud(t *testing.T, dataDir, address string) {
 	t.Helper()
-	db, err := sqlite.Open(filepath.Join(dataDir, "spool.db"))
+	db, err := sqlite.Open(datadir.DBPath(dataDir))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -309,7 +310,7 @@ func TestACloudLoopsStopSaysWhenItsTokenWasNotRevoked(t *testing.T) {
 	hub.waitTurn("cirrus", 30*time.Second, func(turn turn) bool { return strings.Contains(turn.ResultText, "hello") })
 	token := cloudTokenOf("cirrus")
 
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(hub.dataDir, "spool.db")+"?_pragma=busy_timeout(5000)")
+	db, err := sql.Open("sqlite", "file:"+datadir.DBPath(hub.dataDir)+"?_pragma=busy_timeout(5000)")
 	if err != nil {
 		t.Fatal(err)
 	}

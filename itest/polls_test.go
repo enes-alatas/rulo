@@ -4,16 +4,17 @@ package itest
 
 import (
 	"database/sql"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/enes-alatas/spool/internal/datadir"
 )
 
 // A poll whose close time passed while the hub was down closes as the hub
 // starts, and a poll still running or closed by hand stays open (ADR-0041).
 // No send makes a poll that is already overdue, so the ballots are written
-// into spool.db while the hub is stopped, beside a message it holds.
+// into the hub database while the hub is stopped, beside a message it holds.
 func TestAPollDueWhileTheHubWasDownClosesAtStartup(t *testing.T) {
 	t.Parallel()
 	dataDir := t.TempDir()
@@ -25,7 +26,7 @@ func TestAPollDueWhileTheHubWasDownClosesAtStartup(t *testing.T) {
 	messageID := s.activityWith(question)[0].ID
 	s.stop()
 
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "spool.db")+"?_pragma=busy_timeout(5000)")
+	db, err := sql.Open("sqlite", "file:"+datadir.DBPath(dataDir)+"?_pragma=busy_timeout(5000)")
 	if err != nil {
 		t.Fatal(err)
 	}
