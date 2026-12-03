@@ -224,8 +224,17 @@ func (up *upgrader) attest(ctx context.Context, archive string) error {
 		defer func() { _ = os.RemoveAll(dir) }()
 		verify = filepath.Join(dir, filepath.Base(archive))
 	}
-	if err := runGh("attestation", "verify", verify, "--repo", upgradeRepo); err != nil {
-		return fmt.Errorf("refusing the release: its attestation doesn't verify: %w", err)
+	// a release is signed with the repository's name when it was built:
+	// enes-alatas/spool before the rename, enes-alatas/rulo after, both
+	// this owner's (ADR-0074; until 1.1)
+	err = nil
+	for _, repo := range attestedRepos {
+		if err = runGh("attestation", "verify", verify, "--repo", repo); err == nil {
+			break
+		}
+	}
+	if err != nil {
+		return fmt.Errorf("refusing the release: its attestation doesn't verify as %s: %w", strings.Join(attestedRepos, " or "), err)
 	}
 	up.printf("spool upgrade: the release's attestation verifies")
 	return nil

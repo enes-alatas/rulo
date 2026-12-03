@@ -37,6 +37,11 @@ var releaseTag = regexp.MustCompile(`^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$`
 // digest, nothing else (ADR-0057).
 var imageRef = regexp.MustCompile(`^[a-z0-9][a-z0-9._/:-]*@sha256:[0-9a-f]{64}$`)
 
+// attestedRepos are the repository names a release's attestation may be
+// signed with: the name before the rename and the one after (ADR-0074;
+// until 1.1).
+var attestedRepos = []string{upgradeRepo, "enes-alatas/rulo"}
+
 const (
 	upgradeRepo        = "enes-alatas/spool"
 	defaultBackupDir   = "/var/backups/spool"
