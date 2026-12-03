@@ -1256,3 +1256,39 @@ func TestUpgradeTakesTheRuloArchiveFirst(t *testing.T) {
 		}
 	}
 }
+
+// A release signed before the repository rename names enes-alatas/spool,
+// and one after names enes-alatas/rulo: either verifies, and no other
+// repository's does (ADR-0074).
+func TestUpgradeAcceptsAnAttestationUnderEitherRepositoryName(t *testing.T) {
+	me, _ := user.Current()
+	for signedAs, verifies := range map[string]bool{"enes-alatas/spool": true, "enes-alatas/rulo": true, "someone/rulo": false} {
+		_, up, host, out := newUpgradeEnv(t)
+		up.lookGh = func() (string, error) { return "/usr/bin/gh", nil }
+		up.getenv = func(key string) string { return map[string]string{"SUDO_USER": me.Username}[key] }
+		var asked []string
+		host.answer = func(cmd hostCmd) (string, error, bool) {
+			if cmd.Name != "/usr/bin/gh" {
+				return "", nil, false
+			}
+			if slices.Equal(cmd.Args[:2], []string{"attestation", "verify"}) {
+				repo := argAfter(cmd.Args, "--repo")
+				asked = append(asked, repo)
+				if repo != signedAs {
+					return "", errors.New("verification failed"), true
+				}
+			}
+			return "", nil, true
+		}
+		err := up.run(context.Background())
+		switch {
+		case verifies && (err != nil || !strings.Contains(out.String(), "attestation verifies")):
+			t.Errorf("signed as %s: %v\n%s", signedAs, err, out)
+		case !verifies && (err == nil || stopped(host)):
+			t.Errorf("signed as %s: %v; want a refusal before the stop", signedAs, err)
+		}
+		if !verifies && !slices.Equal(asked, attestedRepos) {
+			t.Errorf("signed as %s: asked %v; want each of %v", signedAs, asked, attestedRepos)
+		}
+	}
+}
