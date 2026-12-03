@@ -142,7 +142,7 @@ func TestCloudCLILoopStartsFromItsRepoAndReadsItsTurnsBack(t *testing.T) {
 	if vms := cloudVMs(t, s); len(vms) != 1 {
 		t.Errorf("a second wake made %d sessions, want it to send into the one", len(vms))
 	}
-	starts, _ := filepath.Glob(filepath.Join(hubCLIDir(s.dataDir), "spool-start-*"))
+	starts, _ := filepath.Glob(filepath.Join(hubCLIDir(s.dataDir), "rulo-start-*"))
 	if len(starts) != 0 {
 		t.Errorf("start directories outlived their starts: %v", starts)
 	}
@@ -206,7 +206,7 @@ func hubCLIDir(dataDir string) string {
 		dataDir = abs
 	}
 	sum := sha256.Sum256([]byte(dataDir))
-	return filepath.Join(os.TempDir(), "spool-cloud-"+hex.EncodeToString(sum[:6]))
+	return filepath.Join(os.TempDir(), "rulo-cloud-"+hex.EncodeToString(sum[:6]))
 }
 
 // CLI 2.1.310 ends `--cloud` once it has created the session, before the

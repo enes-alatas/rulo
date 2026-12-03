@@ -872,7 +872,7 @@ func (cloud *Runtime) newCLIRun(ctx context.Context, login, home string) (cliRun
 	if err := cloud.CLI.ownDir(); err != nil {
 		return cliRun{}, err
 	}
-	scratch, err := os.MkdirTemp(cloud.CLI.Dir, "spool-cli-*")
+	scratch, err := os.MkdirTemp(cloud.CLI.Dir, "rulo-cli-*")
 	if err != nil {
 		return cliRun{}, err
 	}
@@ -1161,7 +1161,7 @@ func makeStartDir(ctx context.Context, parent string, source runtime.CloudStart)
 	if !repoless(source) && !gitSafe(source) {
 		return "", fmt.Errorf("cloud: %q on %q is not a repo and branch to start from", source.Repo, source.Branch)
 	}
-	dir, err = os.MkdirTemp(parent, "spool-start-*")
+	dir, err = os.MkdirTemp(parent, "rulo-start-*")
 	if err != nil {
 		return "", err
 	}

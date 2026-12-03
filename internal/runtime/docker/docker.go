@@ -575,7 +575,7 @@ const WorkstationGitHub = "/usr/local/bin/spool-github"
 
 // mcpConfigPath is where a workstation keeps its loop's hub MCP config,
 // written fresh at every wake.
-const mcpConfigPath = runtime.WorkstationHome + "/.spool-mcp.json"
+const mcpConfigPath = runtime.WorkstationHome + "/.rulo-mcp.json"
 
 // mcpConfigEnv carries the loop's MCP config into the exec that starts
 // claude. The config holds the loop's hub token, so it crosses the way the

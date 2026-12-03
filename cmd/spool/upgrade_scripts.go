@@ -60,7 +60,7 @@ func scriptCmd(who *user.User, name string, args []string) hostCmd {
 // handOff makes a fresh directory beside dir, mode 0700, that only who
 // can enter.
 func handOff(dir string, who *user.User) (string, error) {
-	stage, err := os.MkdirTemp(filepath.Dir(dir), ".spool-upgrade-*")
+	stage, err := os.MkdirTemp(filepath.Dir(dir), ".rulo-upgrade-*")
 	if err != nil {
 		return "", err
 	}

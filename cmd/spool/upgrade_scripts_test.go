@@ -38,7 +38,7 @@ func TestUpgradeRunsTheScriptsAsTheUnitsUser(t *testing.T) {
 			t.Errorf("%s in %s: %v, %v; want a regular file of mode 0600", name, env.backupDir, info, err)
 		}
 	}
-	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(env.backupDir), ".spool-upgrade-*")); len(left) != 0 {
+	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(env.backupDir), ".rulo-upgrade-*")); len(left) != 0 {
 		t.Errorf("handed-over directories left: %q", left)
 	}
 }
