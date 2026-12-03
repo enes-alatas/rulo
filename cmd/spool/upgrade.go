@@ -965,7 +965,7 @@ func (up *upgrader) build(ctx context.Context, p plan) (candidate, error) {
 	// The checkout's owner can write its bin/, so the pair is copied once
 	// into a directory of root's, and that copy is what is checked and
 	// installed: nothing can swap it between the two.
-	dir, err := os.MkdirTemp("", "spool-upgrade-")
+	dir, err := os.MkdirTemp("", "rulo-upgrade-")
 	if err != nil {
 		return candidate{}, err
 	}
@@ -1140,7 +1140,7 @@ func parseImages(out string) ([]string, error) {
 // root's, mode 0755: nobody can run it there but not replace it, and
 // doesn't need to reach where the original is (ADR-0057).
 func sharedCopy(bin string) (string, error) {
-	dir, err := os.MkdirTemp("", "spool-upgrade-run-")
+	dir, err := os.MkdirTemp("", "rulo-upgrade-run-")
 	if err != nil {
 		return "", err
 	}

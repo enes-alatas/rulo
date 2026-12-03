@@ -1213,7 +1213,7 @@ func argAfter(args []string, flag string) string {
 func handedOver(args []string) []string {
 	out := slices.Clone(args)
 	for i, arg := range out {
-		if strings.HasPrefix(filepath.Base(filepath.Dir(arg)), ".spool-upgrade-") {
+		if strings.HasPrefix(filepath.Base(filepath.Dir(arg)), ".rulo-upgrade-") {
 			out[i] = "<handed over>/" + filepath.Base(arg)
 		}
 	}

@@ -522,10 +522,10 @@ func TestPrepareSweepsTheCLIsDirAndRefusesOneNotPrivate(t *testing.T) {
 	if removed, err := cli.Prepare(); err != nil || removed != 0 {
 		t.Fatalf("Prepare on no dir = %d, %v; want it made, with nothing removed", removed, err)
 	}
-	if err := os.MkdirAll(filepath.Join(cli.Dir, "spool-start-1", ".git"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(cli.Dir, "rulo-start-1", ".git"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(cli.Dir, "spool-start-1", ".git", "HEAD"), []byte("ref: refs/heads/main\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(cli.Dir, "rulo-start-1", ".git", "HEAD"), []byte("ref: refs/heads/main\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if removed, err := cli.Prepare(); err != nil || removed != 1 {
@@ -911,8 +911,8 @@ func TestALoopWithNoRepoStartsFromAnEmptyDirectory(t *testing.T) {
 // The CLI's env for a start with no repo points git at no repo of its
 // own and stops git's search above the start directory (#1712).
 func TestAStartWithNoRepoWallsGitIn(t *testing.T) {
-	env := walledEnv([]string{"PATH=/usr/bin", "GIT_DIR=/srv/other/.git", "GIT_WORK_TREE=/srv/other", "GIT_CEILING_DIRECTORIES=/nowhere"}, "/tmp/spool-cloud-x/spool-start-1")
-	want := "PATH=/usr/bin GIT_CEILING_DIRECTORIES=/tmp/spool-cloud-x"
+	env := walledEnv([]string{"PATH=/usr/bin", "GIT_DIR=/srv/other/.git", "GIT_WORK_TREE=/srv/other", "GIT_CEILING_DIRECTORIES=/nowhere"}, "/tmp/rulo-cloud-x/rulo-start-1")
+	want := "PATH=/usr/bin GIT_CEILING_DIRECTORIES=/tmp/rulo-cloud-x"
 	if got := strings.Join(env, " "); got != want {
 		t.Errorf("walledEnv = %q, want %q", got, want)
 	}

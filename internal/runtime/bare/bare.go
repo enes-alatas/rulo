@@ -241,7 +241,7 @@ func (host *Runtime) Start(ctx context.Context, spec runtime.Spec) (runtime.Proc
 		// symlinked by another host user, handing them the token. One
 		// stable path per loop — each wake overwrites the last.
 		host.cfgOnce.Do(func() {
-			host.cfgDir, host.cfgErr = os.MkdirTemp("", "spool-mcp-")
+			host.cfgDir, host.cfgErr = os.MkdirTemp("", "rulo-mcp-")
 		})
 		if host.cfgErr != nil {
 			return nil, fmt.Errorf("mcp config dir: %w", host.cfgErr)
@@ -379,7 +379,7 @@ func (host *Runtime) ResolveModel(ctx context.Context, model string) (string, er
 		return "", err
 	}
 	defer func() { _ = hold.Close() }()
-	home, err := os.MkdirTemp("", "spool-aux-")
+	home, err := os.MkdirTemp("", "rulo-aux-")
 	if err != nil {
 		return "", err
 	}
@@ -421,7 +421,7 @@ func (host *Runtime) ResolveModel(ctx context.Context, model string) (string, er
 // Like a session's, its environment holds no OTEL_* the hub inherited, and
 // it exports no traces (ADR-0064).
 func (host *Runtime) CheckLogin(ctx context.Context, _ string) (claude.LoginCheck, error) {
-	dir, err := os.MkdirTemp("", "spool-login-check-")
+	dir, err := os.MkdirTemp("", "rulo-login-check-")
 	if err != nil {
 		return claude.LoginCheck{}, err
 	}

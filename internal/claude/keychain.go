@@ -31,7 +31,7 @@ const keychainShim = "#!/bin/sh\nexit " + keychainItemNotFound + "\n"
 
 // KeychainShimDir is the directory in configDir that holds the hub's
 // security, made fresh for each run and gone with configDir.
-func KeychainShimDir(configDir string) string { return filepath.Join(configDir, ".spool-bin") }
+func KeychainShimDir(configDir string) string { return filepath.Join(configDir, ".rulo-bin") }
 
 // KeychainEnv is env for a claude run in configDir, made a fresh, private
 // directory holding the hub's security first on its PATH. It pins

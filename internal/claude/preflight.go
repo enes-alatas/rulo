@@ -21,7 +21,7 @@ func Preflight(ctx context.Context, bin string) (string, error) {
 	if bin == "" {
 		bin = "claude"
 	}
-	home, err := os.MkdirTemp("", "spool-aux-")
+	home, err := os.MkdirTemp("", "rulo-aux-")
 	if err != nil {
 		return "", err
 	}

@@ -36,7 +36,7 @@ func (up *upgrader) download(ctx context.Context, p plan) (candidate, error) {
 		}
 		tag = latest
 	}
-	dir, err := os.MkdirTemp("", "spool-upgrade-")
+	dir, err := os.MkdirTemp("", "rulo-upgrade-")
 	if err != nil {
 		return candidate{}, err
 	}

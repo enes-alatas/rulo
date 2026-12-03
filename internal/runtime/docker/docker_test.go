@@ -290,7 +290,7 @@ func TestExecArgvWritesTheMCPConfigBeforeClaude(t *testing.T) {
 	// The script itself, run here with the workstation's path moved into a
 	// temporary home and a claude that reports what it was started with.
 	dir := t.TempDir()
-	target := filepath.Join(dir, ".spool-mcp.json")
+	target := filepath.Join(dir, ".rulo-mcp.json")
 	fake := filepath.Join(dir, "claude")
 	report := "#!/bin/sh\necho \"umask=$(umask) mcp=${" + mcpConfigEnv + "-unset} args=$*\"\n"
 	if err := os.WriteFile(fake, []byte(report), 0o755); err != nil {

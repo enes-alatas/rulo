@@ -80,7 +80,7 @@ func newManualEnv(t *testing.T) (*upgradeEnv, *upgrader, *fakeHost, *operatorTer
 			return "", nil, true
 		case cmd.Name == "docker" && cmd.Args[0] == "info":
 			return "id\n", nil, true
-		case cmd.User == "" && strings.Contains(cmd.Name, "spool-upgrade-run-"):
+		case cmd.User == "" && strings.Contains(cmd.Name, "rulo-upgrade-run-"):
 			// the candidate, asked as the hub's own user
 			switch strings.Join(cmd.Args, " ") {
 			case "--version":
@@ -102,8 +102,8 @@ func newManualEnv(t *testing.T) (*upgradeEnv, *upgrader, *fakeHost, *operatorTer
 func manualSummary(host *fakeHost) []string {
 	var out []string
 	for _, cmd := range host.commands() {
-		if strings.Contains(cmd, "spool-upgrade-run-") {
-			_, args, _ := strings.Cut(cmd, "spool-upgrade-run-")
+		if strings.Contains(cmd, "rulo-upgrade-run-") {
+			_, args, _ := strings.Cut(cmd, "rulo-upgrade-run-")
 			_, args, _ = strings.Cut(args, " ")
 			cmd = "self " + args
 		}

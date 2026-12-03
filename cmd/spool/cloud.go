@@ -69,7 +69,7 @@ func cloudCLIDir(dataDir string) string {
 		dataDir = abs
 	}
 	sum := sha256.Sum256([]byte(dataDir))
-	return filepath.Join(os.TempDir(), "spool-cloud-"+hex.EncodeToString(sum[:6]))
+	return filepath.Join(os.TempDir(), "rulo-cloud-"+hex.EncodeToString(sum[:6]))
 }
 
 // anthropicAPI is Anthropic's API, the Claude proxy's upstream.
