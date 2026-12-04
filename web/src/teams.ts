@@ -135,11 +135,23 @@ export function moved<T>(keys: readonly T[], from: number, to: number): T[] {
 // Until a browser makes one, the hub's teams decide (#1484): the cards once
 // there is a team, the rows while there is none.
 export type FleetLayout = 'teams' | 'list'
-const FLEET_LAYOUT_KEY = 'spool.fleet.layout'
+const FLEET_LAYOUT_KEY = 'rulo.fleet.layout'
+// Where a browser kept its choice before the rename: read once, moved under
+// the new key and dropped, so nobody loses their layout to the upgrade.
+const OLD_FLEET_LAYOUT_KEY = 'spool.fleet.layout' // until 1.1 (ADR-0074)
 
 export function readFleetLayout(): FleetLayout | undefined {
   try {
-    const saved = globalThis.localStorage?.getItem(FLEET_LAYOUT_KEY)
+    const store = globalThis.localStorage
+    let saved = store?.getItem(FLEET_LAYOUT_KEY)
+    const old = store?.getItem(OLD_FLEET_LAYOUT_KEY)
+    if (old != null) {
+      if (saved == null) {
+        store?.setItem(FLEET_LAYOUT_KEY, old)
+        saved = old
+      }
+      store?.removeItem(OLD_FLEET_LAYOUT_KEY)
+    }
     return saved === 'list' || saved === 'teams' ? saved : undefined
   } catch {
     return undefined

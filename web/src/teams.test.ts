@@ -198,6 +198,31 @@ describe('the Fleet layout choice', () => {
     saveFleetLayout('teams')
     expect(readFleetLayout()).toBe('teams')
   })
+  it('moves a choice kept under the old name once, so the rename loses nobody their layout', () => {
+    const stored = new Map([['spool.fleet.layout', 'list']])
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => stored.get(k) ?? null,
+      setItem: (k: string, v: string) => stored.set(k, v),
+      removeItem: (k: string) => stored.delete(k),
+    })
+    expect(readFleetLayout()).toBe('list')
+    expect([...stored]).toEqual([['rulo.fleet.layout', 'list']])
+    saveFleetLayout('teams')
+    expect(readFleetLayout()).toBe('teams')
+  })
+  it('keeps a choice made under the new name over one left under the old', () => {
+    const stored = new Map([
+      ['rulo.fleet.layout', 'teams'],
+      ['spool.fleet.layout', 'list'],
+    ])
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => stored.get(k) ?? null,
+      setItem: (k: string, v: string) => stored.set(k, v),
+      removeItem: (k: string) => stored.delete(k),
+    })
+    expect(readFleetLayout()).toBe('teams')
+    expect([...stored]).toEqual([['rulo.fleet.layout', 'teams']])
+  })
   it('opens on the rows until the hub has a team, then on the cards', () => {
     expect(defaultFleetLayout([])).toBe('list')
     expect(defaultFleetLayout([team({ name: 'docs' })])).toBe('teams')

@@ -202,7 +202,7 @@ describe('Dashboard', () => {
     expect(html).toContain('aria-pressed="true">Teams</button>')
   })
   it('shows the rows instead of the cards when this browser chose the list', () => {
-    const stored = new Map([['spool.fleet.layout', 'list']])
+    const stored = new Map([['rulo.fleet.layout', 'list']])
     vi.stubGlobal('localStorage', { getItem: (k: string) => stored.get(k) ?? null, setItem: () => {} })
     try {
       const html = renderPage([docs])
@@ -224,9 +224,13 @@ describe('Dashboard', () => {
     // a member makes no team
     expect(renderPage([], 'member')).not.toContain('New team')
   })
-  it('opens on the cards with no team when this browser chose them, New team still beside the switch', () => {
+  it('opens on the cards with no team when this browser chose them before the rename, New team still beside the switch', () => {
     const stored = new Map([['spool.fleet.layout', 'teams']])
-    vi.stubGlobal('localStorage', { getItem: (k: string) => stored.get(k) ?? null, setItem: () => {} })
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => stored.get(k) ?? null,
+      setItem: (k: string, v: string) => stored.set(k, v),
+      removeItem: (k: string) => stored.delete(k),
+    })
     try {
       const html = renderPage([])
       expect(html).toContain('team-cards')
@@ -345,7 +349,7 @@ describe("the setup script's warning dot", () => {
   it('marks it only on the Fleet list, which also says it in the row', () => {
     // the loop's page and its chat rows share the row circle, but not the dot
     expect(renderToStaticMarkup(<RowOrb loop={cloud('outdated')} spentToday={1} />)).not.toContain('orb-dot')
-    const stored = new Map([['spool.fleet.layout', 'list']])
+    const stored = new Map([['rulo.fleet.layout', 'list']])
     vi.stubGlobal('localStorage', { getItem: (k: string) => stored.get(k) ?? null, setItem: () => {} })
     try {
       const html = renderPage([docs], 'admin', [cloud('outdated')])
