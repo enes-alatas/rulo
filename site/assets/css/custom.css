@@ -41,7 +41,7 @@
 }
 
 /* The wordmark's face, as in the control room (ADR-0027, #456): for
-   the one word "spool", falling back to the sans stack. */
+   the wordmark's word alone, falling back to the sans stack. */
 @font-face {
   font-family: 'Nunito';
   font-weight: 400;
@@ -89,21 +89,22 @@ samp {
 .hextra-nav-container nav > a:first-child span {
   font-family: 'Nunito', var(--sans);
   font-weight: 400;
-  font-size: 1.4375rem; /* off-scale: the wordmark keeps its own size (ADR-0027) */
-  line-height: 1.5;
+  font-size: 1.25rem; /* off-scale: the wordmark keeps its own size (ADR-0027) */
+  line-height: 34px;
   letter-spacing: 0;
   text-transform: lowercase;
   color: var(--text);
-  /* Nunito's line box sits higher above the baseline than below it, so in
-     a centred row its lowercase letters sit about 1.5px low against the
-     glyph (#456, measured in the control room). A transform lifts them,
+  /* Placed as in the control room (ADR-0027, #1787, measured there on
+     rendered pixels): a fifth of the way from the "o" centred on the
+     glyph to the whole word centred on it. The line box is a whole 34px
+     so the word does not land on a half pixel. A transform moves it,
      since a relative top snaps to whole pixels. */
   display: inline-block;
-  transform: translateY(-0.065em);
+  transform: translateY(-0.03em);
 }
-/* The glyph as the room's topbar draws it: 26px, 10px from the word. */
+/* The glyph as the room's topbar draws it: 30px, 6px from the word. */
 .hextra-nav-container nav > a:first-child img {
-  margin-right: 10px !important;
+  margin-right: 6px !important;
   filter: drop-shadow(0 0 7px rgba(242, 241, 237, 0.2));
 }
 

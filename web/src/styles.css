@@ -73,7 +73,7 @@
 }
 
 /* The wordmark's face: the README banner's Nunito, served by the hub itself
-   and used for the one word "spool" (ADR-0027, #456). If it fails to load,
+   and used for the wordmark's word alone (ADR-0027, #456). If it fails to load,
    the wordmark falls back to the sans stack. */
 @font-face {
   font-family: 'Nunito';
@@ -249,21 +249,24 @@ textarea {
 .wordmark {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
   font-family: 'Nunito', var(--sans);
-  font-size: 1.4375rem; /* off-scale: the wordmark keeps its own size (ADR-0027) */
+  font-size: 1.25rem; /* off-scale: the wordmark keeps its own size, set against its glyph (ADR-0027) */
   letter-spacing: 0;
   color: var(--text);
 }
-/* A centred row puts the middle of the text's line box on the glyph's
-   centre, but Nunito's line box sits higher above the baseline than below
-   it, so the lowercase letters sit 1.5px low at this size (measured on the
-   rendered pixels: the "s" against the glyph's rings). The lift is a
-   transform because a relative `top` snaps to whole pixels and overshot by
-   half a pixel. */
+/* The word is placed by the operator's rule (ADR-0027, #1787): a fifth of
+   the way from the middle of its "o" on the glyph's centre to the whole
+   word, the "l" included, centred on it. The "o" lands 0.6px below the
+   glyph's centre and the whole word 1.6px above it, the same on the
+   sign-in card and in the topbar, measured on 4x pixels. The line box is
+   a whole 34px, as a 34.5px one put the word on a half pixel that
+   rounded one way in the topbar and the other on the card. The move is a
+   transform because a relative `top` snaps to whole pixels. */
 .wordmark-text {
   display: inline-block;
-  transform: translateY(-0.065em);
+  line-height: 34px;
+  transform: translateY(-0.03em);
 }
 .wordmark .spool-glyph {
   color: var(--text);

@@ -1,7 +1,7 @@
 # Spool's docs site (ADR-0071). Built by scripts/site-build.sh with the Hugo
 # that hugo.pin names; the theme is vendored under themes/hextra.
 baseURL: https://enes-alatas.github.io/spool/
-title: Spool
+title: Rulo
 theme: hextra
 enableRobotsTXT: true
 disableKinds: [taxonomy, term]
@@ -28,8 +28,8 @@ params:
     logo:
       path: images/spool-glyph.svg
       dark: images/spool-glyph.svg
-      width: 26
-      height: 26
+      width: 30
+      height: 30
   # One near-black canvas, as the control room has (ADR-0027): no light
   # theme to toggle to.
   theme:

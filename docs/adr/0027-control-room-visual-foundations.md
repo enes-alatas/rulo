@@ -1,6 +1,6 @@
 # ADR-0027: Colour means something, or it is white
 
-Date: 2026-09-16 · Status: accepted · Amended: 2026-09-17 (§9, units; §6 and §10, rendering); 2026-09-19 (§11, disabled controls); 2026-09-27 (§9, fleet state column); 2026-11-11 (§1, glass and the glow; §3 and §5, the ring; §6, the type scale; §7, the muted value on glass; §12, buttons; §13, a loop is its ring); 2026-11-12 (§1, the glass edge; §14, a field's height)
+Date: 2026-09-16 · Status: accepted · Amended: 2026-09-17 (§9, units; §6 and §10, rendering); 2026-09-19 (§11, disabled controls); 2026-09-27 (§9, fleet state column); 2026-11-11 (§1, glass and the glow; §3 and §5, the ring; §6, the type scale; §7, the muted value on glass; §12, buttons; §13, a loop is its ring); 2026-11-12 (§1, the glass edge; §14, a field's height); 2026-12-04 (§6, the wordmark's word and sizes)
 
 ## Context
 
@@ -108,6 +108,16 @@ need the operator to look.
    titles and names, and 600 for emphasis and the primary button. The
    stylesheet had 23 sizes and 9 spacings, picked one rule at a time; a
    size outside the scale now needs a reason written beside it.
+   **Amendment (2026-12-04, #1787):** the wordmark's word is "rulo", the
+   product's new name (#1785). The glyph, the face and the colours stay;
+   the sizes change, since "rulo" has no descender and one letter fewer
+   than "spool" and read light beside the old glyph. The operator's pick:
+   the glyph at 30px, the word at 1.25rem and 6px between them, with the
+   top of the "l" below the top of the glyph's ring. Vertically, the word
+   sits a fifth of the way from the middle of its "o" on the glyph's
+   centre to the whole word, the "l" included, centred on it, measured on
+   rendered pixels. Its line box is a whole number of pixels, so the word
+   lands on the same pixel row wherever the wordmark sits.
 7. **Contrast is a floor, not a preference.** Every text token clears 4.5:1
    against every background it can land on. The approved muted grey
    `#77777c` measures 4.58:1 on the canvas but 4.39:1 on the hover fill, so

@@ -53,8 +53,8 @@ export default function Login({ onSignedIn }: { onSignedIn: () => void }) {
     <div className="login">
       <form className="login-card" onSubmit={submit}>
         <div className="wordmark">
-          <SpoolGlyph size={26} />
-          <span className="wordmark-text">spool</span>
+          <SpoolGlyph size={30} />
+          <span className="wordmark-text">rulo</span>
         </div>
 
         {mode === 'password' ? (

@@ -39,8 +39,8 @@ export default function ChangePassword({ name, onChanged }: { name: string; onCh
     <div className="login">
       <form className="login-card" onSubmit={submit}>
         <div className="wordmark">
-          <SpoolGlyph size={26} />
-          <span className="wordmark-text">spool</span>
+          <SpoolGlyph size={30} />
+          <span className="wordmark-text">rulo</span>
         </div>
 
         <h1 className="login-title">Choose your password</h1>
