@@ -16,15 +16,15 @@ Settings → Cloud walks the hub's setup in three steps, in this
 order. Each step the hub checks before the next opens. The hub needs the
 `claude` CLI on its machine, the same one the Claude login signs in with.
 
-1. **Cloud listener.** Switch it on. On Spool's side, the hub opens the
+1. **Cloud listener.** Switch it on. On Rulo's side, the hub opens the
    cloud listener on `127.0.0.1:8090`, the one listener a cloud session can
    reach. It serves only the cloud loops' MCP, the posts their sessions'
    hooks make, and the management MCP. Nothing changes on claude.ai.
 2. **Public address.** Put a tunnel or a TLS proxy in front of the
-   listener ([TLS with Caddy](https://enes-alatas.github.io/spool/run-a-hub/service/#tls-with-caddy),
-   [the control room's name](https://enes-alatas.github.io/spool/run-a-hub/service/#the-cloud-listener-on-the-control-rooms-name),
-   [a Tailscale Funnel](https://enes-alatas.github.io/spool/run-a-hub/service/#a-tailscale-funnel-beside-caddy)) and paste its
-   HTTPS address. On Spool's side, the hub sends a request through the
+   listener ([TLS with Caddy](../../run-a-hub/service/#tls-with-caddy),
+   [the control room's name](../../run-a-hub/service/#the-cloud-listener-on-the-control-rooms-name),
+   [a Tailscale Funnel](../../run-a-hub/service/#a-tailscale-funnel-beside-caddy)) and paste its
+   HTTPS address. On Rulo's side, the hub sends a request through the
    address and checks that its own listener answered. It checks again every
    five minutes, and just before a cloud loop wakes. Nothing changes on
    claude.ai.
@@ -36,7 +36,7 @@ order. Each step the hub checks before the next opens. The hub needs the
      hub's own checks don't clear that; **Check again** on the step does,
      once the address works from outside.
 3. **Claude login.** Sign in with Claude, or keep the login the hub
-   already has. On Spool's side, the hub checks the login with one haiku
+   already has. On Rulo's side, the hub checks the login with one haiku
    answer. The account is the one every cloud loop on `default` spends.
 
 ## A loop's setup
@@ -160,15 +160,15 @@ in the VM can undo, not a boundary. Stop, kill and Rotate token end no routine
 or session a loop made on claude.ai, so after killing a loop that misbehaved,
 check the account's routines and sessions there.
 
-A tool Anthropic adds later stays open until Spool names it, and claude.ai
-can add one at any time. Spool checks after each Claude Code update; you can
+A tool Anthropic adds later stays open until Rulo names it, and claude.ai
+can add one at any time. Rulo checks after each Claude Code update; you can
 check yourself the same way:
 
-1. On claude.ai/code, start a session in an environment with no Spool setup
+1. On claude.ai/code, start a session in an environment with no Rulo setup
    script, since its deny rules can hide tools from the list.
 2. Send it: "List the exact name of every tool you have that starts with
    mcp__claude-code-remote__, one per line, nothing else."
-3. Open an issue on the Spool repository with the list. A name that is
+3. Open an issue on the Rulo repository with the list. A name that is
    neither denied nor one of `add_repo`, `register_repo_root` and `list_repos`
    gets a PR that names it, and the setup script's digest moves as usual.
 

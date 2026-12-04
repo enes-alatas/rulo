@@ -10,11 +10,11 @@ you own. The other Run a hub pages assume this layout:
 
 | What | Where |
 |---|---|
-| The checkout and `bin/spool` | `/opt/spool`, built by you ([Quick start](../../start/quick-start/) steps 1–3) |
-| The hub's user | `spool`, a system user in the `docker` group |
-| The data directory | `/home/spool/.spool` |
+| The binaries `rulo`, `rulo-hook` and `rulo-github` | `/opt/rulo/bin`, from a release ([below](#the-binaries)) |
+| The hub's user | `rulo`, a system user in the `docker` group |
+| The data directory | `/home/rulo/.rulo` |
 | The control room | `127.0.0.1:8080`, reached only through the proxy |
-| The proxy | Caddy on 443, with a certificate for `spool.example.com` |
+| The proxy | Caddy on 443, with a certificate for `rulo.example.com` |
 
 Use Docker Engine 26.0.0 or later. Of the older lines, only a 25.x from
 25.0.5 and a 23.x from 23.0.11 are fixed; no 24.x is. Any other engine lets a workstation resolve outside
@@ -35,38 +35,51 @@ included. A loop past that fails to wake with an error naming
 Pick a base no network around your machine uses. A /16 split into /24s holds
 256 networks.
 
-Spool does not terminate TLS. The proxy does that, and the hub
+Rulo does not terminate TLS. The proxy does that, and the hub
 stays on loopback behind it. Who may call the API does not change: a session
 or the operator token, as on localhost.
+
+## The binaries
+
+Install a release into `/opt/rulo`, owned by you, so the hub's user can run
+it and not change it. Make the directory yours first:
+
+```bash
+sudo install -d -o "$USER" /opt/rulo
+```
+
+Then run the block in [From a release](../../start/from-a-release/) with
+`/opt/rulo` in place of `~/rulo`. It installs the binaries in
+`/opt/rulo/bin`, and pulls and tags the two images a loop runs in.
 
 ## The hub's user
 
 ```bash
-sudo useradd --system --create-home --home-dir /home/spool --shell /usr/sbin/nologin spool
-sudo usermod -aG docker spool
+sudo useradd --system --create-home --home-dir /home/rulo --shell /usr/sbin/nologin rulo
+sudo usermod -aG docker rulo
 ```
 
 Membership of `docker` is what lets the hub run workstations. It is also
-root on this host to anyone who can act as `spool`, which is why nothing
+root on this host to anyone who can act as `rulo`, which is why nothing
 but the hub runs as that user.
 
 ## The unit
 
-`/etc/systemd/system/spool.service`:
+`/etc/systemd/system/rulo.service`:
 
 ```ini
 [Unit]
-Description=Spool hub
+Description=Rulo hub
 Wants=network-online.target docker.service
 After=network-online.target docker.service
 
 [Service]
-User=spool
-Group=spool
+User=rulo
+Group=rulo
 SupplementaryGroups=docker
-WorkingDirectory=/home/spool
-ExecStart=/opt/spool/bin/spool --data-dir /home/spool/.spool \
-    --listen 127.0.0.1:8080 --trusted-host spool.example.com
+WorkingDirectory=/home/rulo
+ExecStart=/opt/rulo/bin/rulo --data-dir /home/rulo/.rulo \
+    --listen 127.0.0.1:8080 --trusted-host rulo.example.com
 Restart=on-failure
 RestartSec=5
 # The hub drains HTTP for up to 10s, then stops each loop's claude.
@@ -99,8 +112,8 @@ WantedBy=multi-user.target
 
 ```bash
 sudo systemctl daemon-reload
-sudo systemctl enable --now spool
-journalctl -u spool -n 50        # `runtime ready`, and where the loop listener bound
+sudo systemctl enable --now rulo
+journalctl -u rulo -n 50        # `runtime ready`, and where the loop listener bound
 ```
 
 The first start mints the operator token and the `admin` user's one-time
@@ -108,8 +121,8 @@ password. It prints them to stdout, which this unit discards, so neither
 reaches the journal. Print each at your own terminal instead:
 
 ```bash
-sudo -u spool /opt/spool/bin/spool token --data-dir /home/spool/.spool              # the operator token
-sudo -u spool /opt/spool/bin/spool user reset admin --data-dir /home/spool/.spool  # a fresh one-time password
+sudo -u rulo /opt/rulo/bin/rulo token --data-dir /home/rulo/.rulo              # the operator token
+sudo -u rulo /opt/rulo/bin/rulo user reset admin --data-dir /home/rulo/.rulo  # a fresh one-time password
 ```
 
 Sign in as `admin` with that password and set your own. The operator
@@ -127,12 +140,12 @@ straight to the cloud listener
 
 ## TLS with Caddy
 
-Point `spool.example.com`'s DNS at the server, install Caddy from its
+Point `rulo.example.com`'s DNS at the server, install Caddy from its
 [Debian/Ubuntu packages](https://caddyserver.com/docs/install#debian-ubuntu-raspbian),
 and replace `/etc/caddy/Caddyfile` with:
 
 ```caddyfile
-spool.example.com {
+rulo.example.com {
 	reverse_proxy 127.0.0.1:8080
 }
 ```
@@ -188,11 +201,11 @@ machine.
 
 ## Checking it worked
 
-- `curl -s https://spool.example.com/api/version` names your build, and
+- `curl -s https://rulo.example.com/api/version` names your build, and
   `curl http://<server address>:8080` from another machine does not connect.
-- Sign in at `https://spool.example.com`. The browser's cookie for it is
+- Sign in at `https://rulo.example.com`. The browser's cookie for it is
   `HttpOnly; Secure; SameSite=Strict`.
-- `sudo systemctl restart spool` brings the control room back within
+- `sudo systemctl restart rulo` brings the control room back within
   seconds, and `sudo reboot` brings it back without you.
 
 ## The cloud listener on the control room's name
@@ -204,7 +217,7 @@ everything else to the control room. This replaces the site block in
 [TLS with Caddy](#tls-with-caddy):
 
 ```caddyfile
-spool.example.com {
+rulo.example.com {
 	@cloud path /mcp /mcp/check/* /hooks /hooks/attach /manage/mcp
 	handle @cloud {
 		reverse_proxy 127.0.0.1:8090
@@ -215,7 +228,7 @@ spool.example.com {
 }
 ```
 
-Reload Caddy, and paste `https://spool.example.com` as the Public address.
+Reload Caddy, and paste `https://rulo.example.com` as the Public address.
 A path left off the list reaches the control room instead. The address
 check asks the address for each of the cloud listener's paths, so it
 fails at its route stage and names the path to add. Before

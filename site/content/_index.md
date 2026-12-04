@@ -1,5 +1,5 @@
 ---
-title: Spool
+title: Rulo
 layout: hextra-home
 toc: false
 # Every page is a docs page (#1664): Hextra's plain page layout has no

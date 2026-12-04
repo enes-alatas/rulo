@@ -44,7 +44,7 @@ An agent on the hub's own machine, such as Claude Code in a terminal,
 uses the operator listener:
 
 ```sh
-claude mcp add --transport http spool-manage http://127.0.0.1:8080/manage/mcp \
+claude mcp add --transport http rulo-manage http://127.0.0.1:8080/manage/mcp \
   --header "Authorization: Bearer spool_manage_…"
 ```
 

@@ -102,7 +102,7 @@ The hub checks the address every five minutes and the login each time it starts.
 
 ## Management tokens
 
-Tokens for an agent of your own to look after the hub through Spool's management MCP, in place of the operator token, which is the hub's master key.
+Tokens for an agent of your own to look after the hub through Rulo's management MCP, in place of the operator token, which is the hub's master key.
 
 - **What a token can do:** list the loops, pause one, and resume one an agent paused.
 - **What it can't:** edit a mission or any setting, read a message, or mint a token.
@@ -112,4 +112,4 @@ Tokens for an agent of your own to look after the hub through Spool's management
 
 ## Build
 
-Which Spool this server is, for a bug report or for checking that a deploy landed: its version, commit, build time and Go toolchain, and the Claude Code version it runs.
+Which Rulo this server is, for a bug report or for checking that a deploy landed: its version, commit, build time and Go toolchain, and the Claude Code version it runs.
