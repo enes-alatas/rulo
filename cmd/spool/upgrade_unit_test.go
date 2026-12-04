@@ -34,16 +34,15 @@ func TestUpgradeSettlesOnTheImagesTheHubRuns(t *testing.T) {
 		t.Fatalf("settled, run as spool-hub: %+v, %s", unit, unit.makeImage())
 	}
 
-	// with both names' images there, the workstation is the run name's but
-	// the egress proxy stays spool-egress, so the wall's names don't move
-	// until #1808
+	// with both names' images there, both are the run name's: the wall is
+	// named for the product, whichever image runs it
 	host.answer = nil
 	unit, err = parseUnit("spool", hubNamed)
 	if err != nil {
 		t.Fatal(err)
 	}
 	up.settleDefaultImages(context.Background(), &unit)
-	if unit.WorkstationImage != "rulo-workstation" || unit.EgressImage != "spool-egress" {
+	if unit.WorkstationImage != "rulo-workstation" || unit.EgressImage != "rulo-egress" {
 		t.Fatalf("settled with both names' images there: %+v", unit)
 	}
 

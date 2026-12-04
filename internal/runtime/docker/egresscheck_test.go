@@ -26,7 +26,7 @@ func TestABurstOfWakesChecksTheWallOnce(t *testing.T) {
 		// networkReads is how many loop networks the burst should read
 		networkReads int
 	}{
-		{"running on its loop network", `{"Running":true}`, `{"spool-egress-loop-'"${last#*-ws-}"'":{}}`, 0},
+		{"running on its loop network", `{"Running":true}`, `{"rulo-egress-loop-'"${last#*-ws-}"'":{}}`, 0},
 		{"stopped", `{"Running":false}`, `{}`, wakeBurst},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -44,11 +44,11 @@ cat >/dev/null
 echo "$*" >>` + calls + `
 for last; do :; done
 case "$*" in
-'network inspect --format '*' spool-egress') sleep 1; echo true ;;
-'network inspect --format '*' spool-egress-loop-'*) echo true spool-ws-x ` + rt.egressContainer() + ` ;;
+'network inspect --format '*' rulo-egress') sleep 1; echo true ;;
+'network inspect --format '*' rulo-egress-loop-'*) echo true spool-ws-x ` + rt.egressContainer() + ` ;;
 *'{{.Id}}'*) echo sha256:1 ;;
 'inspect --format {{json .NetworkSettings.Networks}} '*) echo '` + proxyNetworks(rt, burstLoops()...) + `' ;;
-*'.State'*) echo '{"State":` + tc.state + `,"Image":"sha256:1","Labels":{"` + legacyLabelPrefix + postureKey + `":"--cap-drop NET_RAW --network spool-egress-loop-'"${last#*-ws-}"'","` + legacyLabelPrefix + egressSpecKey + `":"` + rt.egressSpecHash("sha256:1") + `"},"Networks":` + tc.networks + `}' ;;
+*'.State'*) echo '{"State":` + tc.state + `,"Image":"sha256:1","Labels":{"` + legacyLabelPrefix + postureKey + `":"--cap-drop NET_RAW --network rulo-egress-loop-'"${last#*-ws-}"'","` + legacyLabelPrefix + egressSpecKey + `":"` + rt.egressSpecHash("sha256:1") + `"},"Networks":` + tc.networks + `}' ;;
 esac
 `
 			if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
@@ -77,9 +77,9 @@ esac
 					t.Fatalf("a wake replaced something that was up: %s", call)
 				case strings.HasPrefix(call, "network connect "):
 					t.Errorf("a wake joined the proxy to a network it was on: %s", call)
-				case call == "network inspect --format "+internalNetworkFormat+" spool-egress":
+				case call == "network inspect --format "+internalNetworkFormat+" rulo-egress":
 					wallChecks++
-				case strings.HasPrefix(call, "network inspect --format "+internalNetworkFormat+" spool-egress-loop-l"):
+				case strings.HasPrefix(call, "network inspect --format "+internalNetworkFormat+" rulo-egress-loop-l"):
 					networkReads++
 				}
 			}

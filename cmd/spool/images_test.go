@@ -113,28 +113,6 @@ func TestDefaultImagePrefersTheRunNamesAndFallsBackToTheOthers(t *testing.T) {
 	}
 }
 
-// The egress default keeps spool-egress while it is on the host, whatever
-// the run name, so the wall's names never move under a running fleet
-// until #1808 parts them from the image's name.
-func TestDefaultEgressImageKeepsSpoolEgressWhileItIsThere(t *testing.T) {
-	for _, tc := range []struct {
-		runAs  string
-		onHost []string
-		want   string
-	}{
-		{newName, []string{"rulo-egress", "spool-egress"}, "spool-egress"},
-		{newName, []string{"rulo-egress"}, "rulo-egress"},
-		{newName, nil, "rulo-egress"},
-		{oldName, []string{"rulo-egress"}, "rulo-egress"},
-		{oldName, nil, "spool-egress"},
-	} {
-		got := defaultEgressImage(tc.runAs, func(image string) bool { return slices.Contains(tc.onHost, image) })
-		if got != tc.want {
-			t.Errorf("run as %s with %v: defaultEgressImage = %s, want %s", tc.runAs, tc.onHost, got, tc.want)
-		}
-	}
-}
-
 func TestReleaseImageForKeepsTheDigest(t *testing.T) {
 	for _, tc := range []struct{ ref, name, want string }{
 		{"ghcr.io/o/spool-egress@sha256:2222", newName, "ghcr.io/o/rulo-egress@sha256:2222"},

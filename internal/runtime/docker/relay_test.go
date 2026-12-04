@@ -25,7 +25,7 @@ func newRelayDocker(t *testing.T) relayDocker {
 	t.Helper()
 	dir := t.TempDir()
 	fake := relayDocker{bin: filepath.Join(dir, "docker"), argv: filepath.Join(dir, "argv"), handed: filepath.Join(dir, "handed"), failing: filepath.Join(dir, "failing")}
-	networks := `{"spool-egress":{"IPAddress":"172.30.0.2"},"spool-egress-loop-loop-a":{"IPAddress":"10.1.0.2"},"spool-egress-loop-loop-b":{"IPAddress":"10.2.0.2"},"bridge":{"IPAddress":"172.17.0.5"}}`
+	networks := `{"rulo-egress":{"IPAddress":"172.30.0.2"},"rulo-egress-loop-loop-a":{"IPAddress":"10.1.0.2"},"rulo-egress-loop-loop-b":{"IPAddress":"10.2.0.2"},"bridge":{"IPAddress":"172.17.0.5"}}`
 	script := "#!/bin/sh\necho \"$*\" >>" + fake.argv + "\n" +
 		"case \"$1\" in\n" +
 		"inspect) echo '" + networks + "' ;;\n" +
@@ -84,7 +84,7 @@ func TestSetRelayHandsTheProxyItsFileOnStdin(t *testing.T) {
 	}
 
 	execs := fake.execs(t)
-	if len(execs) != 1 || execs[0] != "exec --interactive spool-egress-proxy /spool-egress relay-config" {
+	if len(execs) != 1 || execs[0] != "exec --interactive rulo-egress-proxy /spool-egress relay-config" {
 		t.Fatalf("execs = %q, want one relay-config exec into the proxy", execs)
 	}
 	argv, _ := os.ReadFile(fake.argv)

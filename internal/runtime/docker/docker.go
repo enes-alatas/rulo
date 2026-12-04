@@ -111,6 +111,9 @@ type Runtime struct {
 	// namesMu.
 	namesMu    sync.Mutex
 	containers map[string]string
+	// moveTried is each loop whose home this run has tried to move off its
+	// volume from before the rename (moveHome), under namesMu.
+	moveTried map[string]bool
 
 	sweepOnce      sync.Once // resolution containers a stopped hub left behind
 	loginSweepOnce sync.Once // login-check containers, the same way
@@ -292,8 +295,10 @@ func (rt *Runtime) Ensure(ctx context.Context, spec runtime.Spec) error {
 
 // replaceStale replaces the workstation, keeping its volume, when the image
 // it names has been rebuilt since the container was created from it, or
-// when it was provisioned under another posture, and reports whether it
-// did. current is the ID the image names now, or the error reading it gave.
+// when it was provisioned under another posture, or when its home is
+// still to move off its volume from before the rename (moveDue), and
+// reports whether it did. current is the ID the image names now, or the
+// error reading it gave.
 // An image that is not here any more replaces nothing: there would be
 // nothing to provision from.
 func (rt *Runtime) replaceStale(ctx context.Context, spec runtime.Spec, container string, state *containerState, current string, err error) (bool, error) {
@@ -303,14 +308,16 @@ func (rt *Runtime) replaceStale(ctx context.Context, spec runtime.Spec, containe
 		return false, nil
 	case err != nil:
 		return false, err
-	case current == state.Image && state.Posture == rt.posture(spec):
+	case current == state.Image && state.Posture == rt.posture(spec) && !rt.moveDue(spec.LoopID, state.Volume):
 		return false, nil
 	case current != state.Image:
 		slog.Default().Info("workstation image changed", "loop", spec.LoopName, "image", image,
 			"old", shortID(state.Image), "new", shortID(current))
-	default:
+	case state.Posture != rt.posture(spec):
 		slog.Default().Info("workstation posture changed", "loop", spec.LoopName,
 			"old", state.Posture, "new", rt.posture(spec))
+	default:
+		slog.Default().Info("workstation home moves to its new volume", "loop", spec.LoopName)
 	}
 	if _, err := rt.command(ctx, startTimeout, "rm", "--force", container); err != nil && !notFound(err) {
 		return true, err
@@ -332,19 +339,15 @@ func shortID(id string) string {
 // workstation provisioned onto a network that does not exist yet would fail,
 // and one provisioned while the proxy is down would simply have no way out.
 //
-// The container is made under the new name, on the volume the loop already
-// has whichever name that has, so a workstation made again after the
-// rename keeps its home (ADR-0074). Only a loop with no volume gets one.
+// The container is made under the new name, on the loop's home: moved to
+// the new volume first when it is still on the one a hub before the
+// rename made, and left there when it can't be (homeVolume). Only a loop
+// with no volume gets one. Once it runs behind this wall, it leaves the
+// one a hub before the rename put it behind (leaveLegacyWall).
 func (rt *Runtime) provision(ctx context.Context, spec runtime.Spec) error {
-	volume, found, err := rt.volume(ctx, spec.LoopID)
+	volume, err := rt.homeVolume(ctx, spec)
 	if err != nil {
 		return err
-	}
-	if !found {
-		volumeArgv := append([]string{"volume", "create"}, labelArgs(spec)...)
-		if _, err := rt.command(ctx, queryTimeout, append(volumeArgv, volume)...); err != nil {
-			return err
-		}
 	}
 	rt.remember(spec.LoopID, containerName(spec.LoopID))
 	if _, err := rt.command(ctx, runTimeout, runArgv(spec, volume, rt.defaultImage, rt.workstationNetworkArgs(spec))...); err != nil {
@@ -355,9 +358,11 @@ func (rt *Runtime) provision(ctx context.Context, spec runtime.Spec) error {
 			image := workstationImage(spec, rt.defaultImage)
 			return withImageRemedy(err, image, image != rt.defaultImage)
 		}
-		_, err := rt.command(ctx, startTimeout, "start", containerName(spec.LoopID))
-		return err
+		if _, err := rt.command(ctx, startTimeout, "start", containerName(spec.LoopID)); err != nil {
+			return err
+		}
 	}
+	rt.leaveLegacyWall(ctx, spec.LoopID)
 	return nil
 }
 

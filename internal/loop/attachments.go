@@ -10,8 +10,9 @@ import (
 // WorkstationFilesDir is where a containerized workstation is given the
 // files its messages carry: inside the loop's volume, so a file outlives
 // the wake it arrived in, and under a dot-directory, so it stays out of the
-// loop's own work.
-const WorkstationFilesDir = runtime.WorkstationHome + "/.spool/files"
+// loop's own work. A home from before the rename keeps .spool/files as a
+// link to it, since past envelopes quote paths under that one (ADR-0074).
+const WorkstationFilesDir = runtime.WorkstationHome + "/.rulo/files"
 
 // NotKeptRemoved is why a kept file is gone: retention removed it. It sits
 // beside the store's NotKept reasons, which are why a file never arrived.

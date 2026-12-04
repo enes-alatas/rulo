@@ -40,7 +40,7 @@ func staleDocker(t *testing.T, created, posture, current string) (bin, calls str
 }
 
 // A workstation created from an older build of its image, or under another
-// posture, is replaced at the next Ensure, its volume kept, whatever runs
+// posture, is replaced at the next Ensure, its old volume kept, whatever runs
 // inside it: the engine calls Ensure with no turn in flight, and a process
 // the loop left behind must not keep it on an old build (#715) or keep it
 // able to forge packets. One on the current build and posture, or whose
@@ -71,12 +71,13 @@ func TestEnsureReplacesAStaleWorkstation(t *testing.T) {
 			}
 			log := string(data)
 			removed := strings.Contains(log, "rm --force spool-ws-l1")
-			// made again under the new name, on the home it had (ADR-0074)
-			if tc.replaced && !strings.Contains(log, "--name rulo-ws-l1 --restart unless-stopped --volume spool-ws-l1:/home/loop") {
-				t.Errorf("the workstation was not made again as rulo-ws-l1 on its volume spool-ws-l1; docker was called with:\n%s", log)
+			// made again under the new name, its home moved to the new
+			// volume (ADR-0074)
+			if tc.replaced && !strings.Contains(log, "--name rulo-ws-l1 --restart unless-stopped --volume rulo-ws-l1:/home/loop") {
+				t.Errorf("the workstation was not made again as rulo-ws-l1 on the volume rulo-ws-l1; docker was called with:\n%s", log)
 			}
-			if strings.Contains(log, "volume create") {
-				t.Errorf("a volume was made beside the loop's own; docker was called with:\n%s", log)
+			if moved := strings.Contains(log, "--volume spool-ws-l1:/from:ro --volume rulo-ws-l1:/to"); moved != tc.replaced {
+				t.Errorf("home moved = %v, want %v; docker was called with:\n%s", moved, tc.replaced, log)
 			}
 			if removed != tc.replaced || strings.Contains(log, "run --pull=never --detach") != tc.replaced {
 				t.Errorf("replaced = %v, want %v; docker was called with:\n%s", removed, tc.replaced, log)

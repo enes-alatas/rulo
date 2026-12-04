@@ -79,7 +79,7 @@ func dockerEgressAllowlist(t *testing.T) {
 	// it cannot forge packets to pose as the proxy either.
 	for _, name := range []string{"wsegress", "wsblocked"} {
 		id := s.loop(name).ID
-		want := egressTestImage + "-loop-" + id
+		want := egressTestWall + "-loop-" + id
 		network, err := dockerInspect(
 			"{{range $net, $_ := .NetworkSettings.Networks}}{{$net}} {{end}}", "rulo-ws-"+id)
 		if err != nil || strings.TrimSpace(network) != want {
@@ -89,7 +89,7 @@ func dockerEgressAllowlist(t *testing.T) {
 			"{{.Internal}} {{range $_, $member := .Containers}}{{$member.Name}} {{end}}", want).CombinedOutput()
 		fields := strings.Fields(string(out))
 		if err != nil || len(fields) != 3 || fields[0] != "true" ||
-			!slices.Contains(fields, "rulo-ws-"+id) || !slices.Contains(fields, egressTestImage+"-proxy") {
+			!slices.Contains(fields, "rulo-ws-"+id) || !slices.Contains(fields, egressTestWall+"-proxy") {
 			t.Fatalf("%s's network = %q (%v), want internal, with its workstation and the proxy alone", name, out, err)
 		}
 		capDrop, err := dockerInspect("{{.HostConfig.CapDrop}}", "rulo-ws-"+id)
@@ -247,7 +247,7 @@ func dockerEgressHostsApplyLive(t *testing.T) {
 	if !strings.Contains(before.ResultText, "403 Forbidden") {
 		t.Fatalf("a host on no list must be refused, got:\n%s", before.ResultText)
 	}
-	proxyID, err := dockerInspect("{{.Id}}", egressTestImage+"-proxy")
+	proxyID, err := dockerInspect("{{.Id}}", egressTestWall+"-proxy")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -295,7 +295,7 @@ func dockerEgressHostsApplyLive(t *testing.T) {
 	if after := reach(); !strings.Contains(after.ResultText, "403 Forbidden") {
 		t.Fatalf("a removed host must be refused again, got:\n%s", after.ResultText)
 	}
-	if id, err := dockerInspect("{{.Id}}", egressTestImage+"-proxy"); err != nil || id != proxyID {
+	if id, err := dockerInspect("{{.Id}}", egressTestWall+"-proxy"); err != nil || id != proxyID {
 		t.Fatalf("proxy container %q (%v), want %q: changing the hosts must not recreate it", id, err, proxyID)
 	}
 }

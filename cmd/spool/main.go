@@ -251,7 +251,7 @@ func main() {
 		*workstationImage = defaultImage(workstationImageFor(runAs), workstationImageFor(otherName(runAs)), onHost)
 	}
 	if !flagPassed("egress-image") {
-		*egressImage = defaultEgressImage(runAs, onHost)
+		*egressImage = defaultImage(egressImageFor(runAs), egressImageFor(otherName(runAs)), onHost)
 	}
 	dockerRuntime := docker.New(docker.Options{
 		DefaultImage: *workstationImage,
@@ -308,6 +308,9 @@ func main() {
 	log.Info("runtime ready", "default", defaultRuntime, "claude_version", ver,
 		"spool_version", build.Version, "commit", build.Commit, "built_at", build.BuiltAt)
 	logEgressPosture(log, dockerRuntime)
+	// every boot, whatever the default runtime: docker loops can sit behind
+	// the old wall on a hub that runs bare by default
+	dockerRuntime.RetireLegacyProxy(context.Background())
 
 	if err := datadir.Secure(*dataDir, log); err != nil {
 		log.Error("data dir", "err", err)

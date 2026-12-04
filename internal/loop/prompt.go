@@ -881,7 +881,7 @@ var notKeptReasons = map[string]string{
 // attachmentLine is how an envelope shows one attachment: kind, name, what
 // the loop can tell about it without opening it, and where to open it.
 //
-//	[image: shot.png · 1280×720 · 240 KB · /home/loop/.spool/files/…-shot.png]
+//	[image: shot.png · 1280×720 · 240 KB · /home/loop/.rulo/files/…-shot.png]
 //	[file not kept: dump.bin · 34.1 MB · over the 20 MB limit]
 func attachmentLine(attachment Attachment) string {
 	parts := []string{attachment.Name}

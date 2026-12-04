@@ -45,19 +45,6 @@ func defaultImage(own, other string, onHost func(image string) bool) string {
 	return own
 }
 
-// defaultEgressImage is defaultImage for the egress proxy, except that
-// spool-egress wins whenever it is on the host. The wall's network and
-// proxy names still come from the egress image's name, so a default that
-// moved to rulo-egress under a running fleet would build a second wall and
-// leave the workstations on the first one with a proxy the hub no longer
-// updates. A fresh rulo host, with no spool-egress, still gets rulo-egress.
-func defaultEgressImage(runAs string, onHost func(image string) bool) string {
-	if old := egressImageFor(oldName); onHost(old) { // until the wall's names leave the image (#1808)
-		return old
-	}
-	return defaultImage(egressImageFor(runAs), egressImageFor(otherName(runAs)), onHost)
-}
-
 // releaseImageFor is a release image's reference under name's package. A
 // release pushes each digest under both package names until 1.1
 // (ADR-0074), so run as rulo the build pulls …/rulo-workstation@…, and run

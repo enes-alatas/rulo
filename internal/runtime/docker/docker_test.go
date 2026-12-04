@@ -117,8 +117,8 @@ func TestEgressShapesTheWorkstation(t *testing.T) {
 	}
 	joined := strings.Join(argv, " ")
 	for _, want := range []string{
-		"--env HTTPS_PROXY=http://spool-egress-proxy:3128",
-		"--env http_proxy=http://spool-egress-proxy:3128",
+		"--env HTTPS_PROXY=http://rulo-egress-proxy:3128",
+		"--env http_proxy=http://rulo-egress-proxy:3128",
 		"--env NO_PROXY=localhost,127.0.0.1,::1",
 	} {
 		if !strings.Contains(joined, want) {
@@ -131,7 +131,7 @@ func TestEgressShapesTheWorkstation(t *testing.T) {
 		t.Errorf("without a proxy image the workstation must keep its own way to the hub, got %q", open)
 	}
 	walled := walledRT.workstationNetworkArgs(runtime.Spec{LoopID: "abc"})
-	if !reflect.DeepEqual(walled, []string{"--network", "spool-egress-loop-abc"}) {
+	if !reflect.DeepEqual(walled, []string{"--network", "rulo-egress-loop-abc"}) {
 		t.Errorf("walled workstation networkArgs = %q", walled)
 	}
 }
@@ -148,14 +148,14 @@ func TestEgressProxyRunArgv(t *testing.T) {
 		// a rebuilt image keeps its tag, so only its ID tells it apart (#715)
 		t.Error("the spec hash must change when the proxy image is rebuilt")
 	}
-	if suite := (&Runtime{egressImage: "spool-egress-itest"}); suite.egressNetwork() != "spool-egress-itest" ||
-		suite.egressContainer() != "spool-egress-itest-proxy" {
+	if suite := (&Runtime{egressImage: "spool-egress-itest"}); suite.egressNetwork() != "rulo-egress-itest" ||
+		suite.egressContainer() != "rulo-egress-itest-proxy" {
 		// two fleets on one daemon must not share a wall
 		t.Errorf("a second proxy image must get its own network and container, got %s/%s",
 			suite.egressNetwork(), suite.egressContainer())
 	}
 	for _, want := range []string{
-		"--network spool-egress",
+		"--network rulo-egress",
 		"--restart unless-stopped",
 		"--add-host host.docker.internal:host-gateway",
 		"spool-egress --listen :3128 --fleet-file /spool-egress-fleet.json",
@@ -339,9 +339,9 @@ func TestTraceRelayEnv(t *testing.T) {
 	walled := &Runtime{egressImage: "spool-egress"}
 	env := walled.TraceRelayEnv()
 	want := map[string]string{
-		"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": "http://spool-egress-proxy:4318/v1/traces",
-		"NO_PROXY":                           "localhost,127.0.0.1,::1,spool-egress-proxy",
-		"no_proxy":                           "localhost,127.0.0.1,::1,spool-egress-proxy",
+		"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": "http://rulo-egress-proxy:4318/v1/traces",
+		"NO_PROXY":                           "localhost,127.0.0.1,::1,rulo-egress-proxy",
+		"no_proxy":                           "localhost,127.0.0.1,::1,rulo-egress-proxy",
 	}
 	if !maps.Equal(env, want) {
 		t.Errorf("TraceRelayEnv = %v\nwant %v", env, want)

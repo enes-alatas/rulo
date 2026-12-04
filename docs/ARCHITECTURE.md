@@ -229,7 +229,7 @@ The session's GitHub reach is Claude's GitHub App through the account's connecti
 which covers every repository that GitHub user's installations do (ADR-0061).
 Each docker workstation sits on an internal network of its own, shared with
 the proxy alone and with no route off it; its only
-way out is `spool-egress-proxy`, a container running `cmd/spool-egress` that
+way out is `rulo-egress-proxy`, a container running `cmd/spool-egress` that
 forwards to the hosts in `internal/egress`, plus the operator's stored extra
 hosts (`/api/settings/egress`) and the loop's team's, and refuses the rest
 (ADR-0028, #542, #1737). The
