@@ -729,7 +729,7 @@ func TestSendFailureEnvelopeWithoutAReason(t *testing.T) {
 // the only place a running loop can learn its version changed (#225).
 func TestPromptSaysWhichSpoolWokeTheLoop(t *testing.T) {
 	loopRecord := &store.Loop{Name: "terra", Mission: "m"}
-	want := "You run on Spool " + testVersion + "."
+	want := "You run on Rulo " + testVersion + "."
 
 	prompt := SystemPrompt(loopRecord, Catalog{}, nil, testVersion)
 	if !strings.Contains(prompt, want) {
@@ -768,7 +768,7 @@ func TestUnknownVersionSaysNothing(t *testing.T) {
 		"system prompt": SystemPrompt(loopRecord, Catalog{}, nil, ""),
 		"standing note": StandingInstructionsPreamble(loopRecord, Catalog{}, nil, ""),
 	} {
-		if strings.Contains(got, "You run on Spool") {
+		if strings.Contains(got, "You run on Rulo") {
 			t.Errorf("%s names a version it does not have:\n%s", name, got)
 		}
 	}
@@ -789,7 +789,7 @@ func TestPromptTeachesOnlyTheLoopsConversations(t *testing.T) {
 			conv: Conversations{},
 			want: []string{
 				"e.g.\n  \"[message from enes via web · control_room · ref:43 · ...]\". Answer",
-				"    control_room  your thread in the Spool web UI, which every user of",
+				"    control_room  your thread in the Rulo web UI, which every user of",
 				"You are in no channel, so nothing you send fans out",
 				"You are in no channel: no other loop can reach you",
 				"you need: in control_room.",

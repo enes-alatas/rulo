@@ -483,7 +483,7 @@ func missionSection(loopRecord *store.Loop) string {
 // telling a loop it runs on nothing.
 func SystemPrompt(loopRecord *store.Loop, cat Catalog, rules []*store.FleetRule, spoolVersion string) string {
 	var text strings.Builder
-	fmt.Fprintf(&text, "You are %q, a long-running autonomous loop managed by Spool.\n\n", loopRecord.Name)
+	fmt.Fprintf(&text, "You are %q, a long-running autonomous loop managed by Rulo.\n\n", loopRecord.Name)
 	if section := FleetRulesSection(RulesFor(loopRecord.Team, rules)); section != "" {
 		text.WriteString(section + "\n\n")
 	}
@@ -533,7 +533,7 @@ func SystemPrompt(loopRecord *store.Loop, cat Catalog, rules []*store.FleetRule,
 	case loopRecord.WorkspaceMode == store.WorkspaceWorktree:
 		fmt.Fprintf(&text, "You work in %s, an isolated git worktree on branch %s.\nCommit your work to this branch; never switch branches.\n\n", loopRecord.WorkspacePath, loopRecord.Branch)
 	case loopRecord.WorkspaceMode == store.WorkspaceDir:
-		fmt.Fprintf(&text, "You work in %s (not a git repo managed by Spool).\n\n", loopRecord.WorkspacePath)
+		fmt.Fprintf(&text, "You work in %s (not a git repo managed by Rulo).\n\n", loopRecord.WorkspacePath)
 	default:
 		text.WriteString("You have no workspace; you are a conversational loop.\n\n")
 	}
@@ -617,7 +617,7 @@ func howThisWorks(conv Conversations) string {
                   only the loops and people you @mention in it receive it
 `)
 	}
-	text.WriteString("    control_room  your thread in the Spool web UI, which every user of\n                  this hub reads\n")
+	text.WriteString("    control_room  your thread in the Rulo web UI, which every user of\n                  this hub reads\n")
 
 	if conv.shared() {
 		text.WriteString(`- A new message in a channel must @mention at least one loop or person in
@@ -749,7 +749,7 @@ func versionLine(spoolVersion string) string {
 	if spoolVersion == "" {
 		return ""
 	}
-	return fmt.Sprintf("- You run on Spool %s. Say so when a behaviour of Spool itself is\n  in question, so it is clear which build you are describing.\n", spoolVersion)
+	return fmt.Sprintf("- You run on Rulo %s. Say so when a behaviour of Rulo itself is\n  in question, so it is clear which build you are describing.\n", spoolVersion)
 }
 
 // Envelope is one formatted inbound item for a loop, ready to inject.
@@ -1405,7 +1405,7 @@ func dur(sec int) string {
 // before the model reads a word, so the message asks nothing of it: the
 // session is not the loop's, has no tool of the hub's and no mission, and
 // should spend as little as it can.
-const CloudCheckMessage = "Spool is checking that this environment reaches its hub. Nothing is " +
+const CloudCheckMessage = "Rulo is checking that this environment reaches its hub. Nothing is " +
 	"asked of you: reply with the single word ok, run no tool, and end your turn."
 
 // backgroundCommands is what outlives a turn on a loop whose claude process

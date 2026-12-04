@@ -144,7 +144,7 @@ func TestPromptDescribesTheLoopsConversations(t *testing.T) {
 		s.message("aster", "who is there")
 		prompt := waitPrompt(t, s, "aster", at).ResultText
 		for _, want := range []string{
-			"    control_room  your thread in the Spool web UI, which every user of",
+			"    control_room  your thread in the Rulo web UI, which every user of",
 			"You are in no channel, so nothing you send fans out",
 			"You have no surface attached, so there is no owner_dm",
 			"You are in no channel: no other loop can reach you",
