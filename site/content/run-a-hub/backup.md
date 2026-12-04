@@ -14,8 +14,9 @@ on the lines that need root. A hub you start by hand (`./bin/spool`, data in
 ## What a backup holds
 
 A hub's state is in two places: its data directory (`--data-dir`, default
-`~/.spool`) and one docker volume per contained loop, `spool-ws-<loop id>`,
-which holds the loop's sessions, memory, workspace and the tools it installed.
+`~/.spool`) and one docker volume per contained loop, `rulo-ws-<loop id>`,
+or `spool-ws-<loop id>` for a loop made before the rename, which holds the
+loop's sessions, memory, workspace and the tools it installed.
 A backup that copies only the directory brings every docker loop back with
 no memory.
 
@@ -24,7 +25,7 @@ no memory.
 | File | Holds | Keep it |
 |---|---|---|
 | `spool-data-<ts>.tar.gz` | the data directory without its two credentials or an unfinished cloud sign-in (`spool.db`, `files/`, `homes/`, `worktrees/`) | with your backups |
-| `spool-volumes-<ts>.tar.gz` | every `spool-ws-*` volume, and a manifest naming each volume's loop; none with `--no-volumes` | with your backups |
+| `spool-volumes-<ts>.tar.gz` | every `rulo-ws-*` and `spool-ws-*` volume, and a manifest naming each volume's loop; none with `--no-volumes` | with your backups |
 | `spool-keys-<ts>.tar` | `hub.key` and `operator-token` | **apart** from the data file, e.g. in a password manager or on another host |
 
 The script names its files after the name it runs as: as
@@ -47,7 +48,8 @@ compress on every core; without it, `gzip` uses one. A backup from
 before v0.6.0 holds its volumes inside the data file, and the restore still
 reads it that way.
 
-A volume is found by its name, `spool-ws-<loop id>`, not by its labels. A
+A volume is found by its name, `rulo-ws-<loop id>` or `spool-ws-<loop id>`,
+not by its labels. A
 volume made by hand, as when loops move over from another machine, has no
 labels, and the hub runs on it all the same. The backup lists such a
 volume as `no loop labels` and takes its loop id from the name. A restore
@@ -196,12 +198,15 @@ recorded, the hub's user, keys included. Restore never overwrites
 anything. The data directory must be missing or empty, and no volume the
 backup names may exist yet. All checks run before anything is written. To
 restore over a broken hub, move its data directory aside, and remove
-each volume the refusal names along with the workstation container of
-the same name. Docker refuses to remove a volume a container still uses,
-even a stopped one:
+each volume the refusal names along with the workstation container that
+mounts it. Docker refuses to remove a volume a container still uses, even
+a stopped one. Find the container by the volume, not by its name: a
+workstation made again since the rename is `rulo-ws-<id>` on the loop's
+`spool-ws-<id>` volume.
 
 ```bash
-docker rm -f spool-ws-<id> && docker volume rm spool-ws-<id>
+docker ps -aq --filter volume=<volume> | xargs -r docker rm -f
+docker volume rm <volume>
 ```
 
 The containers need nothing more: the hub provisions one on a loop's next

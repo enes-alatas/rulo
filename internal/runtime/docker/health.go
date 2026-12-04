@@ -32,7 +32,7 @@ func (rt *Runtime) fleetHealth(ctx context.Context) (map[string]runtime.Health, 
 		return rt.fleet, rt.fleetErr
 	}
 	out, err := rt.command(ctx, queryTimeout,
-		"ps", "--all", "--filter", "label=spool.loop.id", "--format", "{{json .}}")
+		"ps", "--all", "--filter", "label="+filterLabel("loop.id"), "--format", "{{json .}}")
 	rt.healthAt = time.Now()
 	if err != nil {
 		rt.fleet, rt.fleetErr = nil, err
@@ -60,7 +60,10 @@ func parseFleet(out []byte) map[string]runtime.Health {
 		if err := json.Unmarshal(line, &row); err != nil {
 			continue
 		}
-		loopID := labelValue(row.Labels, "spool.loop.id")
+		loopID := labelValue(row.Labels, labelPrefix+"loop.id")
+		if loopID == "" {
+			loopID = labelValue(row.Labels, legacyLabelPrefix+"loop.id") // until 1.1 (ADR-0074)
+		}
 		if loopID == "" {
 			continue
 		}

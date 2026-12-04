@@ -25,7 +25,7 @@ func TestExecArgvCarriesNoEnvValues(t *testing.T) {
 			"API_KEY":                 "hunter2",
 		},
 	}
-	argv, err := execArgv(spec, nil, "")
+	argv, err := execArgv(spec, containerName(spec.LoopID), nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +36,7 @@ func TestExecArgvCarriesNoEnvValues(t *testing.T) {
 	wantPrefix := []string{
 		"exec", "--interactive", "--workdir", runtime.WorkstationHome,
 		"--env", "API_KEY", "--env", "CLAUDE_CODE_OAUTH_TOKEN", // sorted, value-less
-		"spool-ws-abc", "claude",
+		"rulo-ws-abc", "claude",
 	}
 	if !reflect.DeepEqual(argv[:len(wantPrefix)], wantPrefix) {
 		t.Fatalf("argv prefix = %q, want %q", argv[:len(wantPrefix)], wantPrefix)
@@ -52,7 +52,7 @@ func TestExecArgvCarriesNoEnvValues(t *testing.T) {
 // A workstation loop set to work alone runs claude with the Agent tool
 // denied, as a bare one does (#855).
 func TestExecArgvDeniesSubagents(t *testing.T) {
-	argv, err := execArgv(runtime.Spec{LoopID: "abc", SessionID: "sess-1", NoSubagents: true}, nil, "")
+	argv, err := execArgv(runtime.Spec{LoopID: "abc", SessionID: "sess-1", NoSubagents: true}, "rulo-ws-abc", nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,23 +62,29 @@ func TestExecArgvDeniesSubagents(t *testing.T) {
 }
 
 func TestExecArgvRequiresSession(t *testing.T) {
-	if _, err := execArgv(runtime.Spec{LoopID: "abc"}, nil, ""); err == nil {
+	if _, err := execArgv(runtime.Spec{LoopID: "abc"}, "rulo-ws-abc", nil, ""); err == nil {
 		t.Fatal("want the claude.Args session error to propagate")
 	}
 }
 
+// A workstation made again after the rename takes the new name, mounts
+// the volume the loop has under the old one, and carries both label sets
+// (ADR-0074).
 func TestRunArgv(t *testing.T) {
 	spec := runtime.Spec{LoopID: "abc", LoopName: "greeter", MemMB: 4096, CPUs: 2}
-	got := runArgv(spec, "spool-workstation", []string{"--network", "spool-egress"})
+	got := runArgv(spec, "spool-ws-abc", "spool-workstation", []string{"--network", "spool-egress"})
 	want := []string{
 		"run", "--pull=never", "--detach", "--init",
-		"--name", "spool-ws-abc",
+		"--name", "rulo-ws-abc",
 		"--restart", "unless-stopped",
 		"--volume", "spool-ws-abc:/home/loop",
 		"--cap-drop", "NET_RAW",
 		"--network", "spool-egress",
+		"--label", "rulo.loop.id=abc",
 		"--label", "spool.loop.id=abc",
+		"--label", "rulo.loop.name=greeter",
 		"--label", "spool.loop.name=greeter",
+		"--label", "rulo.ws.posture=--cap-drop NET_RAW --network spool-egress",
 		"--label", "spool.ws.posture=--cap-drop NET_RAW --network spool-egress",
 		"--memory", "4096m",
 		"--cpus", "2",
@@ -91,7 +97,7 @@ func TestRunArgv(t *testing.T) {
 
 func TestRunArgvImageOverrideAndNoLimits(t *testing.T) {
 	spec := runtime.Spec{LoopID: "abc", Image: "custom:tag"}
-	got := strings.Join(runArgv(spec, "spool-workstation", nil), " ")
+	got := strings.Join(runArgv(spec, "rulo-ws-abc", "spool-workstation", nil), " ")
 	if !strings.Contains(got, "custom:tag sleep infinity") {
 		t.Fatalf("per-loop image not honoured: %q", got)
 	}
@@ -105,7 +111,7 @@ func TestRunArgvImageOverrideAndNoLimits(t *testing.T) {
 // host-gateway alias it used to reach the hub directly.
 func TestEgressShapesTheWorkstation(t *testing.T) {
 	walledRT := &Runtime{egressImage: "spool-egress", mcpPort: "8081"}
-	argv, err := execArgv(runtime.Spec{LoopID: "abc", SessionID: "sess-1"}, walledRT.egressEnv(), "")
+	argv, err := execArgv(runtime.Spec{LoopID: "abc", SessionID: "sess-1"}, "rulo-ws-abc", walledRT.egressEnv(), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,16 +175,19 @@ func TestEgressProxyRunArgv(t *testing.T) {
 	}
 }
 
+// The fleet's workstations are found under either label set: l1 and l2
+// from before the rename, l3 made since with both (ADR-0074).
 func TestParseFleet(t *testing.T) {
 	out := []byte(`
 {"Labels":"spool.loop.id=l1,spool.loop.name=greeter","State":"running","Status":"Up 3 hours"}
 {"Labels":"spool.loop.name=dead,spool.loop.id=l2","State":"exited","Status":"Exited (137) 3 minutes ago"}
+{"Labels":"rulo.loop.id=l3,rulo.loop.name=new,spool.loop.id=l3,spool.loop.name=new","State":"running","Status":"Up 1 minute"}
 {"Labels":"other=x","State":"running","Status":"Up 1 hour"}
 not json
 `)
 	fleet := parseFleet(out)
-	if len(fleet) != 2 {
-		t.Fatalf("fleet = %+v, want 2 workstations", fleet)
+	if len(fleet) != 3 || !fleet["l3"].Up {
+		t.Fatalf("fleet = %+v, want 3 workstations, l3 up", fleet)
 	}
 	if up := fleet["l1"]; !up.Up || up.Detail != "" {
 		t.Fatalf("l1 = %+v, want up with no detail", up)
@@ -221,7 +230,7 @@ func contains(list []string, item string) bool {
 // TestExecPinsTheHook: a workstation's claude runs the hook the image
 // carries, pinned through --settings (ADR-0042).
 func TestExecPinsTheHook(t *testing.T) {
-	argv, err := execArgv(runtime.Spec{LoopID: "abc", SessionID: "sess-1"}, nil, WorkstationHook)
+	argv, err := execArgv(runtime.Spec{LoopID: "abc", SessionID: "sess-1"}, "rulo-ws-abc", nil, WorkstationHook)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -270,14 +279,14 @@ func TestEveryRunRefusesToPull(t *testing.T) {
 // than argv, and gone from the env claude runs with (#1133).
 func TestExecArgvWritesTheMCPConfigBeforeClaude(t *testing.T) {
 	config := `{"mcpServers":{"spool":{"headers":{"Authorization":"Bearer hub-token-for-test"}}}}`
-	argv, err := execArgv(runtime.Spec{LoopID: "abc", SessionID: "sess-1", MCPConfig: config}, nil, "")
+	argv, err := execArgv(runtime.Spec{LoopID: "abc", SessionID: "sess-1", MCPConfig: config}, "rulo-ws-abc", nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if joined := strings.Join(argv, " "); strings.Contains(joined, "hub-token-for-test") {
 		t.Fatalf("the MCP config leaked into argv: %q", joined)
 	}
-	container := slices.Index(argv, "spool-ws-abc")
+	container := slices.Index(argv, "rulo-ws-abc")
 	if container < 2 || argv[container-2] != "--env" || argv[container-1] != mcpConfigEnv {
 		t.Fatalf("want the config as a value-less --env %s before the container: %q", mcpConfigEnv, argv)
 	}
@@ -337,7 +346,7 @@ func TestTraceRelayEnv(t *testing.T) {
 	if !maps.Equal(env, want) {
 		t.Errorf("TraceRelayEnv = %v\nwant %v", env, want)
 	}
-	argv, err := execArgv(runtime.Spec{LoopID: "abc", SessionID: "sess-1", Env: env}, walled.egressEnv(), "")
+	argv, err := execArgv(runtime.Spec{LoopID: "abc", SessionID: "sess-1", Env: env}, "rulo-ws-abc", walled.egressEnv(), "")
 	if err != nil {
 		t.Fatal(err)
 	}

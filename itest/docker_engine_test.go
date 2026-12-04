@@ -95,6 +95,7 @@ func TestDockerRows(t *testing.T) {
 		{"APendingRehomeShowsOnTheLoop", aPendingRehomeShowsOnTheLoop},
 		{"DockerSignInRunsInTheImage", dockerSignInRunsInTheImage},
 		{"DockerLoopGetsItsImportedSkills", dockerLoopGetsItsImportedSkills},
+		{"DockerWorkstationFromBeforeTheRenameIsKept", dockerWorkstationFromBeforeTheRenameIsKept},
 	} {
 		t.Run(row.name, row.run)
 	}
@@ -119,8 +120,12 @@ func requireWorkstationImage(t *testing.T) {
 func cleanupWorkstation(t *testing.T, loopID string) {
 	t.Helper()
 	t.Cleanup(func() {
-		_ = exec.Command("docker", "rm", "--force", "spool-ws-"+loopID).Run()
-		_ = exec.Command("docker", "volume", "rm", "--force", "spool-ws-"+loopID).Run()
+		// under both names: a loop can have a workstation from before the
+		// rename (ADR-0074)
+		for _, name := range []string{"rulo-ws-" + loopID, "spool-ws-" + loopID} {
+			_ = exec.Command("docker", "rm", "--force", name).Run()
+			_ = exec.Command("docker", "volume", "rm", "--force", name).Run()
+		}
 		networks, _ := exec.Command("docker", "network", "ls", "--quiet", "--filter", "label=spool.loop.id="+loopID).Output()
 		for _, network := range strings.Fields(string(networks)) {
 			members, _ := exec.Command("docker", "network", "inspect", "--format",
@@ -154,13 +159,13 @@ func dockerEchoTurn(t *testing.T) {
 	s.waitTurn("wsecho", 60*time.Second, func(tr turn) bool {
 		return strings.Contains(tr.ResultText, "ping through the wall")
 	})
-	running, err := dockerInspect("{{.State.Running}}", "spool-ws-"+view.ID)
+	running, err := dockerInspect("{{.State.Running}}", "rulo-ws-"+view.ID)
 	if err != nil || running != "true" {
 		t.Fatalf("workstation not running after the turn: %q %v", running, err)
 	}
 	// The API defaults (4096 MB, 2 CPUs) must reach the container — pins the
 	// httpapi → store → actor → runtime plumbing, not just runArgv.
-	limits, err := dockerInspect("{{.HostConfig.Memory}} {{.HostConfig.NanoCpus}}", "spool-ws-"+view.ID)
+	limits, err := dockerInspect("{{.HostConfig.Memory}} {{.HostConfig.NanoCpus}}", "rulo-ws-"+view.ID)
 	if err != nil || limits != "4294967296 2000000000" {
 		t.Fatalf("workstation limits = %q, want the API defaults \"4294967296 2000000000\" (%v)", limits, err)
 	}
@@ -213,7 +218,7 @@ func dockerWorkstationCustomSpec(t *testing.T) {
 	s.message("wsspec", "sized to order")
 	s.waitTurn("wsspec", 60*time.Second, func(tr turn) bool { return strings.Contains(tr.ResultText, "sized to order") })
 
-	got, err := dockerInspect("{{.Config.Image}} {{.HostConfig.Memory}} {{.HostConfig.NanoCpus}}", "spool-ws-"+loopID)
+	got, err := dockerInspect("{{.Config.Image}} {{.HostConfig.Memory}} {{.HostConfig.NanoCpus}}", "rulo-ws-"+loopID)
 	want := altImage + " 536870912 1500000000"
 	if err != nil || got != want {
 		t.Fatalf("workstation spec = %q, want %q (%v)", got, want, err)
@@ -248,7 +253,7 @@ func dockerOrchestratorRestartReconnects(t *testing.T) {
 
 	s.message("wsrestart", "before restart")
 	s.waitTurn("wsrestart", 60*time.Second, func(tr turn) bool { return strings.Contains(tr.ResultText, "before restart") })
-	containerID, err := dockerInspect("{{.Id}}", "spool-ws-"+loopID)
+	containerID, err := dockerInspect("{{.Id}}", "rulo-ws-"+loopID)
 	if err != nil {
 		t.Fatalf("inspect: %v", err)
 	}
@@ -258,7 +263,7 @@ func dockerOrchestratorRestartReconnects(t *testing.T) {
 	s.message("wsrestart", "after restart")
 	s.waitTurn("wsrestart", 60*time.Second, func(tr turn) bool { return strings.Contains(tr.ResultText, "after restart") })
 
-	if after, err := dockerInspect("{{.Id}}", "spool-ws-"+loopID); err != nil || after != containerID {
+	if after, err := dockerInspect("{{.Id}}", "rulo-ws-"+loopID); err != nil || after != containerID {
 		t.Fatalf("boot must reconnect to the standing workstation, not recreate it (%q → %q, %v)", containerID, after, err)
 	}
 	if ids := sessionIDs(s.turns("wsrestart")); len(ids) != 1 {
@@ -277,7 +282,7 @@ func dockerWorkstationDownSurfacesAndHeals(t *testing.T) {
 	s.waitState("wsdown", "asleep", 30*time.Second)
 
 	// the workstation dies while the loop sleeps; the watch must notice
-	if err := exec.Command("docker", "rm", "--force", "spool-ws-"+loopID).Run(); err != nil {
+	if err := exec.Command("docker", "rm", "--force", "rulo-ws-"+loopID).Run(); err != nil {
 		t.Fatalf("rm: %v", err)
 	}
 	s.waitState("wsdown", "workstation_down", 30*time.Second)
@@ -304,10 +309,10 @@ func dockerLoopDeleteRemovesWorkstation(t *testing.T) {
 	s.waitTurn("wsgone", 60*time.Second, func(tr turn) bool { return strings.Contains(tr.ResultText, "hello") })
 
 	s.mustJSON("DELETE", "/api/loops/wsgone", nil, nil)
-	if _, err := dockerInspect("{{.Id}}", "spool-ws-"+loopID); err == nil {
+	if _, err := dockerInspect("{{.Id}}", "rulo-ws-"+loopID); err == nil {
 		t.Fatal("container survived loop deletion")
 	}
-	if err := exec.Command("docker", "volume", "inspect", "spool-ws-"+loopID).Run(); err == nil {
+	if err := exec.Command("docker", "volume", "inspect", "rulo-ws-"+loopID).Run(); err == nil {
 		t.Fatal("volume survived loop deletion")
 	}
 }
@@ -327,7 +332,7 @@ func mixedRuntimeFleet(t *testing.T) {
 	}
 	s.message("stillbare", "hi")
 	s.waitTurn("stillbare", 30*time.Second, func(tr turn) bool { return strings.Contains(tr.ResultText, "hi") })
-	if err := exec.Command("docker", "inspect", "spool-ws-"+view.ID).Run(); err == nil {
+	if err := exec.Command("docker", "inspect", "rulo-ws-"+view.ID).Run(); err == nil {
 		t.Fatal("a bare loop must not get a workstation")
 	}
 }
@@ -353,7 +358,7 @@ func dockerWorkstationNeedsClaudeToken(t *testing.T) {
 	if !strings.Contains(view.WorkstationDetail, "Claude login not signed in") {
 		t.Fatalf("detail %q does not name the missing token", view.WorkstationDetail)
 	}
-	if err := exec.Command("docker", "inspect", "spool-ws-"+loopID).Run(); err == nil {
+	if err := exec.Command("docker", "inspect", "rulo-ws-"+loopID).Run(); err == nil {
 		t.Fatal("a workstation was provisioned despite the missing token")
 	}
 	if done := s.completed("wsnotoken"); len(done) != 0 {

@@ -106,6 +106,12 @@ type Runtime struct {
 	relayMu sync.Mutex
 	relay   relayState
 
+	// containers is the name each loop's workstation container was last
+	// found or made under, the new one or the old (workstation), under
+	// namesMu.
+	namesMu    sync.Mutex
+	containers map[string]string
+
 	sweepOnce      sync.Once // resolution containers a stopped hub left behind
 	loginSweepOnce sync.Once // login-check containers, the same way
 }
@@ -234,8 +240,7 @@ func (rt *Runtime) Ensure(ctx context.Context, spec runtime.Spec) error {
 		id, err := rt.imageID(ctx, image)
 		imaged <- imageRead{id, err}
 	}()
-	name := containerName(spec.LoopID)
-	state, err := rt.inspectState(ctx, name)
+	name, state, err := rt.workstation(ctx, spec.LoopID)
 	current := <-imaged
 	if wallErr := <-walled; wallErr != nil {
 		return wallErr
@@ -265,7 +270,7 @@ func (rt *Runtime) Ensure(ctx context.Context, spec runtime.Spec) error {
 	}
 	if err == nil {
 		var stale bool
-		if stale, err = rt.replaceStale(ctx, spec, state, current.id, current.err); err != nil || stale {
+		if stale, err = rt.replaceStale(ctx, spec, name, state, current.id, current.err); err != nil || stale {
 			return err
 		}
 	}
@@ -291,7 +296,7 @@ func (rt *Runtime) Ensure(ctx context.Context, spec runtime.Spec) error {
 // did. current is the ID the image names now, or the error reading it gave.
 // An image that is not here any more replaces nothing: there would be
 // nothing to provision from.
-func (rt *Runtime) replaceStale(ctx context.Context, spec runtime.Spec, state *containerState, current string, err error) (bool, error) {
+func (rt *Runtime) replaceStale(ctx context.Context, spec runtime.Spec, container string, state *containerState, current string, err error) (bool, error) {
 	image := workstationImage(spec, rt.defaultImage)
 	switch {
 	case errors.Is(err, errNotFound):
@@ -307,9 +312,10 @@ func (rt *Runtime) replaceStale(ctx context.Context, spec runtime.Spec, state *c
 		slog.Default().Info("workstation posture changed", "loop", spec.LoopName,
 			"old", state.Posture, "new", rt.posture(spec))
 	}
-	if _, err := rt.command(ctx, startTimeout, "rm", "--force", containerName(spec.LoopID)); err != nil && !notFound(err) {
+	if _, err := rt.command(ctx, startTimeout, "rm", "--force", container); err != nil && !notFound(err) {
 		return true, err
 	}
+	rt.forget(spec.LoopID)
 	return true, rt.provision(ctx, spec)
 }
 
@@ -325,13 +331,23 @@ func shortID(id string) string {
 // provision creates a workstation. Ensure has put the wall up first: a
 // workstation provisioned onto a network that does not exist yet would fail,
 // and one provisioned while the proxy is down would simply have no way out.
+//
+// The container is made under the new name, on the volume the loop already
+// has whichever name that has, so a workstation made again after the
+// rename keeps its home (ADR-0074). Only a loop with no volume gets one.
 func (rt *Runtime) provision(ctx context.Context, spec runtime.Spec) error {
-	volumeArgv := append([]string{"volume", "create"}, labelArgs(spec)...)
-	volumeArgv = append(volumeArgv, containerName(spec.LoopID))
-	if _, err := rt.command(ctx, queryTimeout, volumeArgv...); err != nil {
+	volume, found, err := rt.volume(ctx, spec.LoopID)
+	if err != nil {
 		return err
 	}
-	if _, err := rt.command(ctx, runTimeout, runArgv(spec, rt.defaultImage, rt.workstationNetworkArgs(spec))...); err != nil {
+	if !found {
+		volumeArgv := append([]string{"volume", "create"}, labelArgs(spec)...)
+		if _, err := rt.command(ctx, queryTimeout, append(volumeArgv, volume)...); err != nil {
+			return err
+		}
+	}
+	rt.remember(spec.LoopID, containerName(spec.LoopID))
+	if _, err := rt.command(ctx, runTimeout, runArgv(spec, volume, rt.defaultImage, rt.workstationNetworkArgs(spec))...); err != nil {
 		// A half-finished earlier provision can have left the container
 		// created but not running; then the name is taken and starting the
 		// existing one is the right move.
@@ -351,7 +367,8 @@ func (rt *Runtime) provision(ctx context.Context, spec runtime.Spec) error {
 // the inner claude anyway (ADR-0018) — Kill and boot-time Reap go through
 // the wall instead.
 func (rt *Runtime) Start(ctx context.Context, spec runtime.Spec) (runtime.Proc, error) {
-	argv, err := execArgv(spec, rt.egressEnv(), rt.hook)
+	container := rt.container(ctx, spec.LoopID)
+	argv, err := execArgv(spec, container, rt.egressEnv(), rt.hook)
 	if err != nil {
 		return nil, err
 	}
@@ -380,13 +397,13 @@ func (rt *Runtime) Start(ctx context.Context, spec runtime.Spec) (runtime.Proc, 
 		return nil, err
 	}
 	if err := cmd.Start(); err != nil {
-		return nil, fmt.Errorf("docker exec %s: %w", containerName(spec.LoopID), err)
+		return nil, fmt.Errorf("docker exec %s: %w", container, err)
 	}
 	return &workstationProc{
 		Stream:    claude.Attach(stdin, stdout, stderr),
 		cmd:       cmd,
 		runtime:   rt,
-		container: containerName(spec.LoopID),
+		container: container,
 	}, nil
 }
 
@@ -398,18 +415,35 @@ func (rt *Runtime) Start(ctx context.Context, spec runtime.Spec) (runtime.Proc, 
 // workstation of a hundred held the hub's listeners for seconds (#1134).
 // Nor does it inspect first: a workstation that is gone, stopped or
 // paused refuses the exec, and that leaves nothing to reap.
+//
+// The exec goes to the name the workstation was last found by, or the new
+// one, and to the old one only when docker has no container by that name:
+// a workstation from before the rename costs one refused exec more, not an
+// inspect for every loop (ADR-0074).
 func (rt *Runtime) Reap(ctx context.Context, loopID string, pid int) error {
 	if pid <= 0 {
 		return nil
 	}
-	return rt.stopClaude(ctx, containerName(loopID))
+	for _, container := range rt.candidates(loopID) {
+		err := rt.execPkill(ctx, container, "-TERM")
+		if notFound(err) {
+			continue
+		}
+		rt.remember(loopID, container)
+		if err := pkillOutcome(err); err != nil {
+			return err
+		}
+		rt.killAfterGrace(container)
+		return nil
+	}
+	return nil
 }
 
 // Halt stops the container, leaving it and its volume in place: the operator
 // switched the workstation off, and Ensure starts it again with everything
 // still on it.
 func (rt *Runtime) Halt(ctx context.Context, loopID string) error {
-	if _, err := rt.command(ctx, startTimeout, "stop", containerName(loopID)); err != nil && !notFound(err) {
+	if _, err := rt.command(ctx, startTimeout, "stop", rt.container(ctx, loopID)); err != nil && !notFound(err) {
 		return err
 	}
 	return nil
@@ -418,13 +452,22 @@ func (rt *Runtime) Halt(ctx context.Context, loopID string) error {
 // Destroy removes the workstation, everything on its volume, and its loop
 // network. Loop deletion and the operator's recreate control get here —
 // never sleep or pause (ADR-0017).
+//
+// It removes the workstation under both names, the old one a hub before the
+// rename made and the new one: a container made again since the rename can
+// sit on a volume under the old name (ADR-0074).
 func (rt *Runtime) Destroy(ctx context.Context, loopID string) error {
-	name := containerName(loopID)
-	if _, err := rt.command(ctx, startTimeout, "rm", "--force", name); err != nil && !notFound(err) {
-		return err
+	rt.forget(loopID)
+	names := []string{containerName(loopID), legacyContainerName(loopID)} // until 1.1 (ADR-0074)
+	for _, name := range names {
+		if _, err := rt.command(ctx, startTimeout, "rm", "--force", name); err != nil && !notFound(err) {
+			return err
+		}
 	}
-	if _, err := rt.command(ctx, queryTimeout, "volume", "rm", "--force", name); err != nil && !notFound(err) {
-		return err
+	for _, name := range names {
+		if _, err := rt.command(ctx, queryTimeout, "volume", "rm", "--force", name); err != nil && !notFound(err) {
+			return err
+		}
 	}
 	return rt.removeLoopNetwork(ctx, loopID)
 }
@@ -438,19 +481,36 @@ func (rt *Runtime) stopClaude(ctx context.Context, container string) error {
 	if err := rt.pkill(ctx, container, "-TERM"); err != nil {
 		return err
 	}
+	rt.killAfterGrace(container)
+	return nil
+}
+
+// killAfterGrace sends the claude in container a KILL once orphanGrace has
+// passed.
+func (rt *Runtime) killAfterGrace(container string) {
 	go func() {
 		time.Sleep(orphanGrace)
 		_ = rt.pkill(context.Background(), container, "-KILL")
 	}()
-	return nil
 }
 
-// pkill signals the claude in container. Exit code 1 with nothing on
+// pkill signals the claude in container.
+func (rt *Runtime) pkill(ctx context.Context, container, signal string) error {
+	return pkillOutcome(rt.execPkill(ctx, container, signal))
+}
+
+// execPkill runs pkill for claude in container, and returns docker's
+// answer as it is.
+func (rt *Runtime) execPkill(ctx context.Context, container, signal string) error {
+	_, err := rt.command(ctx, queryTimeout, "exec", container, "pkill", signal, "-x", "claude")
+	return err
+}
+
+// pkillOutcome reads execPkill's answer. Exit code 1 with nothing on
 // stderr is pkill matching nothing; a workstation that is gone, stopped or
 // paused refuses the exec. Either way there is no claude to signal, which
 // is success.
-func (rt *Runtime) pkill(ctx context.Context, container, signal string) error {
-	_, err := rt.command(ctx, queryTimeout, "exec", container, "pkill", signal, "-x", "claude")
+func pkillOutcome(err error) error {
 	var cli *cliError
 	if errors.As(err, &cli) && cli.exitCode == 1 && strings.TrimSpace(cli.stderr) == "" || notFound(err) || notRunning(err) {
 		return nil
@@ -458,14 +518,10 @@ func (rt *Runtime) pkill(ctx context.Context, container, signal string) error {
 	return err
 }
 
-// containerName names a loop's workstation — its container and its volume.
-func containerName(loopID string) string { return "spool-ws-" + loopID }
-
+// labelArgs labels a workstation's container and volume with its loop,
+// under both prefixes (labelFlags).
 func labelArgs(spec runtime.Spec) []string {
-	return []string{
-		"--label", "spool.loop.id=" + spec.LoopID,
-		"--label", "spool.loop.name=" + spec.LoopName,
-	}
+	return labelFlags("loop.id="+spec.LoopID, "loop.name="+spec.LoopName)
 }
 
 // runArgv builds the docker run that provisions a workstation: a keepalive
@@ -473,20 +529,19 @@ func labelArgs(spec runtime.Spec) []string {
 // behind), restart unless-stopped so the workstation outlives daemon
 // restarts, the loop's volume as its home, and no published ports
 // (ADR-0017). It sits on network, and is denied NET_RAW (ADR-0028).
-func runArgv(spec runtime.Spec, defaultImage string, network []string) []string {
-	name := containerName(spec.LoopID)
+func runArgv(spec runtime.Spec, volume, defaultImage string, network []string) []string {
 	argv := []string{
 		"run", "--pull=never", "--detach", "--init",
-		"--name", name,
+		"--name", containerName(spec.LoopID),
 		"--restart", "unless-stopped",
-		"--volume", name + ":" + runtime.WorkstationHome,
+		"--volume", volume + ":" + runtime.WorkstationHome,
 		// NET_RAW would let a workstation forge packets, and so pose as
 		// another container on its network.
 		"--cap-drop", "NET_RAW",
 	}
 	argv = append(argv, network...)
 	argv = append(argv, labelArgs(spec)...)
-	argv = append(argv, "--label", postureLabel+"="+workstationPosture(network))
+	argv = append(argv, labelFlags(postureKey+"="+workstationPosture(network))...)
 	if spec.MemMB > 0 {
 		argv = append(argv, "--memory", strconv.Itoa(spec.MemMB)+"m")
 	}
@@ -499,8 +554,9 @@ func runArgv(spec runtime.Spec, defaultImage string, network []string) []string 
 // postureLabel records the posture a workstation was provisioned under:
 // the capability it is denied and the network it sits on. Both are fixed
 // at docker run, so a workstation under another posture, such as one from
-// before loop networks, is replaced as a rebuilt image's is.
-const postureLabel = "spool.ws.posture"
+// before loop networks, is replaced as a rebuilt image's is. It is read
+// under either prefix, so the rename alone replaces nothing (ADR-0074).
+const postureKey = "ws.posture"
 
 // workstationPosture is the posture label's value for a workstation
 // provisioned with network.
@@ -532,7 +588,7 @@ func workstationImage(spec runtime.Spec, defaultImage string) string {
 // process's environment, so credential values never appear in argv where
 // host ps or logs could see them (ADR-0018). hook is the PreToolUse hook
 // claude runs, "" for none.
-func execArgv(spec runtime.Spec, egressEnv []string, hook string) ([]string, error) {
+func execArgv(spec runtime.Spec, container string, egressEnv []string, hook string) ([]string, error) {
 	opts := claude.Opts{
 		Model:              spec.Model,
 		Effort:             spec.Effort,
@@ -556,21 +612,28 @@ func execArgv(spec runtime.Spec, egressEnv []string, hook string) ([]string, err
 		argv = append(argv, "--env", key)
 	}
 	if spec.MCPConfig == "" {
-		argv = append(argv, containerName(spec.LoopID), "claude")
+		argv = append(argv, container, "claude")
 		return append(argv, claudeArgs...), nil
 	}
 	// the shell's $0, then claude's own arguments as its "$@"
-	argv = append(argv, "--env", mcpConfigEnv, containerName(spec.LoopID), "sh", "-c", writeMCPConfigThenClaude, "claude")
+	argv = append(argv, "--env", mcpConfigEnv, container, "sh", "-c", writeMCPConfigThenClaude, "claude")
 	return append(argv, claudeArgs...), nil
 }
 
 // WorkstationHook is where the default workstation image carries the
-// PreToolUse hook (docker/workstation/Dockerfile).
+// PreToolUse hook (docker/workstation/Dockerfile). It is the name from
+// before the rename, which an image from before it has, and a later one
+// as a link to rulo-hook (ADR-0074).
+//
+// until 1.1 (ADR-0074)
 const WorkstationHook = "/usr/local/bin/spool-hook"
 
-// WorkstationGitHub is where the default workstation image carries
-// spool-github, with its gh link ahead of the real gh on PATH
-// (docker/workstation/Dockerfile, #1054).
+// WorkstationGitHub is where the default workstation image carries the
+// github helper, with its gh link ahead of the real gh on PATH
+// (docker/workstation/Dockerfile, #1054). Like WorkstationHook, it is the
+// name every image has.
+//
+// until 1.1 (ADR-0074)
 const WorkstationGitHub = "/usr/local/bin/spool-github"
 
 // mcpConfigPath is where a workstation keeps its loop's hub MCP config,
@@ -581,7 +644,7 @@ const mcpConfigPath = runtime.WorkstationHome + "/.rulo-mcp.json"
 // claude. The config holds the loop's hub token, so it crosses the way the
 // loop's other credentials do, as a value-less --env and never through host
 // argv (ADR-0018).
-const mcpConfigEnv = "SPOOL_MCP_CONFIG"
+const mcpConfigEnv = "RULO_MCP_CONFIG"
 
 // writeMCPConfigThenClaude is what that exec runs: it writes the config
 // owner-only, drops the variable so claude never holds it, and becomes
@@ -607,7 +670,7 @@ func (rt *Runtime) PutFile(ctx context.Context, loopID, hostPath, target string)
 	// an in-container path: POSIX whatever the host is
 	dir := path.Dir(target)
 	_, err = rt.commandStream(ctx, fileCopyTimeout, file,
-		"exec", "--interactive", containerName(loopID),
+		"exec", "--interactive", rt.container(ctx, loopID),
 		"sh", "-c", `mkdir -p "$1" && find "$1" -type f -mtime +30 -delete 2>/dev/null; cat > "$2"`, "sh", dir, target)
 	return err
 }
@@ -618,7 +681,7 @@ func (rt *Runtime) PutFile(ctx context.Context, loopID, hostPath, target string)
 // a file is refused; only then is it read, and never past limit.
 func (rt *Runtime) GetFile(ctx context.Context, loopID, workDir, target string, limit int64) ([]byte, error) {
 	out, err := rt.command(ctx, fileCopyTimeout,
-		"exec", "--workdir", workDir, containerName(loopID),
+		"exec", "--workdir", workDir, rt.container(ctx, loopID),
 		"sh", "-c", `[ -e "$1" ] || exit 64; [ -f "$1" ] || exit 65; [ "$(wc -c < "$1")" -le "$2" ] || exit 66; exec head -c "$2" -- "$1"`,
 		"sh", target, strconv.FormatInt(limit, 10))
 	var failure *cliError

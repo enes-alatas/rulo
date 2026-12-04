@@ -92,7 +92,7 @@ func workstationCost(t *testing.T, ids map[string]string, awake []string) {
 		if slices.Contains(awake, name) {
 			state = "awake"
 		}
-		row := statsRow(t, string(out), "spool-ws-"+id)
+		row := statsRow(t, string(out), "rulo-ws-"+id)
 		byState[state].memMB = append(byState[state].memMB, row.memMB)
 		byState[state].cpuPct = append(byState[state].cpuPct, row.cpuPct)
 	}

@@ -189,7 +189,7 @@ func dockerLoopGetsItsImportedSkills(t *testing.T) {
 	hub.waitTurn("skilled", firstTurnWait, func(turn) bool { return true })
 	loopID := hub.loop("skilled").ID
 	for _, file := range files {
-		out, err := exec.Command("docker", "exec", "spool-ws-"+loopID, "cat", "/home/loop/.claude/skills/kind-tone/"+file["path"]).CombinedOutput()
+		out, err := exec.Command("docker", "exec", "rulo-ws-"+loopID, "cat", "/home/loop/.claude/skills/kind-tone/"+file["path"]).CombinedOutput()
 		if err != nil || string(out) != file["content"] {
 			t.Errorf("%s in the workstation = %q (%v); want %q", file["path"], out, err, file["content"])
 		}
