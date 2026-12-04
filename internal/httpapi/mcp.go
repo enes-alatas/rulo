@@ -138,7 +138,7 @@ func (server *Server) cloudRefused(r *http.Request, came string) {
 		return
 	}
 	// an MCP client names its session: a setup check of it says so (#1182)
-	if session := r.Header.Get(cloudSessionHeader); server.CloudHooks != nil && cloudSessionID.MatchString(session) {
+	if session := cloudSession(r.Header); server.CloudHooks != nil && cloudSessionID.MatchString(session) {
 		server.CloudHooks.TokenRefused(session)
 	}
 	now := time.Now().UnixMilli()
@@ -240,7 +240,7 @@ func cloudSendCall(call *mcp.CallToolRequest) route.CloudCall {
 		return named
 	}
 	if call.Extra != nil {
-		named.Session = call.Extra.Header.Get(cloudSessionHeader)
+		named.Session = cloudSession(call.Extra.Header)
 	}
 	if call.Params != nil {
 		named.ToolUseID, _ = call.Params.Meta[toolUseMeta].(string)

@@ -324,3 +324,9 @@ func (cloud *Runtime) SetupScript(mcpURL string) (string, error) { return SetupS
 
 // ScriptDigest is the digest SetupScript(mcpURL) carries (#1381).
 func (cloud *Runtime) ScriptDigest(mcpURL string) (string, error) { return ScriptDigest(mcpURL) }
+
+// SendMessageTools are SendMessageTool and LegacySendMessageTool, for a
+// hub that holds the runtime and not the package.
+func (cloud *Runtime) SendMessageTools() (current, legacy string) {
+	return SendMessageTool, LegacySendMessageTool
+}

@@ -53,7 +53,7 @@ package main
 // reply: " and the message, or, for a message with a "!env NAME" or
 // "!envsum NAME" line, NAME and its value as sh reads it after claude-env,
 // or for !envsum its SHA-256, or for a "!send {json}" line, what the hub's
-// send_message answered the call through the VM's spool server
+// send_message answered the call through the VM's hub server
 // (sendFromVM), its _meta naming the call as its PreToolUse hooks, which
 // run first and may refuse it, are told (ADR-0073), or for a "!tool
 // <name> {json}" line, whether the user settings' deny rules and
@@ -452,8 +452,9 @@ func cloudTurn(session, message string, first bool) int {
 		// tools/call names too (ADR-0073)
 		input, _ := json.Marshal(args)
 		toolUseID := fmt.Sprintf("toolu_fake%d", len(readLines(filepath.Join(vm, "transcript.jsonl"))))
-		if refusal, ok := preToolUse([]string{home, repo}, repo, env, session, sendMessageTool, input, toolUseID); !ok {
-			reply = "tool " + sendMessageTool + ": " + refusal
+		tool := vmSendMessageTool(home)
+		if refusal, ok := preToolUse([]string{home, repo}, repo, env, session, tool, input, toolUseID); !ok {
+			reply = "tool " + tool + ": " + refusal
 		} else {
 			reply = sendFromVM(home, string(environment), env, args, toolUseID)
 		}
@@ -809,7 +810,7 @@ func compacted(message string) bool {
 }
 
 // sendFromVM calls the hub's send_message tool with args, as the session's
-// MCP client would: through the spool server the setup script wrote into
+// MCP client would: through the hub server the setup script wrote into
 // the VM's ~/.claude.json, its headers' ${VAR}s expanded from the
 // session's env (comment 6469183361 on #1168), and the environment's
 // network secret added for its host, as the egress proxy adds it (run S
@@ -819,9 +820,9 @@ func sendFromVM(home, environment string, env []string, args map[string]any, too
 	if err != nil {
 		return "send error: " + err.Error()
 	}
-	srv, ok := servers["spool"]
+	_, srv, ok := hubServer(servers)
 	if !ok || srv.URL == "" {
-		return "send error: the VM's ~/.claude.json names no spool server"
+		return "send error: the VM's ~/.claude.json names no hub server"
 	}
 	vars := map[string]string{}
 	for _, entry := range env {
@@ -910,8 +911,17 @@ func callTool(dirs []string, cwd string, env []string, tool string, input json.R
 	return "tool " + tool + ": called"
 }
 
-// sendMessageTool is the hub's send_message as the CLI names it in a hook.
-const sendMessageTool = "mcp__spool__send_message"
+// vmSendMessageTool is the hub's send_message as the CLI names it in a
+// hook: under the name the VM's ~/.claude.json gives the hub's server,
+// which is the name its setup script was pasted with (ADR-0074).
+func vmSendMessageTool(home string) string {
+	servers, _ := readMCPConfig(filepath.Join(home, ".claude.json"))
+	name, _, ok := hubServer(servers)
+	if !ok {
+		name = hubServerNames[0]
+	}
+	return "mcp__" + name + "__send_message"
+}
 
 // preToolUse runs the PreToolUse hooks of the user's and the project's
 // settings whose matcher names tool, as Claude Code does before a call:

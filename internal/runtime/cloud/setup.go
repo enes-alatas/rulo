@@ -24,7 +24,14 @@ const AttachPath = HooksPath + "/attach"
 
 // SendMessageTool is the hub's send_message as the session's CLI names
 // it, whose hook posts the file a call attaches (ADR-0073).
-const SendMessageTool = "mcp__" + claude.CloudHubMCPServer + "__send_message"
+const SendMessageTool = "mcp__" + claude.HubMCPServer + "__send_message"
+
+// LegacySendMessageTool is the hub's send_message as the CLI names it in an
+// environment set up before the rename, whose hook posts under it until
+// the operator pastes the setup script again (ADR-0074).
+//
+// until 1.1 (ADR-0074)
+const LegacySendMessageTool = "mcp__" + claude.LegacyHubMCPServer + "__send_message"
 
 // hookAttach is the hook script's argument for SendMessageTool's
 // PreToolUse hook, apart from the add_repo guard's.
@@ -40,7 +47,14 @@ const (
 
 // SessionHeader is the header the session's MCP client sends its session's
 // ID in, as CLAUDE_CODE_REMOTE_SESSION_ID names it (ADR-0061).
-const SessionHeader = "X-Spool-Session"
+const SessionHeader = "X-Rulo-Session"
+
+// LegacySessionHeader is the header an environment set up before the
+// rename sends its session's ID in, until the operator pastes the setup
+// script again.
+//
+// until 1.1 (ADR-0074)
+const LegacySessionHeader = "X-Spool-Session"
 
 // The hook events the session posts, as the CLI names them in a hook's
 // input.
@@ -60,7 +74,28 @@ const hookMatcher = sourceStartup + "|" + sourceCompact + "|" + sourceClear
 
 // hookFile is where the setup script writes the hook script, under the
 // VM's home.
-const hookFile = ".claude/spool-hook.sh"
+const hookFile = ".claude/rulo-hook.sh"
+
+// legacyHookFile is where a setup script from before the rename wrote the
+// hook script. A machine that ran one has it, the hooks in its settings
+// that run it, and the hub's server under the old name: the setup takes
+// all three away, since its merge only adds, and both hooks would
+// otherwise run on every event and the session have the hub's tools under
+// both names (ADR-0074).
+//
+// until 1.1 (ADR-0074)
+const legacyHookFile = ".claude/spool-hook.sh"
+
+// sentSuffix is the suffix of the file beside a transcript that holds how
+// many of its lines a Stop post landed, and legacySentSuffix the one a
+// hook script from before the rename kept: the count carries over, or the
+// lines it counted would be posted again.
+//
+// until 1.1 (ADR-0074)
+const (
+	sentSuffix       = ".rulo-sent"
+	legacySentSuffix = ".spool-sent"
+)
 
 // HookPreToolUse is the hook event of the add_repo guard.
 const HookPreToolUse = "PreToolUse"
@@ -113,8 +148,8 @@ func repoTools() []string {
 // to the hub and carries no secret: the loop's hub token is the
 // environment's network secret, which the egress proxy adds to every
 // request for the hub's host. It writes:
-//   - the hub's cloud listener as the MCP server spool in ~/.claude.json,
-//     sending the session's ID in SessionHeader;
+//   - the hub's cloud listener as the MCP server claude.HubMCPServer
+//     in ~/.claude.json, sending the session's ID in SessionHeader;
 //   - the hook script, the SessionStart, Stop and StopFailure hooks that
 //     run it, the PreToolUse guard on AddRepoTool, the PreToolUse hook on
 //     SendMessageTool that posts the file a call attaches (ADR-0073), and
@@ -122,7 +157,8 @@ func repoTools() []string {
 //
 // A file already there is merged into with python3, which the cloud image
 // has, keeping what it holds: a list is joined, not replaced. One that
-// isn't is written whole.
+// isn't is written whole. What a setup script from before the rename
+// wrote is taken away first (legacyHookFile).
 //
 // The hook script carries the script's own digest (ScriptDigest) and
 // sends it with each SessionStart post, so the hub can tell an
@@ -166,7 +202,7 @@ func setupTemplate(mcpURL string) (string, error) {
 	attachURL := hooksURL + AttachPath
 	hooksURL += HooksPath
 	userConfig, err := json.Marshal(map[string]any{"mcpServers": map[string]any{
-		claude.CloudHubMCPServer: map[string]any{
+		claude.HubMCPServer: map[string]any{
 			"type":    "http",
 			"url":     mcpURL,
 			"headers": map[string]string{SessionHeader: "${CLAUDE_CODE_REMOTE_SESSION_ID}"},
@@ -201,18 +237,25 @@ func setupTemplate(mcpURL string) (string, error) {
 		return "", err
 	}
 	return `#!/bin/sh
-# Spool's setup for a cloud loop's environment (ADR-0061). It holds no
+# Rulo's setup for a cloud loop's environment (ADR-0061). It holds no
 # secret: the loop's hub token is this environment's network secret.
 set -e
 home=${HOME:-/root}
 mkdir -p "$home/.claude"
-cat > "$home/` + hookFile + `" <<'SPOOL_HOOK'
-` + hookScript(hooksURL, attachURL) + `SPOOL_HOOK
-# spool_merge FILE merges the JSON object on its stdin into FILE's: each
+cat > "$home/` + hookFile + `" <<'RULO_HOOK'
+` + hookScript(hooksURL, attachURL) + `RULO_HOOK
+# A machine set up before the rename has the old hook script, the hooks
+# that run it and the hub's server under the old name: they go, or both
+# hooks would run and the session would have the hub's tools twice.
+rm -f "$home/` + legacyHookFile + `"
+if [ -s "$home/.claude.json" ] || [ -s "$home/.claude/settings.json" ]; then
+  python3 -I -c '` + forgetLegacy + `' "$home/.claude.json" "$home/.claude/settings.json"
+fi
+# rulo_merge FILE merges the JSON object on its stdin into FILE's: each
 # of its keys' entries is set. The JSON comes by a quoted heredoc, so the
 # shell expands nothing in it, and is one line opening with "{", so it
 # never ends the heredoc early.
-spool_merge() {
+rulo_merge() {
   if [ -s "$1" ]; then
     python3 -I -c '
 import json, sys
@@ -234,14 +277,51 @@ with open(path, "w") as f:
     cat > "$1"
   fi
 }
-spool_merge "$home/.claude.json" <<'SPOOL_JSON'
+rulo_merge "$home/.claude.json" <<'RULO_JSON'
 ` + string(userConfig) + `
-SPOOL_JSON
-spool_merge "$home/.claude/settings.json" <<'SPOOL_JSON'
+RULO_JSON
+rulo_merge "$home/.claude/settings.json" <<'RULO_JSON'
 ` + string(settings) + `
-SPOOL_JSON
+RULO_JSON
 `, nil
 }
+
+// forgetLegacy is the python3 that takes what a setup script from before
+// the rename wrote out of the files its arguments name, single-quoted in
+// the setup script, so it holds no single quote: the hub's server under
+// claude.LegacyHubMCPServer, and every hook that runs legacyHookFile,
+// with a hook group left with none. A file that is missing or empty is
+// passed over, and anything else in either is kept.
+//
+// until 1.1 (ADR-0074)
+const forgetLegacy = `
+import json, os, sys
+old = "/` + legacyHookFile + `"
+for path in sys.argv[1:]:
+    if not os.path.isfile(path) or os.path.getsize(path) == 0:
+        continue
+    with open(path) as f:
+        data = json.load(f)
+    servers = data.get("mcpServers")
+    if isinstance(servers, dict):
+        servers.pop("` + claude.LegacyHubMCPServer + `", None)
+    hooks = data.get("hooks")
+    if isinstance(hooks, dict):
+        for event, groups in hooks.items():
+            if not isinstance(groups, list):
+                continue
+            kept = []
+            for group in groups:
+                if isinstance(group, dict) and isinstance(group.get("hooks"), list):
+                    group["hooks"] = [hook for hook in group["hooks"]
+                        if not (isinstance(hook, dict) and old in str(hook.get("command", "")))]
+                    if not group["hooks"]:
+                        continue
+                kept.append(group)
+            hooks[event] = kept
+    with open(path, "w") as f:
+        json.dump(data, f, indent=2)
+`
 
 // hookScript is the session's hook script. It prints nothing but the
 // SessionStart answer's context, and exits 0 whatever happens, since a
@@ -271,7 +351,7 @@ SPOOL_JSON
 // sent again with the next turn's.
 func hookScript(hooksURL, attachURL string) string {
 	return `#!/bin/sh
-# Spool's hooks for this loop (ADR-0061): sh, sed, base64 and curl, and
+# Rulo's hooks for this loop (ADR-0061): sh, sed, base64 and curl, and
 # grep and python3 for a file a send attaches (ADR-0073).
 url=` + shellQuote(hooksURL) + `
 # the digest of the setup script that wrote this file (#1381)
@@ -283,7 +363,7 @@ if [ "$1" = ` + hookAttach + ` ]; then
   # A file the send attaches goes to the hub ahead of the call, which
   # goes ahead only if the hub keeps it. Exit 2 refuses the call, with
   # stderr as the reason the model reads.
-  refuse() { echo "Spool refused this file: $1" >&2; exit 2; }
+  refuse() { echo "Rulo refused this file: $1" >&2; exit 2; }
   guard=$(mktemp -d) || refuse "no room to copy it"
   trap 'rm -rf "$guard"' EXIT
   cat > "$guard/hook"
@@ -308,7 +388,7 @@ if [ "$1" = ` + HookPreToolUse + ` ]; then
   # The add_repo guard: the call goes ahead only if the hub takes the
   # repo, so a guard that can't ask it refuses. Exit 2 refuses the call,
   # with stderr as the reason the model reads.
-  refuse() { echo "Spool refused this add_repo: $1" >&2; exit 2; }
+  refuse() { echo "Rulo refused this add_repo: $1" >&2; exit 2; }
   [ -n "$CLAUDE_CODE_REMOTE_SESSION_ID" ] || refuse "the session has no ID to name"
   guard=$(mktemp -d) || refuse "no room to ask the hub"
   trap 'rm -rf "$guard"' EXIT
@@ -335,12 +415,13 @@ case "$1" in
 ` + HookStop + `|` + HookStopFailure + `)
   t=$(sed -n 's/.*"transcript_path" *: *"\([^"]*\)".*/\1/p' "$tmp/hook")
   [ -f "$t" ] || t=/dev/null
-  sent=$(cat "$t.spool-sent" 2>/dev/null) || sent=0
+  # a count the hook script before the rename kept carries over
+  sent=$(cat "$t` + sentSuffix + `" 2>/dev/null || cat "$t` + legacySentSuffix + `" 2>/dev/null) || sent=0
   total=$(wc -l < "$t")
   [ "$sent" -le "$total" ] 2>/dev/null || sent=0
   tail -n "+$((sent + 1))" "$t" | head -n "$((total - sent))" > "$tmp/lines"
   curl -sf -o /dev/null $retry -F "hook=<$tmp/hook" --form-string "session=$CLAUDE_CODE_REMOTE_SESSION_ID" -F "lines=<$tmp/lines" "$url" >/dev/null 2>&1 &&
-    echo "$total" > "$t.spool-sent"
+    echo "$total" > "$t` + sentSuffix + `"
   ;;
 esac
 exit 0
@@ -377,7 +458,7 @@ const attachCheck = `
 import json, os, stat, sys
 guard, limit = sys.argv[1], int(sys.argv[2])
 def refuse(reason):
-    sys.stderr.write("Spool refused this file: " + reason + "\n")
+    sys.stderr.write("Rulo refused this file: " + reason + "\n")
     sys.exit(2)
 try:
     with open(os.path.join(guard, "hook")) as f:

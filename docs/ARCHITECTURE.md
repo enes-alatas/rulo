@@ -196,7 +196,7 @@ The token outlives the loop's sessions and the hub keeps only its hash: Rotate t
 (`POST /api/loops/{name}/cloud/token`) stops the loop, mints it and shows it once,
 the cloud listener refuses it while the loop is paused, and a kill or a move to
 another Claude login revokes it until the next Rotate token. Its `/mcp` takes only the loop's own session, which the
-session's MCP client names in `X-Spool-Session`, and its tool calls only during a
+session's MCP client names in `X-Rulo-Session` (`X-Spool-Session` from an environment set up before the rename, until 1.1), and its tool calls only during a
 turn and a minute after.
 A cloud loop whose environment or token isn't set is
 held with a `cloud_setup` problem.

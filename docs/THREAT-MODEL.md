@@ -456,8 +456,9 @@ agent's management MCP calls (ADR-0067); and the hub's own address check
   management token alone, and refuses every loop's token, a cloud loop's
   included, as an unknown one.
 - **A request refused for its token is read for one thing:** the session
-  it names, in `X-Spool-Session` on `/mcp` or the `session` field of a
-  `/hooks` post, inside the same bounds, checked against a session's shape,
+  it names, in `X-Rulo-Session` (or the old `X-Spool-Session`, below) on
+  `/mcp` or the `session` field of a `/hooks` post, inside the same
+  bounds, checked against a session's shape,
   and only to tell a setup check under way that its session reached the
   hub with the wrong token (#1182). Each check keeps at most 64 of them.
 - **The response redactor rewrites every JSON and event-stream
@@ -630,7 +631,10 @@ cloud listener (ADR-0059), and the file a send attaches (ADR-0073).
 - **`/mcp` and `Stop` take only the loop's session, and tool calls only
   during a turn.** Every session in the loop's environment holds the
   token, one started there by hand included. The setup script has the
-  session's MCP client send its session's ID in `X-Spool-Session`, and
+  session's MCP client send its session's ID in `X-Rulo-Session`, or
+  `X-Spool-Session` from an environment set up before the rename, which
+  the hub reads until 1.1 (ADR-0074); either names a session to the same
+  checks, and
   `/mcp` takes a request only from the loop's recorded session, or the
   one a pending start's CLI printed. It answers that session's handshake
   and tool list at any time, since a client refused between turns stays

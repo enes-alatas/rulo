@@ -125,7 +125,7 @@ func postTo(t *testing.T, baseURL, token, body string) int {
 }
 
 // postToAs is postTo from the cloud session named session, as its MCP
-// client names it in X-Spool-Session; "" names none.
+// client names it in X-Rulo-Session; "" names none.
 func postToAs(t *testing.T, baseURL, token, session, body string) int {
 	t.Helper()
 	status, _ := mcpAnswer(t, baseURL, token, session, body)
@@ -137,7 +137,7 @@ func mcpAnswer(t *testing.T, baseURL, token, session, body string) (int, string)
 	t.Helper()
 	req, _ := http.NewRequest(http.MethodPost, baseURL+"/mcp", strings.NewReader(body))
 	if session != "" {
-		req.Header.Set("X-Spool-Session", session)
+		req.Header.Set("X-Rulo-Session", session)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json, text/event-stream")

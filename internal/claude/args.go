@@ -128,17 +128,11 @@ const HubMCPServer = "rulo"
 // LegacyHubMCPServer is the hub's server's name for a session minted before
 // the rename: every resume keeps the name the session was born with, since
 // its history calls its tools by it and no session is given both
-// (ADR-0074). A cloud environment's setup script names it too.
+// (ADR-0074). A cloud environment set up before the rename names it too,
+// until the operator pastes its setup script again.
 //
 // until 1.1 (ADR-0074)
 const LegacyHubMCPServer = "spool"
-
-// CloudHubMCPServer is the hub's server's name in the environment a cloud
-// setup script writes, so in every session of a loop in it. It is the old
-// name still: an environment keeps the one its script was pasted with, and
-// the script moves to the new one with the hub's check of the attach
-// hook's tool name (#1797).
-const CloudHubMCPServer = LegacyHubMCPServer
 
 // ReservedMCPServer says whether name is one the hub's own server can be
 // given, which no other server may take while either can be served: one
