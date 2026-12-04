@@ -59,8 +59,8 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <Link to="/" className="wordmark">
-          <SpoolGlyph spinning={busy} size={26} />
-          <span className="wordmark-text">spool</span>
+          <SpoolGlyph spinning={busy} size={30} />
+          <span className="wordmark-text">rulo</span>
         </Link>
 
         <Destinations variant="top" />
