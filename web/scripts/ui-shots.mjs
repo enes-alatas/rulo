@@ -307,7 +307,7 @@ await page.route('**/api/settings/egress', async (route) => {
   const view = await (await route.fetch()).json()
   const gateway = {
     reason:
-      "The hub: the loop's MCP tools and hooks reach Spool on this one port of your machine, and on no other.",
+      "The hub: the loop's MCP tools and hooks reach Rulo on this one port of your machine, and on no other.",
     hosts: ['host.docker.internal:8081'],
   }
   await route.fulfill({
@@ -1123,7 +1123,7 @@ const shootChat = async (name, chat) => {
   taken.push(file)
   await page.unroute('**/api/channels/fleet')
 }
-await shootChat('channel-telegram-group', chatOf('telegram', '-1002233445566', 'Spool fleet'))
+await shootChat('channel-telegram-group', chatOf('telegram', '-1002233445566', 'Rulo fleet'))
 await shootChat('channel-slack-channel', chatOf('slack', 'C07FLEET000', 'fleet'))
 // The Add Telegram group dialog, with the group the gardener's bot found.
 await routeFleetDetail({ chat: null, surfaces: ['telegram'] })
@@ -1133,7 +1133,7 @@ await page.route('**/api/channels/fleet/chats/found', (route) =>
       {
         surface: 'telegram',
         chat_id: '-1002233445566',
-        title: 'Spool fleet',
+        title: 'Rulo fleet',
         first_seen_at: now - 2 * 60 * 1000,
         found_by: ['gardener'],
       },
