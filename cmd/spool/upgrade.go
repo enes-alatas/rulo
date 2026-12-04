@@ -451,6 +451,11 @@ func (up *upgrader) resolve(ctx context.Context) (plan, error) {
 			return plan{}, fmt.Errorf("the owner of %s: %w", p.checkout, err)
 		}
 	}
+	// last, once nothing is left to refuse: the images the hub runs, read
+	// off the host as the hub reads them at its start
+	if !p.noDocker {
+		up.settleDefaultImages(ctx, &p.unit)
+	}
 	return p, nil
 }
 
@@ -507,7 +512,7 @@ func (up *upgrader) printPlan(p plan) {
 		steps = append(steps, "tag the images "+u.WorkstationImage+" and "+u.EgressImage+" point at as "+previousImage(u.WorkstationImage)+" and "+previousImage(u.EgressImage)+", for a rollback")
 	}
 	if up.sourceBuild() {
-		steps = append(steps, fmt.Sprintf("in %s, as %s: git fetch, check out %s, make build, make image", p.checkout, p.owner.Username, target))
+		steps = append(steps, fmt.Sprintf("in %s, as %s: git fetch, check out %s, make build, %s", p.checkout, p.owner.Username, target, u.makeImage()))
 	} else {
 		pull := "; pull the images by digest"
 		if p.noDocker {
@@ -1057,7 +1062,7 @@ func (up *upgrader) build(ctx context.Context, p plan) (candidate, error) {
 		checkout = "git fetch --tags origin && git checkout main && git pull --ff-only origin main"
 	}
 	up.step("building in %s as %s", p.checkout, p.owner.Username)
-	for _, script := range []string{checkout, "make build", "make image"} {
+	for _, script := range []string{checkout, "make build", p.unit.makeImage()} {
 		if script != checkout {
 			up.step("%s", script)
 		}
@@ -1219,29 +1224,38 @@ func parseMigrations(out string) ([]string, error) {
 	return names, nil
 }
 
-// parseImages reads `spool images` strictly: two pulls by digest,
+// parseImages reads `rulo images` strictly: two pulls by digest,
 // workstation then egress, each tagged with the hub's own name, and no
 // other line but a comment, as release-smoke.sh reads it. v0.6.0 printed
 // its header on stdout, and a parser without the comment case refused
-// every release (#1149).
+// every release (#1149). A build prints its images under the name it is
+// run as, rulo or spool (ADR-0074), and all four lines name the same one.
 func parseImages(out string) ([]string, error) {
-	var pulls []string
+	var pulls, tags []string
 	for line := range strings.SplitSeq(strings.TrimSuffix(out, "\n"), "\n") {
 		fields := strings.Fields(line)
 		switch {
 		case strings.HasPrefix(line, "#"):
 		case len(fields) == 3 && fields[0] == "docker" && fields[1] == "pull" && imageRef.MatchString(fields[2]):
 			pulls = append(pulls, fields[2])
-		case len(fields) == 4 && fields[0] == "docker" && fields[1] == "tag" && imageRef.MatchString(fields[2]) &&
-			(fields[3] == localWorkstationImage || fields[3] == localEgressImage):
+		case len(fields) == 4 && fields[0] == "docker" && fields[1] == "tag" && imageRef.MatchString(fields[2]):
+			tags = append(tags, fields[3])
 		default:
 			return nil, fmt.Errorf("the release's images don't read as pulls by digest: %q", line)
 		}
 	}
-	if len(pulls) != 2 || !strings.Contains(pulls[0], localWorkstationImage+"@") || !strings.Contains(pulls[1], localEgressImage+"@") {
-		return nil, fmt.Errorf("the release names %d images; want the workstation's and the egress proxy's", len(pulls))
+	for _, name := range []string{newName, oldName} { // until 1.1 (ADR-0074)
+		workstation, egress := workstationImageFor(name), egressImageFor(name)
+		if len(pulls) == 2 && strings.Contains(pulls[0], workstation+"@") && strings.Contains(pulls[1], egress+"@") {
+			for _, tag := range tags {
+				if tag != workstation && tag != egress {
+					return nil, fmt.Errorf("the release tags its %s images as %q", name, tag)
+				}
+			}
+			return pulls, nil
+		}
 	}
-	return pulls, nil
+	return nil, fmt.Errorf("the release names %d images; want the workstation's and the egress proxy's", len(pulls))
 }
 
 // sharedCopy puts a copy of bin, mode 0555, in a fresh directory of

@@ -91,8 +91,9 @@ The hub must be stopped. `spool.db` runs in WAL mode, so a copy taken under a
 running hub can miss its latest commits, and a loop that is awake is writing
 to its volume. The script refuses when a process holds `spool.db` open. It
 stops running workstation containers for the copy and starts them again
-afterwards. It reads volumes through the local `spool-workstation` image and
-never pulls one.
+afterwards. It reads volumes through the local workstation image named as
+the script is, `rulo-workstation` for `rulo-backup.sh`, or the other name's
+where only that one is built, and never pulls one.
 
 Run it as the hub's user or as root. The open-file check sees only the
 caller's processes, so run as anyone else it would pass against a running

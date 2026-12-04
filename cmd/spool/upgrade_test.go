@@ -343,8 +343,16 @@ func newUpgradeEnv(t *testing.T) (*upgradeEnv, *upgrader, *fakeHost, *bytes.Buff
 	return env, up, host, &out
 }
 
+// settleReads are the reads that settle the images a hub with no image
+// flag runs (settleDefaultImages): its run name's are on the host.
+var settleReads = []string{
+	"docker image inspect --format {{.Id}} spool-workstation",
+	"docker image inspect --format {{.Id}} spool-egress",
+}
+
 var releaseOrder = []string{
 	"systemctl show",
+	settleReads[0], settleReads[1],
 	"docker image inspect --format {{.Id}} spool-workstation",
 	"docker tag sha256:old-spool-workstation spool-workstation:spool-previous",
 	"docker image inspect --format {{.Id}} spool-egress",
@@ -513,6 +521,21 @@ func TestUpgradeReadsTheCandidateStrictly(t *testing.T) {
 	}
 	if got, err := parseImages(testImagesOK); err != nil || !slices.Equal(got, []string{testWSRef, testEgRef}) {
 		t.Errorf("good images = %v, %v", got, err)
+	}
+	// a build run as rulo prints the rulo packages and tags (ADR-0074)
+	ruloImages := strings.NewReplacer("spool-workstation", "rulo-workstation", "spool-egress", "rulo-egress").Replace(testImagesOK)
+	ruloWS, ruloEg := releaseImageFor(testWSRef, newName), releaseImageFor(testEgRef, newName)
+	if got, err := parseImages(ruloImages); err != nil || !slices.Equal(got, []string{ruloWS, ruloEg}) {
+		t.Errorf("rulo images = %v, %v", got, err)
+	}
+	for name, bad := range map[string]string{
+		"rulo pulls, spool tags": strings.Replace(ruloImages, " rulo-workstation\n", " spool-workstation\n", 1),
+		"spool pulls, rulo tags": strings.Replace(testImagesOK, " spool-egress\n", " rulo-egress\n", 1),
+		"a tag elsewhere":        strings.Replace(testImagesOK, " spool-egress\n", " ubuntu\n", 1),
+	} {
+		if _, err := parseImages(bad); err == nil {
+			t.Errorf("images %s: parsed; want a refusal", name)
+		}
 	}
 	// v0.6.0's own output, header on stdout: refused by v0.6.0 itself (#1149)
 	v060 := "# The images v0.6.0 was built with (ADR-0052). Each is pulled by digest,\n# which is its check, and tagged with the name the hub runs.\n" + testImagesOK
@@ -747,8 +770,8 @@ func TestUpgradeNeedsRootAndADryRunChangesNothing(t *testing.T) {
 	if err := up.run(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if got := host.commands(); !slices.Equal(got, []string{"systemctl show"}) {
-		t.Errorf("a dry run ran %q", got)
+	if got := host.commands(); !slices.Equal(got, append([]string{"systemctl show"}, settleReads...)) {
+		t.Errorf("a dry run ran %q; want only reads", got)
 	}
 	for _, want := range []string{env.bin, env.dataDir, "systemctl stop spool", "spool-backup.sh", "into a directory of theirs beside it"} {
 		if !strings.Contains(out.String(), want) {
@@ -802,6 +825,7 @@ func TestUpgradeBuildsMainAsTheCheckoutOwner(t *testing.T) {
 	owner := me.Username + "$ "
 	want := []string{
 		"systemctl show",
+		settleReads[0], settleReads[1],
 		owner + buildTools,
 		"docker image inspect --format {{.Id}} spool-workstation",
 		"docker tag sha256:old-spool-workstation spool-workstation:spool-previous",
@@ -809,7 +833,7 @@ func TestUpgradeBuildsMainAsTheCheckoutOwner(t *testing.T) {
 		"docker tag sha256:old-spool-egress spool-egress:spool-previous",
 		owner + "git fetch --tags origin && git checkout main && git pull --ff-only origin main",
 		owner + "make build",
-		owner + "make image",
+		owner + "make image IMAGE_NAME=spool",
 		owner + "git describe --tags --always --dirty",
 		"nobody --version",
 		"nobody migrations",
@@ -1039,8 +1063,8 @@ func TestUpgradeRefusesASourceBuildMissingItsTools(t *testing.T) {
 			t.Fatalf("dry run %v: %v; want node, npm and docker named", dryRun, err)
 		}
 		me, _ := user.Current()
-		if got := host.commands(); !slices.Equal(got, []string{"systemctl show", me.Username + "$ " + buildTools}) {
-			t.Errorf("dry run %v ran %q; want only the unit read and the tool check", dryRun, got)
+		if got := host.commands(); !slices.Equal(got, []string{"systemctl show", settleReads[0], settleReads[1], me.Username + "$ " + buildTools}) {
+			t.Errorf("dry run %v ran %q; want only the unit and image reads and the tool check", dryRun, got)
 		}
 		if strings.Contains(out.String(), "plan for unit") {
 			t.Errorf("dry run %v printed a plan it can't carry out:\n%s", dryRun, out)

@@ -81,7 +81,7 @@ func main() {
 	// `spool images` prints how to fetch the images a release was built with;
 	// the hub itself never pulls (ADR-0052).
 	if len(os.Args) > 1 && os.Args[1] == "images" {
-		os.Exit(imagesCommand(os.Args[2:], os.Stdout, os.Stderr))
+		os.Exit(imagesCommand(runName(), os.Args[2:], os.Stdout, os.Stderr))
 	}
 	// `sudo spool upgrade` upgrades the hub a systemd unit runs, backed up
 	// and rolled back on a failed check (ADR-0057).
@@ -106,8 +106,8 @@ func main() {
 	githubBin := flag.String("github-bin", "", "path to spool-github, the helper that hands a bare loop's git and gh its github-app token (#1054); unset: spool-github next to this binary")
 	runtimeChoice := flag.String("runtime", "auto", "default runtime for new loops: auto (docker when the daemon is reachable), docker, or bare")
 	allowBare := flag.Bool("allow-bare", false, "let the control room create uncontained bare loops on a hub whose default is docker; implied by --runtime bare (ADR-0017)")
-	workstationImage := flag.String("workstation-image", localWorkstationImage, "default image for docker workstations")
-	egressImage := flag.String("egress-image", localEgressImage, "image for the workstation egress proxy; empty leaves workstation egress open (ADR-0028)")
+	workstationImage := flag.String("workstation-image", workstationImageFor(runName()), "default image for docker workstations; unset: the one named for the name the hub is run as, or the other name's where only that one is built")
+	egressImage := flag.String("egress-image", egressImageFor(runName()), "image for the workstation egress proxy; empty leaves workstation egress open (ADR-0028); unset: the one named for the name the hub is run as, or the other name's where only that one is built")
 	egressAllow := flag.String("egress-allow", "", "comma-separated hosts (each \"host\" or \"host:port\") workstations may reach on top of the built-in allowlist; seeds the stored extra hosts on the first start, and the stored list wins after")
 	healthSec := flag.Int("workstation-health-sec", 45, "seconds between workstation liveness polls")
 	downGraceSec := flag.Int("problem-down-grace-sec", 300, "seconds a workstation stays down before the health check tells the loop's owner (ADR-0053)")
@@ -238,6 +238,20 @@ func main() {
 	apiAddr, mcpAddr := boundAddr(*listen, apiListener), boundAddr(mcpFlagAddr, mcpListener)
 	_, mcpPort, _ := net.SplitHostPort(mcpAddr)
 
+	// an image no flag names is the run name's, or the other name's where
+	// only that one is on the host (defaultImage)
+	imageProbe := docker.New(docker.Options{})
+	onHost := func(image string) bool {
+		_, err := imageProbe.RepoDigests(context.Background(), image)
+		return err == nil
+	}
+	runAs := runName()
+	if !flagPassed("workstation-image") {
+		*workstationImage = defaultImage(workstationImageFor(runAs), workstationImageFor(otherName(runAs)), onHost)
+	}
+	if !flagPassed("egress-image") {
+		*egressImage = defaultEgressImage(runAs, onHost)
+	}
 	dockerRuntime := docker.New(docker.Options{
 		DefaultImage: *workstationImage,
 		EgressImage:  *egressImage,
@@ -275,7 +289,7 @@ func main() {
 		log.Warn("claude version differs from the one Spool was verified against",
 			"found", ver, "tested", claude.TestedVersion)
 	}
-	logImageSource(context.Background(), log, *workstationImage, dockerRuntime.RepoDigests)
+	logImageSource(context.Background(), log, runAs, *workstationImage, dockerRuntime.RepoDigests)
 	// A containerized loop reaches the hub at the docker bridge gateway, so a
 	// loop listener bound to loopback or to any other one address is the one
 	// destination it is allowed and cannot use, and the fleet comes up

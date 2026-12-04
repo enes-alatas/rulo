@@ -41,7 +41,8 @@ func (up *upgrader) resolveManual(ctx context.Context) (hubUnit, error) {
 	if err != nil {
 		return hubUnit{}, fmt.Errorf("finding this binary: %w", err)
 	}
-	unit := hubUnit{Manual: true, Bin: self, Listen: up.listen, WorkstationImage: localWorkstationImage, EgressImage: localEgressImage}
+	unit := hubUnit{Manual: true, Bin: self, Listen: up.listen}
+	unit.defaultImages(self)
 	pid, err := up.hubPID(ctx, dataDir)
 	if err != nil {
 		return hubUnit{}, err
@@ -59,6 +60,9 @@ func (up *upgrader) resolveManual(ctx context.Context) (hubUnit, error) {
 			return hubUnit{}, fmt.Errorf("reading the hub's (pid %d) command line: %w", pid, err)
 		}
 		unit.Start = argv
+		if len(argv) > 0 {
+			unit.defaultImages(argv[0])
+		}
 		if err := unit.readFlags(unit.Start); err != nil {
 			return hubUnit{}, fmt.Errorf("the hub's command line: %w", err)
 		}

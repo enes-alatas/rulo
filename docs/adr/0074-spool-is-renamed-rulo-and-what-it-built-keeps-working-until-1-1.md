@@ -1,6 +1,6 @@
 # ADR-0074: Spool is renamed Rulo, and what it built keeps working until 1.1
 
-Date: 2026-12-03 · Status: accepted (the operator's decisions of 2026-12-03, recorded on epic #1785 and issue #1786) · Amended: 2026-12-03; 2026-12-04 (§3.4, the egress binary keeps its path until 1.1 and the aux home is renamed outright, #1793) · Relates to: ADR-0028, ADR-0048, ADR-0052, ADR-0056, ADR-0057, ADR-0061, ADR-0064, ADR-0073
+Date: 2026-12-03 · Status: accepted (the operator's decisions of 2026-12-03, recorded on epic #1785 and issue #1786) · Amended: 2026-12-03; 2026-12-04 (§3.4, the egress binary keeps its path until 1.1 and the aux home is renamed outright, #1793); 2026-12-04 (§3.4, a default image falls back to the other name's when only that one is on the host, #1817) · Relates to: ADR-0028, ADR-0048, ADR-0052, ADR-0056, ADR-0057, ADR-0061, ADR-0064, ADR-0073
 
 ## Context
 
@@ -237,6 +237,18 @@ would cost about 10 MB of pull and buy nothing. 1.1 renames it with the rest.
 `/tmp/spool-aux` is renamed `/tmp/rulo-aux` outright, with no link: the hub
 passes it as `HOME` to each helper container it runs, and no image holds the
 path, so a hub of either name works with an image of either name.
+
+**Amendment (2026-12-04, #1817):** with no `--workstation-image` or
+`--egress-image`, the hub and its upgrader take the image named for the
+name they run as when it is on the host, the other name's when only that
+one is, and otherwise the run name's. The backup script already picks its
+image this way. `nameOf` answers `rulo` for any argv[0] but `spool`, so a
+v0.9 unit whose binary has another name (`spool-hub`) would default, after
+a v0.9 upgrade that tags only `spool-*`, to images it does not have, and
+every docker wake would fail. Until 1.1. Until #1808 decouples the egress
+network names from the image's name, the egress default takes
+`spool-egress` whenever it is on the host, so the wall's names never move
+under a running fleet; a fresh `rulo` host still gets `rulo-egress`.
 
 #### 3.5 The loop contract
 
