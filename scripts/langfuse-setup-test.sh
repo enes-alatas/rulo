@@ -12,23 +12,25 @@ pass() { printf 'ok   %s\n' "$1"; }
 fail() { printf 'FAIL %s\n' "$1"; failures=$((failures + 1)); }
 check() { if eval "$2"; then pass "$1"; else fail "$1"; fi; }
 
-# a docker that knows one network, spool-egress
+# a docker that knows one network, rulo-egress, the wall's name since the
+# rename (ADR-0074)
 mkdir -p "$work/bin"
 cat >"$work/bin/docker" <<'STUB'
 #!/usr/bin/env bash
-[ "$1 $2" = "network inspect" ] && [ "$3" = spool-egress ] && exit 0
+[ "$1 $2" = "network inspect" ] && [ "$3" = rulo-egress ] && exit 0
 exit 1
 STUB
 chmod +x "$work/bin/docker"
 setup() { PATH=$work/bin:$PATH bash scripts/langfuse-setup.sh "$@"; }
 
 check "refuses until the hub's egress network exists" \
-	'SPOOL_EGRESS_NETWORK=other setup --out "$work/no-net.env" --hub-out "$work/no-net.hub" 2>"$work/err"; [ $? -ne 0 ] && [ ! -e "$work/no-net.env" ] && [ ! -e "$work/no-net.hub" ] && grep -q "start the hub" "$work/err"'
+	'RULO_EGRESS_NETWORK=other setup --out "$work/no-net.env" --hub-out "$work/no-net.hub" 2>"$work/err"; [ $? -ne 0 ] && [ ! -e "$work/no-net.env" ] && [ ! -e "$work/no-net.hub" ] && grep -q "start the hub" "$work/err"'
 rm -f "$work/no-net.env"
 
 setup --out "$work/a.env" --hub-out "$work/a.hub" --admin-email ops@example.org 2>/dev/null
 check "writes the file 0600" '[ "$(stat -c %a "$work/a.env" 2>/dev/null || stat -f %Lp "$work/a.env")" = 600 ]'
-keys="SPOOL_EGRESS_NETWORK POSTGRES_PASSWORD CLICKHOUSE_PASSWORD MINIO_ROOT_PASSWORD REDIS_AUTH SALT ENCRYPTION_KEY NEXTAUTH_SECRET LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY LANGFUSE_ADMIN_EMAIL LANGFUSE_ADMIN_PASSWORD LANGFUSE_INIT_PROJECT_ID"
+check "names the wall rulo-egress under the new variable" 'grep -qx "RULO_EGRESS_NETWORK=rulo-egress" "$work/a.env" && ! grep -q "^SPOOL_EGRESS_NETWORK=" "$work/a.env"'
+keys="RULO_EGRESS_NETWORK POSTGRES_PASSWORD CLICKHOUSE_PASSWORD MINIO_ROOT_PASSWORD REDIS_AUTH SALT ENCRYPTION_KEY NEXTAUTH_SECRET LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY LANGFUSE_ADMIN_EMAIL LANGFUSE_ADMIN_PASSWORD LANGFUSE_INIT_PROJECT_ID"
 check "sets every variable compose requires, none empty" \
 	'for k in $keys; do grep -Eq "^$k=.+" "$work/a.env" || exit 1; done'
 check "every \${VAR:?} in the compose file is set by the env file" \
@@ -72,8 +74,8 @@ check "Langfuse's telemetry and sign-up are off" \
 	'grep -q "TELEMETRY_ENABLED: \"false\"" "$compose" && grep -q "AUTH_DISABLE_SIGNUP: \"true\"" "$compose"'
 check "the datastores and the worker are on the internal langfuse network alone" \
 	'[ "$(grep -c "^    networks: \[langfuse\]$" "$compose")" = 5 ] && sed -n "/^networks:/,\$p" "$compose" | grep -A1 "^  langfuse:" | grep -q "internal: true"'
-check "the egress network is external, named by a variable defaulting to spool-egress" \
-	'sed -n "/^networks:/,\$p" "$compose" | grep -A3 "^  egress:" | grep -q "external: true" && grep -qF "name: \${SPOOL_EGRESS_NETWORK:-spool-egress}" "$compose"'
+check "the egress network is external, named by the new variable, then the old, then rulo-egress" \
+	'sed -n "/^networks:/,\$p" "$compose" | grep -A3 "^  egress:" | grep -q "external: true" && grep -qF "name: \${RULO_EGRESS_NETWORK:-\${SPOOL_EGRESS_NETWORK:-rulo-egress}}" "$compose"'
 check "no service names a loop network" '! grep -q "spool-egress-loop" "$compose"'
 
 if [ "$failures" -gt 0 ]; then

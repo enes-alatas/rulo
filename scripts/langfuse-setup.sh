@@ -22,7 +22,8 @@ set -euo pipefail
 out=docker/langfuse/langfuse.env
 hub_out=docker/langfuse/hub.env
 email=admin@example.com
-network=${SPOOL_EGRESS_NETWORK:-spool-egress}
+# until 1.1 (ADR-0074)
+network=${RULO_EGRESS_NETWORK:-${SPOOL_EGRESS_NETWORK:-rulo-egress}}
 
 usage() { sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 die() { printf 'langfuse-setup: %s\n' "$1" >&2; exit 1; }
@@ -46,7 +47,7 @@ esac
 command -v openssl >/dev/null || die "openssl generates the secrets and isn't installed"
 command -v docker >/dev/null || die "docker isn't installed; the profile runs on docker"
 docker network inspect "$network" >/dev/null 2>&1 ||
-	die "the hub's egress network $network doesn't exist yet: start the hub with the docker runtime once, then run this again (or set SPOOL_EGRESS_NETWORK if its proxy image has another name)"
+	die "the hub's egress network $network doesn't exist yet: start the hub with the docker runtime once, then run this again (or set RULO_EGRESS_NETWORK if its proxy image has another name)"
 
 hex() { openssl rand -hex "$1"; }
 umask 077
@@ -57,7 +58,7 @@ public_key=pk-lf-$(hex 16)
 secret_key=sk-lf-$(hex 24)
 cat >"$tmp" <<ENV
 # Written by scripts/langfuse-setup.sh. Secret: never commit or paste it.
-SPOOL_EGRESS_NETWORK=$network
+RULO_EGRESS_NETWORK=$network
 POSTGRES_PASSWORD=$(hex 24)
 CLICKHOUSE_PASSWORD=$(hex 24)
 MINIO_ROOT_PASSWORD=$(hex 24)

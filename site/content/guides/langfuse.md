@@ -44,9 +44,12 @@ docker compose -f docker/langfuse/compose.yml \
     it from the hub's user: every bare loop runs as that user.
   - `docker/langfuse/hub.env`, the key pair alone, which the hub reads.
     Anyone with the key pair can read every trace.
-- **A hub with a non-default proxy image:** its egress network has the
-  image's name. Pass it with `SPOOL_EGRESS_NETWORK=<name>` to the setup
-  script, which writes it into the env file.
+- **A hub with a non-default proxy image:** its egress network is
+  `rulo-egress-<image name>`, or `rulo-egress-<suffix>` for an image named
+  `rulo-egress-<suffix>`. Pass it with `RULO_EGRESS_NETWORK=<name>` to the
+  setup script, which writes it into the env file. A file written before
+  the rename names the network `SPOOL_EGRESS_NETWORK`; compose still reads
+  that, and the hub joins Langfuse to the new wall at its first wake.
 - **Signing in:** the UI is at `http://127.0.0.1:3000` on the hub's
   machine, through `ssh -L 3000:127.0.0.1:3000` from elsewhere. Sign in as
   the admin with the password from the env file.
