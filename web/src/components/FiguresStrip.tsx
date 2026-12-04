@@ -24,6 +24,7 @@ import { teamGroups } from '../teams'
 import { RowOrb } from './LoopOrb'
 import { messageTime } from './MessageKnot'
 import { useMinuteClock } from './PlanUsage'
+import { HUB_SERVER_LABEL } from '../hubServer'
 
 // How the loops are doing (#1301), from the figures the hub reads back from
 // Langfuse (#1300). A window to pick, then a card a loop by default, each
@@ -312,8 +313,9 @@ function Body({ figures }: { figures: LoopFigures }) {
           {f.tools.length === 0 && <span className="figures-none">no tool calls</span>}
           {toolMix(f.tools).map((t) => (
             <div key={t.name} className={`figures-tool${t.other ? ' other' : ''}`}>
-              <span className="figures-tool-name" title={t.name}>
+              <span className="figures-tool-name" title={t.hub ? `${t.name}, ${HUB_SERVER_LABEL}'s` : t.name}>
                 {t.name}
+                {t.hub && <span className="figures-tool-server"> · {HUB_SERVER_LABEL}</span>}
               </span>
               <span className="figures-bar" aria-hidden="true">
                 <span style={{ width: `${t.share * 100}%` }} />

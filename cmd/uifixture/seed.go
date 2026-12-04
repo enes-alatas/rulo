@@ -91,6 +91,18 @@ func seedTimeline(ctx context.Context, db store.Store, loopID string) error {
 				"text": "Opened https://github.com/example/handbook/pull/48 for the three pages.",
 			}}},
 		}},
+		// The reply goes out through the hub's own tool, which the room shows
+		// by its name and marks as Rulo's (#1799).
+		{typ: "assistant", at: -8*time.Minute - 5*time.Second, payload: map[string]any{
+			"message": map[string]any{"content": []map[string]any{{
+				"type": "tool_use", "name": "mcp__spool__send_message", "id": "toolu_fixture_2",
+				"input": map[string]any{
+					"destination": "channel:group",
+					"reply_to":    "ref:118",
+					"text":        "PR #48 fixes the three pages.",
+				},
+			}}},
+		}},
 		{typ: "result", at: -8 * time.Minute, payload: map[string]any{
 			"total_cost_usd": turn.SessionCostUSD,
 			"duration_ms":    turn.DurationMS,
