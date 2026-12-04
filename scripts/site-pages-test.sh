@@ -28,6 +28,12 @@ git -C "$repo" commit --quiet --allow-empty -m site
 git -C "$repo" tag v0.0.1 \
 	"$(git -C "$repo" commit-tree -m 'no site' "$(git -C "$repo" mktree < /dev/null)")"
 git -C "$repo" tag v0.0.2 HEAD
+# v0.0.3 is a release whose own hugo.yaml names the site's old address
+sed -i 's|^baseURL: .*|baseURL: https://enes-alatas.github.io/spool/|' "$repo/site/hugo.yaml"
+git -C "$repo" commit --quiet -am 'old address'
+git -C "$repo" tag v0.0.3 HEAD
+git -C "$repo" checkout --quiet HEAD~1 -- site/hugo.yaml
+git -C "$repo" commit --quiet -m 'this address'
 
 # pages NAME TAG... builds both trees as the workflow does, into $work/NAME.
 pages() {
@@ -47,7 +53,7 @@ gh=https://github.com/enes-alatas/spool/tree
 pages none
 has 'none: the root carries the banner' "$work/none/index.html" "$banner"
 has 'none: /next/ carries the banner' "$work/none/next/index.html" "$banner"
-has 'none: /next/ is served under /next/' "$work/none/next/index.html" 'href=/spool/next/'
+has 'none: /next/ is served under /next/' "$work/none/next/index.html" 'href=/next/'
 has 'none: the menu offers next' "$work/none/index.html" '>next (main)<'
 
 pages unsited v0.0.1 v0.0.0
@@ -62,6 +68,11 @@ has 'sited: the root is the latest in the menu' "$work/sited/index.html" '>v0.0.
 has '/next/ points to the release' "$work/sited/next/index.html" 'The v0.0.2 docs'
 has 'sited: an older release links to its files' "$work/sited/index.html" "$gh/v0.0.1"
 if [ "$(git -C "$repo" worktree list | wc -l)" -eq 1 ]; then pass 'sited: no release worktree is left'; else fail 'sited: no release worktree is left'; fi
+
+pages moved v0.0.3 v0.0.2
+has 'moved: the root is the release site/' "$work/moved.log" "the root is v0.0.3's own site/"
+has 'moved: the root is served at the checkout address' "$work/moved/index.html" 'rel=canonical href=https://rulo.sh/'
+lacks 'moved: the root links nothing under the old address' "$work/moved/index.html" 'enes-alatas.github.io/spool/'
 
 if (cd "$repo" && bash scripts/site-pages.sh root "$work/bad" 'v1;id') > /dev/null 2>&1; then fail 'a tag that is no release tag is refused'; else pass 'a tag that is no release tag is refused'; fi
 if (cd "$repo" && bash scripts/site-pages.sh root relative) > /dev/null 2>&1; then fail 'a relative OUT is refused'; else pass 'a relative OUT is refused'; fi
