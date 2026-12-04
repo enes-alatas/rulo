@@ -131,3 +131,7 @@ docker compose -f docker/langfuse/compose.yml \
 - **Upgrading Langfuse:** the images are pinned by digest in the compose
   file, so it moves only with a Rulo release that changes them. After
   pulling one, run the `up` again.
+- **The wall line:** an upgrade run by a Rulo build moves a
+  `SPOOL_EGRESS_NETWORK` line naming the old wall to
+  `RULO_EGRESS_NETWORK` naming the new one, and brings Langfuse up again
+  ([Upgrade](../../run-a-hub/upgrade/)).

@@ -59,6 +59,11 @@ wake after the upgrade takes as long as the copy. The hub takes the old
 wall's proxy down when it starts, so a workstation still behind the old
 wall has no way out until its loop wakes.
 
+A Langfuse beside the hub is joined to the new wall by the hub at each
+wake, so its traces keep arriving. Its `langfuse.env` names the old wall
+until an upgrade run by a Rulo build rewrites that one line
+([Upgrade](../upgrade/)).
+
 The hub checks for free disk before a copy. When there isn't enough, it
 leaves the loop on its old volume and says so in its log. The old
 `spool-ws-<loop id>` volume is kept as the way back, and deleting the

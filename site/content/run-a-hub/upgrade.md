@@ -53,6 +53,22 @@ changes none, and a rollback restores none, so copying them would only
 keep the hub down longer. So it isn't a full backup: keep the
 [scheduled one](../backup/) running for the volumes.
 
+A hub with [Langfuse](../../guides/langfuse/) beside it has one more
+step once the new hub answers. A `langfuse.env` written before the rename
+names the old egress wall, `SPOOL_EGRESS_NETWORK=spool-egress`. The
+upgrade rewrites that one line as `RULO_EGRESS_NETWORK=rulo-egress`,
+keeping the file's mode and owner. If Langfuse was running, the upgrade
+runs its `docker compose ... up -d` again; a stopped one stays stopped.
+This is the one file of yours the upgrade edits, and it names the file
+when it does. It finds the file through the `langfuse-web` container. It leaves the file alone
+when the line names a network of your own, when the compose file beside
+it doesn't read `RULO_EGRESS_NETWORK` yet, or when the new wall isn't
+there yet, and says which. A failure here only warns: the hub is already
+upgraded, and it joins Langfuse to the new wall at each wake anyway.
+`--dry-run` shows the rewrite and the compose command. A hub with no
+Langfuse gets no step. The step is in the binary that runs the
+upgrade, so a hub on v0.9 gets it from its second upgrade on.
+
 Before it builds or pulls, the upgrade tags the images the hub runs as
 `rulo-workstation:spool-previous` and `rulo-egress:spool-previous`, and
 a rollback tags them back. They stay until the next upgrade moves them;

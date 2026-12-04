@@ -80,6 +80,15 @@ func legacyWallName(image string) string {
 	return base
 }
 
+// WallNames is the wall a hub with this egress image runs and the one a
+// hub before the rename ran for it, so the upgrade can move an operator's
+// langfuse.env from the second to the first (#1829).
+//
+// until 1.1 (ADR-0074)
+func WallNames(image string) (wall, legacy string) {
+	return wallName(image), legacyWallName(image)
+}
+
 // productSuffix is what follows the product's name, under either name, in
 // an egress image's base name: "" for spool-egress or rulo-egress itself,
 // "-itest" for spool-egress-itest. ok is false for an image of neither.
