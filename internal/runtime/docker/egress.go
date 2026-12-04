@@ -71,7 +71,7 @@ func wallName(image string) string {
 //	rulo-egress-itest          -> spool-egress-itest
 //	acme/door:2                -> door
 //
-// until the next upgrade removes the old wall (ADR-0074)
+// until 1.1 (ADR-0074)
 func legacyWallName(image string) string {
 	base := imageBase(image)
 	if suffix, ok := productSuffix(base); ok {
@@ -127,7 +127,7 @@ func (rt *Runtime) egressContainer() string { return wallName(rt.egressImage) + 
 //
 //	rulo-egress, loop abc   -> network rulo-egress-loop-abc
 func (rt *Runtime) loopNetwork(loopID string) string {
-	return rt.egressNetwork() + "-loop-" + loopID
+	return rt.egressNetwork() + LoopNetworkInfix + loopID
 }
 
 // loopNetworkWallKey labels a loop network with the wall it belongs to, so
@@ -278,7 +278,7 @@ func (rt *Runtime) removeLoopNetwork(ctx context.Context, loopID string) error {
 // here. Best effort: a failure is logged, and the next start tries again.
 // A host with no daemon to reach has no proxy to remove, and is not told.
 //
-// until the next upgrade removes the old wall (ADR-0074)
+// until 1.1 (ADR-0074)
 func (rt *Runtime) RetireLegacyProxy(ctx context.Context) {
 	legacy := legacyWallName(rt.egressImage)
 	if !rt.egressEnabled() || legacy == rt.egressNetwork() || rt.Available(ctx) != nil {
@@ -297,13 +297,13 @@ func (rt *Runtime) RetireLegacyProxy(ctx context.Context) {
 // (RetireLegacyProxy), and is removed again here in case something made it
 // since. Best effort: what fails is logged and left to the next move.
 //
-// until the next upgrade removes the old wall (ADR-0074)
+// until 1.1 (ADR-0074)
 func (rt *Runtime) leaveLegacyWall(ctx context.Context, loopID string) {
 	legacy := legacyWallName(rt.egressImage)
 	if !rt.egressEnabled() || legacy == rt.egressNetwork() {
 		return
 	}
-	proxy, network := legacy+"-proxy", legacy+"-loop-"+loopID
+	proxy, network := legacy+"-proxy", legacy+LoopNetworkInfix+loopID
 	logFailure := func(step string, err error) {
 		slog.Default().Warn("could not take down the wall from before the rename", "step", step, "err", err)
 	}
@@ -629,7 +629,7 @@ const langfuseService = "langfuse-web"
 // is left alone. Best effort: a failure is logged, and the next wake tries
 // again.
 //
-// until the next upgrade removes the old wall (ADR-0074)
+// until 1.1 (ADR-0074)
 func (rt *Runtime) joinLangfuse(ctx context.Context) {
 	legacy, wall := legacyWallName(rt.egressImage), rt.egressNetwork()
 	if legacy == wall {

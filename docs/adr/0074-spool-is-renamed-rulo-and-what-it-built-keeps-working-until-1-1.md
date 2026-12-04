@@ -1,6 +1,6 @@
 # ADR-0074: Spool is renamed Rulo, and what it built keeps working until 1.1
 
-Date: 2026-12-03 · Status: accepted (the operator's decisions of 2026-12-03, recorded on epic #1785 and issue #1786) · Amended: 2026-12-03; 2026-12-04 (§3.4, the egress binary keeps its path until 1.1 and the aux home is renamed outright, #1793); 2026-12-04 (§3.4, a default image falls back to the other name's when only that one is on the host, #1817); 2026-12-04 (§2, `/api/version` names the run name, #1821); 2026-12-04 (§3.4 and D3, how the wall is named and a home is moved, #1808); 2026-12-04 (D3, when the hub joins Langfuse to the new wall, #1809) · Relates to: ADR-0028, ADR-0048, ADR-0052, ADR-0056, ADR-0057, ADR-0061, ADR-0064, ADR-0073
+Date: 2026-12-03 · Status: accepted (the operator's decisions of 2026-12-03, recorded on epic #1785 and issue #1786) · Amended: 2026-12-03; 2026-12-04 (§3.4, the egress binary keeps its path until 1.1 and the aux home is renamed outright, #1793); 2026-12-04 (§3.4, a default image falls back to the other name's when only that one is on the host, #1817); 2026-12-04 (§2, `/api/version` names the run name, #1821); 2026-12-04 (§3.4 and D3, how the wall is named and a home is moved, #1808); 2026-12-04 (D3, when the hub joins Langfuse to the new wall, #1809); 2026-12-04 (D3, what the upgrade removes of a moved loop's old state, #1831) · Relates to: ADR-0028, ADR-0048, ADR-0052, ADR-0056, ADR-0057, ADR-0061, ADR-0064, ADR-0073
 
 ## Context
 
@@ -315,6 +315,22 @@ workstation never sits on the wall itself. The old wall's network then
 stays while Langfuse is on it, because Langfuse's compose file names it
 until the next upgrade rewrites that line. The hub removes it the next time
 it makes a workstation after compose has taken Langfuse off it.
+
+**Amendment (2026-12-04, #1831):** the upgrade removes what a moved loop
+left behind once the new hub answers, after the Langfuse step, so a
+failed backup, check or start never reaches it and a rollback has every
+volume it had. An old volume goes only when the loop's new volume holds
+the marker its copy writes last, read in a container with no network and
+no capability but `DAC_READ_SEARCH`, which a home its owner keeps from
+others (0750, or 0700) needs. An old wall network or loop network goes only when it is
+`--internal`, has nothing on it, and is named for the product
+(`spool-egress` with any suffix). A hub whose egress image had a name of
+its own named its old wall after that image, a name another tool on the
+host may hold, so the upgrade names that network and leaves it for the
+operator to remove. Each removal and each object kept is named in the
+upgrade's output, and `--dry-run` lists both. The code's markers for
+these read "until 1.1", the form the 1.1 removal of fallbacks searches
+for.
 
 #### 3.5 The loop contract
 

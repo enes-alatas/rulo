@@ -313,6 +313,8 @@ type plan struct {
 	noDocker bool
 	// langfuse is the operator's Langfuse env file move, nil for none (#1829)
 	langfuse *langfuseMove
+	// leftovers is what moved loops left behind, nil when not looked (#1831)
+	leftovers *legacyLeftovers
 }
 
 func (up *upgrader) printf(format string, args ...any) {
@@ -354,6 +356,7 @@ func (up *upgrader) run(ctx context.Context) error {
 	if up.dryRun {
 		if !p.noDocker {
 			p.langfuse = up.findLangfuse(ctx, p.unit)
+			p.leftovers = up.findLegacyLeftovers(ctx, p.unit)
 		}
 		up.printPlan(p)
 		if up.sourceBuild() && up.euid() != 0 && !up.asSelf() {
@@ -561,6 +564,7 @@ func (up *upgrader) printPlan(p plan) {
 	if line := p.langfuse.planLine(); line != "" {
 		steps = append(steps, line)
 	}
+	steps = append(steps, p.leftovers.planLines()...)
 	for i, step := range steps {
 		up.printf("  %d. %s", i+1, step)
 	}
@@ -724,6 +728,7 @@ func (up *upgrader) execute(ctx context.Context, p plan) error {
 		up.step("%s runs %s and answers healthy. The backup is %s; the previous build is %s.previous.", u.label(), cand.version, dataFile, u.Bin)
 		if !p.noDocker {
 			up.moveLangfuse(ctx, u)
+			up.removeLegacyLeftovers(ctx, u)
 		}
 		return nil
 	}

@@ -20,6 +20,18 @@ const (
 	legacyLabelPrefix = "spool." // until 1.1 (ADR-0074)
 )
 
+// What a loop that moved left behind, as the upgrade finds it to remove
+// (#1831): its home's volume under each name, and the file a finished copy
+// ends with in the new one.
+const (
+	VolumePrefix       = workstationPrefix
+	LegacyVolumePrefix = legacyWorkstationPrefix // until 1.1 (ADR-0074)
+	HomeCopiedMarker   = homeCopiedMarker        // until 1.1 (ADR-0074)
+	// LoopNetworkInfix joins a wall's name and a loop's id in the name of
+	// that loop's network behind it
+	LoopNetworkInfix = "-loop-"
+)
+
 // containerName is the name a loop's workstation is made under: its
 // container, and its volume when the loop has none yet.
 func containerName(loopID string) string { return workstationPrefix + loopID }

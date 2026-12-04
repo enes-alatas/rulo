@@ -16,7 +16,7 @@ import (
 // workstation stopped, and the old volume is kept as the rollback until
 // the next upgrade removes it.
 //
-// until the next upgrade removes the old volumes (ADR-0074)
+// until 1.1 (ADR-0074)
 
 // homeCopiedMarker is the file a copy of a home ends with, relative to the
 // home: a new volume without it holds a copy that was cut short, which is
@@ -160,4 +160,24 @@ func (rt *Runtime) markMoveTried(loopID string) {
 		rt.moveTried = map[string]bool{}
 	}
 	rt.moveTried[loopID] = true
+}
+
+// HomeCopiedCheck is the docker command line, without "docker", that
+// exits 0 when volume holds a finished copy of a home and 1 when it holds
+// none, for the upgrade to tell a loop that moved (#1831). It reads the
+// volume read-only from a container that can do nothing else: no network,
+// a read-only root, no privilege to gain, and of root's capabilities only
+// DAC_READ_SEARCH. That one it needs: the volume's root is the loop's
+// home, which its owner may keep from everyone else (0750 from useradd,
+// or a loop's own chmod 700 ~). The image's entrypoint is skipped.
+//
+// until 1.1 (ADR-0074)
+func HomeCopiedCheck(volume, image string) []string {
+	return []string{
+		"run", "--pull=never", "--rm", "--network", "none",
+		"--cap-drop", "ALL", "--cap-add", "DAC_READ_SEARCH",
+		"--security-opt", "no-new-privileges", "--read-only", "--user", "0:0", "--entrypoint", "sh",
+		"--volume", volume + ":/home-copy:ro", image,
+		"-c", "test -e /home-copy/" + homeCopiedMarker,
+	}
 }

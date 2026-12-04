@@ -1277,6 +1277,15 @@ ADR-0045 is the whole record. In short:
   upgrade opens only a regular file named `langfuse.env` that has no
   other name and isn't a symlink, and changes only a line that names the
   old wall.
+- **The upgrade removes docker state a moved loop left behind.** As root,
+  it removes an old `spool-ws-<loop>` volume only when the loop's new
+  volume holds the marker its copy writes last. That check reads the new
+  volume read-only, from a container with no network and no capability
+  but `DAC_READ_SEARCH`, which reads a home kept from others.
+  It removes only old wall networks that are named for the product,
+  `--internal`, and empty. A network named after a custom egress image
+  could belong to another tool, so the upgrade leaves it (#1831). Docker
+  refuses to remove a volume a container is using.
 
 ### Runner
 
