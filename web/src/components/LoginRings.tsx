@@ -12,6 +12,8 @@ import {
   readingFrom,
   ringName,
   RING_KEY,
+  usedText,
+  fullTitle,
 } from '../planCap'
 
 // The plan strip on a hub with more than one Claude login (ADR-0060,
@@ -229,8 +231,10 @@ function WindowRow({ name, window, now }: { name: string; window: PlanWindow | n
     <div className="login-ring-row">
       <span>{name}</span>
       <span>
-        <span style={{ color: gradedColor(pct) }}>{pct}%</span> ·{' '}
-        {window.reset || !window.resets_at ? 'reset' : formatResets(window.resets_at, now)}
+        <span style={{ color: gradedColor(pct) }} title={fullTitle(window.used_percent)}>
+          {usedText(window.used_percent)}
+        </span>{' '}
+        · {window.reset || !window.resets_at ? 'reset' : formatResets(window.resets_at, now)}
         {!!window.cap_percent && ` · cap ${window.cap_percent}%`}
       </span>
     </div>

@@ -18,6 +18,8 @@ import {
   readingFrom,
   ringName,
   usageLogins,
+  usedText,
+  fullTitle,
 } from './planCap'
 
 const now = Date.UTC(2026, 9, 9, 12, 0)
@@ -34,6 +36,16 @@ describe('capReason', () => {
   it('names the window over its threshold and when it resets', () => {
     expect(capReason(usage({ cap: { windows: ['five_hour'], until: minutes(41) } }), now)).toBe(
       'The 5-hour window is at 93%, over its 90% threshold. Loops sleep until it resets in 41m; messages wait in their inboxes.',
+    )
+  })
+
+  it('says a window at or past 100% is full', () => {
+    const full = usage({
+      five_hour: { used_percent: 109, resets_at: minutes(41), cap_percent: 90 },
+      cap: { windows: ['five_hour'], until: minutes(41) },
+    })
+    expect(capReason(full, now)).toBe(
+      'The 5-hour window is full, over its 90% threshold. Loops sleep until it resets in 41m; messages wait in their inboxes.',
     )
   })
 
@@ -110,6 +122,10 @@ describe("a loop's login cap", () => {
 describe('capIdleStatus', () => {
   it('says where usage stands', () => {
     expect(capIdleStatus(usage(), now)).toBe('Not capped: 5-hour at 93%, 7-day at 72%.')
+    const full = usage({ five_hour: { used_percent: 109, resets_at: minutes(41) } })
+    expect(capIdleStatus(full, now)).toBe('Not capped: 5-hour full, 7-day at 72%.')
+    const almost = usage({ five_hour: { used_percent: 99.6, resets_at: minutes(41) } })
+    expect(capIdleStatus(almost, now)).toBe('Not capped: 5-hour at 99%, 7-day at 72%.')
   })
 
   it('says a Resume now is holding, until when', () => {
@@ -276,5 +292,26 @@ describe('capReach', () => {
     expect(
       capReach([login('default', { ...live, source: 'usage_command' }), login('work')], new Set(['default'])),
     ).toBe('The cap acts on every login here (default and work).')
+  })
+})
+
+// Claude reports a full window past 100: the plan refuses new requests at
+// 100, and use already under way still counts (#1834).
+describe('usedText', () => {
+  it('says the percent below 100 and full from 100 on', () => {
+    expect(usedText(0)).toBe('0%')
+    expect(usedText(99)).toBe('99%')
+    // a cloud login's /usage reads with decimals: short of 100 is not full,
+    // nor does it round up to 100%
+    expect(usedText(99.6)).toBe('99%')
+    expect(usedText(93.4)).toBe('93%')
+    expect(usedText(100)).toBe('full')
+    expect(usedText(109)).toBe('full')
+  })
+
+  it('titles only a full window, with its exact figure', () => {
+    expect(fullTitle(99.6)).toBeUndefined()
+    expect(fullTitle(100)).toBe('100%')
+    expect(fullTitle(109.4)).toBe('109%')
   })
 })
