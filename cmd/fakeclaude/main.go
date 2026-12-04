@@ -355,7 +355,8 @@ func main() {
 				if _, err := os.Stat(filepath.Join(stateDir, "mcp-failed")); err == nil {
 					status = "failed"
 				}
-				servers := []map[string]any{{"name": "spool", "status": status, "source": "dynamic"}}
+				hub := hubServerName(mcpConfig)
+				servers := []map[string]any{{"name": hub, "status": status, "source": "dynamic"}}
 				// every other configured server is reported connected: none
 				// is dialled, a test reads only which ones claude was given
 				for _, name := range otherMCPServers(mcpConfig) {
@@ -364,7 +365,7 @@ func main() {
 				init["mcp_servers"] = servers
 				if status == "connected" {
 					// a server that did not connect gave no tools
-					tools = append(tools, "mcp__spool__send_message")
+					tools = append(tools, "mcp__"+hub+"__send_message")
 				}
 			}
 			init["tools"] = tools
@@ -920,13 +921,39 @@ func readMCPConfig(flagConfig string) (map[string]mcpServerEntry, error) {
 	return cfg.MCPServers, nil
 }
 
+// hubServerNames are the names the hub gives its own server in a
+// --mcp-config, one per session: the session's history calls the hub's
+// tools by it (ADR-0074).
+var hubServerNames = []string{"rulo", "spool"}
+
+// hubServer is the hub's own server in a config: the entry under whichever
+// of hubServerNames the config uses, and that name.
+func hubServer(servers map[string]mcpServerEntry) (string, mcpServerEntry, bool) {
+	for _, name := range hubServerNames {
+		if entry, ok := servers[name]; ok {
+			return name, entry, true
+		}
+	}
+	return "", mcpServerEntry{}, false
+}
+
+// hubServerName is the hub's server's name in the config, the new one when
+// the config names neither.
+func hubServerName(flagConfig string) string {
+	servers, _ := readMCPConfig(flagConfig)
+	if name, _, ok := hubServer(servers); ok {
+		return name
+	}
+	return hubServerNames[0]
+}
+
 // otherMCPServers names the configured servers besides the hub's, sorted.
 // An unreadable config names none.
 func otherMCPServers(flagConfig string) []string {
 	servers, _ := readMCPConfig(flagConfig)
 	var names []string
 	for name := range servers {
-		if name != "spool" {
+		if !slices.Contains(hubServerNames, name) {
 			names = append(names, name)
 		}
 	}
@@ -942,9 +969,9 @@ func mcpConnect(flagConfig string) (*mcp.ClientSession, error) {
 	if err != nil {
 		return nil, err
 	}
-	srv, ok := servers["spool"]
+	_, srv, ok := hubServer(servers)
 	if !ok || srv.URL == "" {
-		return nil, errors.New("mcp config names no spool server with a url")
+		return nil, errors.New("mcp config names no hub server with a url")
 	}
 	client := mcp.NewClient(&mcp.Implementation{Name: "fakeclaude", Version: "0"}, nil)
 	sess, err := client.Connect(context.Background(), &mcp.StreamableClientTransport{
@@ -1010,7 +1037,7 @@ func mcpCall(srv mcpServerEntry, tool string) string {
 // when it did not. The body is deliberately not read — what a test needs is
 // whether the host was reachable at all.
 // githubToken fetches the loop's GitHub token from the hub's token route,
-// beside the spool server --mcp-config names and with its credential, as
+// beside the hub server --mcp-config names and with its credential, as
 // the workstation's helper does (#887). It answers the token's SHA-256,
 // short, and the token itself: the first tells two tokens apart, and the
 // second is what redaction has to catch in the stored reply.
@@ -1019,15 +1046,15 @@ func githubToken(flagConfig string) string {
 	if err != nil {
 		return "error: " + err.Error()
 	}
-	spool, ok := servers["spool"]
+	_, hub, ok := hubServer(servers)
 	if !ok {
-		return "error: mcp config names no spool server"
+		return "error: mcp config names no hub server"
 	}
-	req, err := http.NewRequest(http.MethodGet, strings.TrimSuffix(spool.URL, "/mcp")+"/github/token", nil)
+	req, err := http.NewRequest(http.MethodGet, strings.TrimSuffix(hub.URL, "/mcp")+"/github/token", nil)
 	if err != nil {
 		return "error: " + err.Error()
 	}
-	req.Header.Set("Authorization", spool.Headers["Authorization"])
+	req.Header.Set("Authorization", hub.Headers["Authorization"])
 	resp, err := (&http.Client{Timeout: 20 * time.Second}).Do(req)
 	if err != nil {
 		return "error: " + err.Error()

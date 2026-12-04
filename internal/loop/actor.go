@@ -337,6 +337,10 @@ type Actor struct {
 	// which a cloud loop carries on in its cloud session (#1278). The spawn
 	// it reaches spends it, and so does any other retirement.
 	rotated bool
+	// hubServer is the name the hub's own MCP server has in the session
+	// hubServerOf, the one that session was born with (ADR-0074); see
+	// hubMCPServer.
+	hubServer, hubServerOf string
 
 	// The health check's watch (ADR-0053): errored turns in a row and when
 	// the first of them ended, and since when the workstation has been down
@@ -1133,12 +1137,46 @@ func (actor *Actor) mintSession(ctx context.Context) {
 	if actor.loop.Runtime != store.RuntimeCloud {
 		actor.unwritten = sessionID
 	}
+	hubServer := claude.HubMCPServer
+	if actor.loop.Runtime == store.RuntimeCloud {
+		// a cloud session is given the hub's server by its environment's
+		// setup script, under the name the script was written with
+		hubServer = claude.CloudHubMCPServer
+	}
+	actor.hubServer, actor.hubServerOf = hubServer, sessionID
 	_ = actor.deps.Store.Sessions().Create(ctx, &store.Session{
-		ID:        sessionID,
-		LoopID:    actor.loop.ID,
-		StartedAt: now(),
+		ID:           sessionID,
+		LoopID:       actor.loop.ID,
+		StartedAt:    now(),
+		HubMCPServer: hubServer,
 	})
 	actor.setDoing("")
+}
+
+// hubMCPServer is the name the hub's own MCP server has in the loop's
+// current session: the name the session was born with, which every resume
+// keeps, since its history calls the hub's tools by it and no session is
+// given both (ADR-0074). A session the hub has no name recorded for was
+// made before the record, so under the old name.
+func (actor *Actor) hubMCPServer() string {
+	sessionID := actor.loop.CurrentSessionID
+	if sessionID == "" {
+		return claude.HubMCPServer
+	}
+	if actor.hubServerOf == sessionID {
+		return actor.hubServer
+	}
+	hubServer := claude.LegacyHubMCPServer
+	session, err := actor.deps.Store.Sessions().Get(context.Background(), sessionID)
+	switch {
+	case err == nil && session.HubMCPServer != "":
+		hubServer = session.HubMCPServer
+	case err != nil && !errors.Is(err, store.ErrNotFound):
+		actor.log().Warn("could not read the session's MCP server name; taking the old one", "session", sessionID, "err", err)
+		return hubServer
+	}
+	actor.hubServer, actor.hubServerOf = hubServer, sessionID
+	return hubServer
 }
 
 // renderPrompt resolves this wake's system prompt, falling back to an empty
@@ -1431,7 +1469,8 @@ func (actor *Actor) wakeSpec(fresh bool, prompt string, connections []*store.Con
 	}
 	if actor.deps.MCPEndpoint != nil && actor.loop.HubMCPToken != "" {
 		if url := actor.deps.MCPEndpoint(&actor.loop); url != "" {
-			spec.MCPConfig = claude.MCPConfigJSON(url, actor.loop.HubMCPToken, mcpServers(connections, actor.loop.Runtime, url, actor.loop.HubMCPToken))
+			spec.MCPConfig = claude.MCPConfigJSON(actor.hubMCPServer(), url, actor.loop.HubMCPToken,
+				mcpServers(connections, actor.loop.Runtime, url, actor.loop.HubMCPToken))
 		}
 	}
 	if fresh {
@@ -1745,7 +1784,7 @@ func (actor *Actor) handleEvent(ev claude.Event) {
 		actor.storeClaudeEvent(ev)
 		if ev.Init != nil {
 			actor.recordMCPReach(ev.Init)
-			if status := ev.Init.SpoolMCPFailure(); status != "" {
+			if status := ev.Init.HubMCPFailure(actor.hubMCPServer()); status != "" {
 				actor.holdWithoutHub(status)
 				return
 			}
@@ -2737,9 +2776,9 @@ func (actor *Actor) loopListenerURL(path string) string {
 	return strings.TrimSuffix(url, "/mcp") + path
 }
 
-// SpoolMCPServer is the hub's own server's name in a loop's --mcp-config,
-// which no mcp-server connection may take.
-const SpoolMCPServer = claude.SpoolMCPServer
+// ReservedMCPServer says whether no mcp-server connection may take name: it
+// is one the hub's own server has in a loop's --mcp-config.
+func ReservedMCPServer(name string) bool { return claude.ReservedMCPServer(name) }
 
 // BrokerPath is where the loop listener serves a loop's brokered MCP
 // servers, each at BrokerPath + its connection's name (#622).

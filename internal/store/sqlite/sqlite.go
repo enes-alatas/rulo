@@ -744,9 +744,23 @@ type sessions struct{ db *sql.DB }
 
 func (table sessions) Create(ctx context.Context, session *store.Session) error {
 	_, err := table.db.ExecContext(ctx,
-		`INSERT INTO sessions (id, loop_id, started_at) VALUES (?,?,?)`,
-		session.ID, session.LoopID, session.StartedAt)
+		`INSERT INTO sessions (id, loop_id, started_at, hub_mcp_server) VALUES (?,?,?,?)`,
+		session.ID, session.LoopID, session.StartedAt, session.HubMCPServer)
 	return err
+}
+
+func (table sessions) Get(ctx context.Context, id string) (*store.Session, error) {
+	var session store.Session
+	err := table.db.QueryRowContext(ctx, `SELECT id, loop_id, started_at, ended_at, end_reason, hub_mcp_server
+		FROM sessions WHERE id=?`, id).Scan(&session.ID, &session.LoopID, &session.StartedAt, &session.EndedAt,
+		&session.EndReason, &session.HubMCPServer)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, store.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &session, nil
 }
 
 func (table sessions) End(ctx context.Context, id, reason string, endedAt int64) error {
@@ -756,7 +770,7 @@ func (table sessions) End(ctx context.Context, id, reason string, endedAt int64)
 }
 
 func (table sessions) ListByLoop(ctx context.Context, loopID string, limit int) ([]*store.Session, error) {
-	rows, err := table.db.QueryContext(ctx, `SELECT id, loop_id, started_at, ended_at, end_reason
+	rows, err := table.db.QueryContext(ctx, `SELECT id, loop_id, started_at, ended_at, end_reason, hub_mcp_server
 		FROM sessions WHERE loop_id=? ORDER BY started_at DESC LIMIT ?`, loopID, limit)
 	if err != nil {
 		return nil, err
@@ -765,7 +779,8 @@ func (table sessions) ListByLoop(ctx context.Context, loopID string, limit int) 
 	var out []*store.Session
 	for rows.Next() {
 		var session store.Session
-		if err := rows.Scan(&session.ID, &session.LoopID, &session.StartedAt, &session.EndedAt, &session.EndReason); err != nil {
+		if err := rows.Scan(&session.ID, &session.LoopID, &session.StartedAt, &session.EndedAt, &session.EndReason,
+			&session.HubMCPServer); err != nil {
 			return nil, err
 		}
 		out = append(out, &session)

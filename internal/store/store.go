@@ -727,6 +727,11 @@ type Session struct {
 	StartedAt int64  `json:"started_at"`
 	EndedAt   int64  `json:"ended_at"`
 	EndReason string `json:"end_reason"`
+	// HubMCPServer is the name the hub's own MCP server has in this
+	// session, so in its tools' names: a session keeps the name it was
+	// born with on every resume, since its history calls its tools by it
+	// (ADR-0074). A session made before the column holds "spool".
+	HubMCPServer string `json:"-"`
 }
 
 type Message struct {
@@ -1271,6 +1276,8 @@ type ModelStore interface {
 
 type SessionStore interface {
 	Create(ctx context.Context, session *Session) error
+	// Get is ErrNotFound for a session the hub has no record of.
+	Get(ctx context.Context, id string) (*Session, error)
 	End(ctx context.Context, id, reason string, endedAt int64) error
 	ListByLoop(ctx context.Context, loopID string, limit int) ([]*Session, error)
 	// EndDangling closes any sessions left open (orchestrator crash).

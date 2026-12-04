@@ -24,7 +24,7 @@ const AttachPath = HooksPath + "/attach"
 
 // SendMessageTool is the hub's send_message as the session's CLI names
 // it, whose hook posts the file a call attaches (ADR-0073).
-const SendMessageTool = "mcp__" + claude.SpoolMCPServer + "__send_message"
+const SendMessageTool = "mcp__" + claude.CloudHubMCPServer + "__send_message"
 
 // hookAttach is the hook script's argument for SendMessageTool's
 // PreToolUse hook, apart from the add_repo guard's.
@@ -166,7 +166,7 @@ func setupTemplate(mcpURL string) (string, error) {
 	attachURL := hooksURL + AttachPath
 	hooksURL += HooksPath
 	userConfig, err := json.Marshal(map[string]any{"mcpServers": map[string]any{
-		claude.SpoolMCPServer: map[string]any{
+		claude.CloudHubMCPServer: map[string]any{
 			"type":    "http",
 			"url":     mcpURL,
 			"headers": map[string]string{SessionHeader: "${CLAUDE_CODE_REMOTE_SESSION_ID}"},

@@ -36,9 +36,9 @@ func TestTheLoopViewShowsWhatMCPReaches(t *testing.T) {
 
 	var reach mcpReachView
 	s.mustJSON("GET", "/api/loops/aster", nil, &reach)
-	if len(reach.MCPServers) != 1 || reach.MCPServers[0].Name != "spool" || reach.MCPServers[0].Status != "connected" ||
+	if len(reach.MCPServers) != 1 || reach.MCPServers[0].Name != "rulo" || reach.MCPServers[0].Status != "connected" ||
 		reach.MCPServers[0].ToolCount != 1 || reach.ToolCount == nil || *reach.ToolCount != 1 {
-		t.Fatalf("the loop view reports %+v, want the spool server connected with one tool", reach)
+		t.Fatalf("the loop view reports %+v, want the rulo server connected with one tool", reach)
 	}
 	if reach.MCPSessionID == "" || reach.MCPSessionID != reach.CurrentSessionID {
 		t.Fatalf("mcp_session_id = %q, want the current session %q", reach.MCPSessionID, reach.CurrentSessionID)
@@ -65,7 +65,7 @@ func TestTheLoopViewShowsWhatMCPReaches(t *testing.T) {
 	s.mustJSON("GET", "/api/loops/aster", nil, &reach)
 	if len(reach.MCPServers) != 1 || reach.MCPServers[0].Status != "failed" || reach.MCPServers[0].ToolCount != 0 ||
 		reach.ToolCount == nil || *reach.ToolCount != 0 {
-		t.Fatalf("after a failed connect the loop view reports %+v, want spool failed with no tools", reach)
+		t.Fatalf("after a failed connect the loop view reports %+v, want rulo failed with no tools", reach)
 	}
 }
 
@@ -89,7 +89,7 @@ func TestAnAttachedMCPServerReachesTheLoop(t *testing.T) {
 		}
 		return names
 	}
-	if got, want := servers("hello"), []string{"spool:connected"}; !slices.Equal(got, want) {
+	if got, want := servers("hello"), []string{"rulo:connected"}; !slices.Equal(got, want) {
 		t.Fatalf("with nothing attached, init reported %v, want %v", got, want)
 	}
 	const trackerKey, handbookKey = "fixture-TRACKER-key-0000", "fixture-HANDBOOK-key-0000"
@@ -104,7 +104,7 @@ func TestAnAttachedMCPServerReachesTheLoop(t *testing.T) {
 		s.mustJSON("PUT", "/api/loops/aster/connections/"+connection["name"].(string), nil, nil)
 	}
 	s.mustJSON("POST", "/api/loops/aster/rotate", nil, nil)
-	if got, want := servers("attached"), []string{"spool:connected", "handbook:connected", "tracker:connected"}; !slices.Equal(got, want) {
+	if got, want := servers("attached"), []string{"rulo:connected", "handbook:connected", "tracker:connected"}; !slices.Equal(got, want) {
 		t.Fatalf("with two servers attached, init reported %v, want %v", got, want)
 	}
 	for _, path := range []string{"/api/loops/aster", "/api/loops", "/api/connections"} {
@@ -115,7 +115,7 @@ func TestAnAttachedMCPServerReachesTheLoop(t *testing.T) {
 
 	s.mustJSON("DELETE", "/api/loops/aster/connections/tracker", nil, nil)
 	s.mustJSON("POST", "/api/loops/aster/rotate", nil, nil)
-	if got, want := servers("after the handover"), []string{"spool:connected", "handbook:connected"}; !slices.Equal(got, want) {
+	if got, want := servers("after the handover"), []string{"rulo:connected", "handbook:connected"}; !slices.Equal(got, want) {
 		t.Fatalf("a session after tracker was detached reported %v, want %v", got, want)
 	}
 

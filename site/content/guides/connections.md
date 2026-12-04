@@ -23,7 +23,7 @@ Every value you enter as a secret is write-only. No page or API response shows i
 
 On **Connections**, the plus at the right of the title opens **New connection**. Pick the kind, then:
 
-- **Name.** `a-z`, `0-9` and `-`, up to 32 characters, not starting with `-`. It can't be changed later. An MCP server can't be named `spool`: that is the hub's own server.
+- **Name.** `a-z`, `0-9` and `-`, up to 32 characters, not starting with `-`. It can't be changed later. An MCP server can't be named `rulo` or `spool`: those are the hub's own server's names.
 - **env variable:** the variable name a loop's tools read, and its value. The value is required.
 - **MCP server · http:** the server's URL. The URL is shown back in full, so put no credential in it: the hub refuses a URL with a `user:password@` in it. The secret, if the server needs one, is sent to the server as `Authorization: Bearer <secret>`. A secret on a plain `http://` URL is refused unless the host is this machine: `localhost`, a loopback address (`127.0.0.0/8`, `::1`), or an unspecified one (`0.0.0.0`, `::`), which also reaches this machine.
 - **MCP server · stdio:** the command, its arguments one per line, and, if it needs a secret, the env variable the server reads it from. The secret is set in that server's process alone, never in the loop's shell.
