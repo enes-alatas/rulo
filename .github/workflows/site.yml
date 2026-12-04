@@ -55,17 +55,32 @@ jobs:
       # with Source: GitHub Actions, the trees still build, so main's site is
       # proven on every change, and the deploy is skipped with a notice
       # rather than failing into ci-health.
+      #
+      # The trees link their pages under hugo.yaml's baseURL, so they are
+      # deployed only where Pages serves that host: a site built for rulo.sh
+      # published at the github.io address would link every page to a host
+      # that doesn't answer yet (ADR-0074). Until the operator sets Pages'
+      # custom domain to the baseURL's host, the live site stays as it was.
       - name: whether Pages is on
         id: pages
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if source=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2> "$RUNNER_TEMP/pages.err"); then
-            if [ "$source" = workflow ]; then
-              echo "on=true" >> "$GITHUB_OUTPUT"
-            else
+          host=$(sed -n 's|^baseURL: *https://\([^/]*\)/.*|\1|p' site/hugo.yaml)
+          if [ -z "$host" ]; then
+            echo "::error::site/hugo.yaml's baseURL is not an https://host/ address; nothing is deployed"
+            exit 1
+          fi
+          if pages=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq '[.build_type, .cname // ""] | @tsv' 2> "$RUNNER_TEMP/pages.err"); then
+            IFS=$'\t' read -r source cname <<< "$pages"
+            if [ "$source" != workflow ]; then
               echo "::warning::Pages is on but builds from a branch ($source), not GitHub Actions; nothing is deployed"
               echo "on=false" >> "$GITHUB_OUTPUT"
+            elif [ "$cname" != "$host" ]; then
+              echo "::notice::Pages serves ${cname:-the github.io address}, and the site is built for $host; nothing is deployed until Pages' custom domain is $host"
+              echo "on=false" >> "$GITHUB_OUTPUT"
+            else
+              echo "on=true" >> "$GITHUB_OUTPUT"
             fi
           elif grep -q 'HTTP 404' "$RUNNER_TEMP/pages.err"; then
             echo "::notice::Pages is off (Settings, Pages, Source: GitHub Actions); the site builds and nothing is deployed"

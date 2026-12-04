@@ -1,6 +1,7 @@
-# Spool's docs site (ADR-0071). Built by scripts/site-build.sh with the Hugo
-# that hugo.pin names; the theme is vendored under themes/hextra.
-baseURL: https://enes-alatas.github.io/spool/
+# Rulo's docs site (ADR-0071), at rulo.sh (ADR-0074). Built by
+# scripts/site-build.sh with the Hugo that hugo.pin names; the theme is
+# vendored under themes/hextra.
+baseURL: https://rulo.sh/
 title: Rulo
 theme: hextra
 enableRobotsTXT: true

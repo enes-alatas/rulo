@@ -58,7 +58,10 @@ root)
 	if [ -n "$released" ]; then
 		echo "site-pages: the root is $latest's own site/"
 		git worktree add --quiet --detach "$tmp/release" "$latest"
-		(cd "$tmp/release" && SITE_VERSIONS=$tmp/versions bash scripts/site-build.sh "$out")
+		# at this checkout's address, which a release built for an older one
+		# (enes-alatas.github.io/spool/ before rulo.sh, ADR-0074) would
+		# otherwise link its own pages under
+		(cd "$tmp/release" && SITE_VERSIONS=$tmp/versions SITE_BASEURL=$base bash scripts/site-build.sh "$out")
 	else
 		echo "site-pages: no release carries site/ yet; the root is this checkout, with the banner"
 		SITE_VERSIONS=$tmp/versions SITE_BANNER=$banner bash scripts/site-build.sh "$out"
