@@ -10,7 +10,8 @@ import (
 	"github.com/enes-alatas/spool/internal/runtime"
 )
 
-// staleDocker is a docker whose loop workstation runs, created from image
+// staleDocker is a docker whose loop workstation runs under the name a hub
+// before the rename gave it, on its volume of that name, created from image
 // ID created under posture, while the image's tag now names current (""
 // for an image that is not there any more). Asked, it says a claude runs inside, as a
 // process the loop left behind under that name would. It answers nothing
@@ -26,8 +27,10 @@ func staleDocker(t *testing.T, created, posture, current string) (bin, calls str
 	}
 	script := "#!/bin/sh\ncat >/dev/null\necho \"$*\" >>" + calls + "\n" +
 		"case \"$*\" in\n" +
+		"*'.State'*rulo-ws-*) echo 'Error: No such object: rulo-ws-l1' >&2; exit 1 ;;\n" +
+		"'volume inspect '*rulo-ws-*) echo 'Error response from daemon: get rulo-ws-l1: no such volume' >&2; exit 1 ;;\n" +
 		"*'{{.Id}}'*) " + image + " ;;\n" +
-		"*'.State'*) echo '{\"State\":{\"Running\":true},\"Image\":\"" + created + "\",\"Labels\":{\"" + postureLabel + "\":\"" + posture + "\"}}' ;;\n" +
+		"*'.State'*) echo '{\"State\":{\"Running\":true},\"Image\":\"" + created + "\",\"Labels\":{\"" + legacyLabelPrefix + postureKey + "\":\"" + posture + "\"}}' ;;\n" +
 		"*pgrep*|*pidof*) echo 42 ;;\n" +
 		"esac\n"
 	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
@@ -68,6 +71,13 @@ func TestEnsureReplacesAStaleWorkstation(t *testing.T) {
 			}
 			log := string(data)
 			removed := strings.Contains(log, "rm --force spool-ws-l1")
+			// made again under the new name, on the home it had (ADR-0074)
+			if tc.replaced && !strings.Contains(log, "--name rulo-ws-l1 --restart unless-stopped --volume spool-ws-l1:/home/loop") {
+				t.Errorf("the workstation was not made again as rulo-ws-l1 on its volume spool-ws-l1; docker was called with:\n%s", log)
+			}
+			if strings.Contains(log, "volume create") {
+				t.Errorf("a volume was made beside the loop's own; docker was called with:\n%s", log)
+			}
 			if removed != tc.replaced || strings.Contains(log, "run --pull=never --detach") != tc.replaced {
 				t.Errorf("replaced = %v, want %v; docker was called with:\n%s", removed, tc.replaced, log)
 			}

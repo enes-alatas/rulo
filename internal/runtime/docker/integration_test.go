@@ -151,12 +151,12 @@ func TestEnsureCreatesWorkstation(t *testing.T) {
 	mustEnsure(t, rt, spec)
 
 	name := containerName(spec.LoopID)
-	format := `{{.State.Running}} {{.HostConfig.Memory}} {{.HostConfig.NanoCpus}} {{.HostConfig.RestartPolicy.Name}} {{index .Config.Labels "spool.loop.id"}}`
+	format := `{{.State.Running}} {{.HostConfig.Memory}} {{.HostConfig.NanoCpus}} {{.HostConfig.RestartPolicy.Name}} {{index .Config.Labels "rulo.loop.id"}} {{index .Config.Labels "spool.loop.id"}}`
 	out, err := dockerOut(t, "inspect", "--format", format, name)
 	if err != nil {
 		t.Fatalf("inspect: %v (%s)", err, out)
 	}
-	want := fmt.Sprintf("true %d %d unless-stopped %s", 512*1024*1024, int64(1e9), spec.LoopID)
+	want := fmt.Sprintf("true %d %d unless-stopped %s %s", 512*1024*1024, int64(1e9), spec.LoopID, spec.LoopID)
 	if out != want {
 		t.Fatalf("workstation config = %q, want %q", out, want)
 	}

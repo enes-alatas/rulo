@@ -81,7 +81,7 @@ func dockerEgressAllowlist(t *testing.T) {
 		id := s.loop(name).ID
 		want := egressTestImage + "-loop-" + id
 		network, err := dockerInspect(
-			"{{range $net, $_ := .NetworkSettings.Networks}}{{$net}} {{end}}", "spool-ws-"+id)
+			"{{range $net, $_ := .NetworkSettings.Networks}}{{$net}} {{end}}", "rulo-ws-"+id)
 		if err != nil || strings.TrimSpace(network) != want {
 			t.Fatalf("%s's workstation networks = %q (%v), want only %q", name, network, err, want)
 		}
@@ -89,10 +89,10 @@ func dockerEgressAllowlist(t *testing.T) {
 			"{{.Internal}} {{range $_, $member := .Containers}}{{$member.Name}} {{end}}", want).CombinedOutput()
 		fields := strings.Fields(string(out))
 		if err != nil || len(fields) != 3 || fields[0] != "true" ||
-			!slices.Contains(fields, "spool-ws-"+id) || !slices.Contains(fields, egressTestImage+"-proxy") {
+			!slices.Contains(fields, "rulo-ws-"+id) || !slices.Contains(fields, egressTestImage+"-proxy") {
 			t.Fatalf("%s's network = %q (%v), want internal, with its workstation and the proxy alone", name, out, err)
 		}
-		capDrop, err := dockerInspect("{{.HostConfig.CapDrop}}", "spool-ws-"+id)
+		capDrop, err := dockerInspect("{{.HostConfig.CapDrop}}", "rulo-ws-"+id)
 		if err != nil || !strings.Contains(capDrop, "NET_RAW") {
 			t.Fatalf("%s's workstation drops %q (%v), want NET_RAW among them", name, capDrop, err)
 		}

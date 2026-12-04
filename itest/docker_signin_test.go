@@ -38,7 +38,7 @@ func dockerSignInRunsInTheImage(t *testing.T) {
 		if entries, err := os.ReadDir(filepath.Join(dataDir, "cloud-sign-in")); err == nil && len(entries) != 0 {
 			t.Errorf("after %s the sign-in directory holds %v, want nothing", after, entries)
 		}
-		out, err := exec.Command("docker", "ps", "--all", "--quiet", "--filter", "label=spool.sign-in=1").Output()
+		out, err := exec.Command("docker", "ps", "--all", "--quiet", "--filter", "label=rulo.sign-in=1").Output()
 		if err != nil {
 			t.Fatal(err)
 		}

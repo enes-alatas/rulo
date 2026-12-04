@@ -16,7 +16,7 @@ import (
 
 // signInLabel marks the containers the hub's own claude auth runs in. None
 // needs sweeping: timeout ends one a stopped hub left, and --rm removes it.
-const signInLabel = "spool.sign-in=1"
+const signInLabel = labelPrefix + "sign-in=1"
 
 // signInConfigDir is where the sign-in's config directory is mounted
 // inside its container.
@@ -56,7 +56,7 @@ func (rt *Runtime) ClaudeAuth(ctx context.Context, configDir string, lifetime ti
 	if _, err := rand.Read(suffix); err != nil {
 		return nil, nil, err
 	}
-	name := "spool-sign-in-" + hex.EncodeToString(suffix)
+	name := "rulo-sign-in-" + hex.EncodeToString(suffix)
 	argv := []string{"run", "--pull=never", "--rm", "-i", "--name", name, "--label", signInLabel,
 		"--user", strconv.Itoa(os.Getuid()) + ":" + strconv.Itoa(os.Getgid()),
 		"--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--read-only", "--tmpfs", "/tmp",

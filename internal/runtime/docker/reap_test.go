@@ -20,7 +20,7 @@ func TestReapExecsOnceAndReadsTheRefusal(t *testing.T) {
 	}{
 		{"claude signalled", "exit 0", false},
 		{"no claude inside", "exit 1", false},
-		{"workstation gone", "echo 'Error response from daemon: No such container: spool-ws-l1' >&2; exit 1", false},
+		{"workstation gone", "echo 'Error response from daemon: No such container: rulo-ws-l1' >&2; exit 1", false},
 		{"workstation stopped", "echo 'Error response from daemon: container 4f2a is not running' >&2; exit 1", false},
 		{"workstation paused", "echo 'Error response from daemon: Container 4f2a is paused, unpause the container before exec' >&2; exit 1", false},
 		{"daemon unreachable", "echo 'Cannot connect to the Docker daemon at unix:///var/run/docker.sock.' >&2; exit 1", true},
@@ -41,10 +41,44 @@ func TestReapExecsOnceAndReadsTheRefusal(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got, want := strings.TrimSpace(string(data)), "exec spool-ws-l1 pkill -TERM -x claude"; got != want {
+			want := "exec rulo-ws-l1 pkill -TERM -x claude"
+			if tc.name == "workstation gone" {
+				// under neither name: the old one is asked too (ADR-0074)
+				want += "\nexec spool-ws-l1 pkill -TERM -x claude"
+			}
+			if got := strings.TrimSpace(string(data)); got != want {
 				t.Errorf("Reap asked docker:\n%s\nwant only %q", got, want)
 			}
 		})
+	}
+}
+
+// A workstation from before the rename is reaped under its old name, once
+// docker says there is none under the new one, and that name is not asked
+// again (ADR-0074).
+func TestReapFindsAWorkstationFromBeforeTheRename(t *testing.T) {
+	dir := t.TempDir()
+	bin, calls := filepath.Join(dir, "docker"), filepath.Join(dir, "calls")
+	script := "#!/bin/sh\necho \"$*\" >>" + calls + "\n" +
+		"case \"$*\" in\n" +
+		"*rulo-ws-*) echo 'Error response from daemon: No such container: rulo-ws-l1' >&2; exit 1 ;;\n" +
+		"esac\n"
+	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	rt := New(Options{Bin: bin})
+	for range 2 {
+		if err := rt.Reap(context.Background(), "l1", 4242); err != nil {
+			t.Fatalf("Reap: %v", err)
+		}
+	}
+	data, err := os.ReadFile(calls)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "exec rulo-ws-l1 pkill -TERM -x claude\nexec spool-ws-l1 pkill -TERM -x claude\nexec spool-ws-l1 pkill -TERM -x claude"
+	if got := strings.TrimSpace(string(data)); got != want {
+		t.Errorf("Reap asked docker:\n%s\nwant %q", got, want)
 	}
 }
 

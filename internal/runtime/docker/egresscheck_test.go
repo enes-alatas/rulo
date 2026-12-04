@@ -26,7 +26,7 @@ func TestABurstOfWakesChecksTheWallOnce(t *testing.T) {
 		// networkReads is how many loop networks the burst should read
 		networkReads int
 	}{
-		{"running on its loop network", `{"Running":true}`, `{"spool-egress-loop-'"${last#spool-ws-}"'":{}}`, 0},
+		{"running on its loop network", `{"Running":true}`, `{"spool-egress-loop-'"${last#*-ws-}"'":{}}`, 0},
 		{"stopped", `{"Running":false}`, `{}`, wakeBurst},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -48,7 +48,7 @@ case "$*" in
 'network inspect --format '*' spool-egress-loop-'*) echo true spool-ws-x ` + rt.egressContainer() + ` ;;
 *'{{.Id}}'*) echo sha256:1 ;;
 'inspect --format {{json .NetworkSettings.Networks}} '*) echo '` + proxyNetworks(rt, burstLoops()...) + `' ;;
-*'.State'*) echo '{"State":` + tc.state + `,"Image":"sha256:1","Labels":{"` + postureLabel + `":"--cap-drop NET_RAW --network spool-egress-loop-'"${last#spool-ws-}"'","` + egressSpecLabel + `":"` + rt.egressSpecHash("sha256:1") + `"},"Networks":` + tc.networks + `}' ;;
+*'.State'*) echo '{"State":` + tc.state + `,"Image":"sha256:1","Labels":{"` + legacyLabelPrefix + postureKey + `":"--cap-drop NET_RAW --network spool-egress-loop-'"${last#*-ws-}"'","` + legacyLabelPrefix + egressSpecKey + `":"` + rt.egressSpecHash("sha256:1") + `"},"Networks":` + tc.networks + `}' ;;
 esac
 `
 			if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {

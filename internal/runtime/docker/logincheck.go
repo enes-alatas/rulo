@@ -14,7 +14,7 @@ import (
 
 // loginCheckLabel marks login-check containers; the resolution sweep's
 // reasoning holds for them too (sweepLoginCheckLeftovers).
-const loginCheckLabel = "spool.login-check=1"
+const loginCheckLabel = labelPrefix + "login-check=1"
 
 // loginCheckLifetime is how long a login-check container may live, enforced
 // inside it as resolveLifetime is. The bound that governs a check is the
@@ -41,7 +41,7 @@ func (rt *Runtime) CheckLogin(ctx context.Context, token string) (claude.LoginCh
 		return claude.LoginCheck{}, err
 	}
 	rt.loginSweepOnce.Do(func() { rt.sweepLoginCheckLeftovers(ctx) })
-	name := "spool-login-check-" + hex.EncodeToString(suffix)
+	name := "rulo-login-check-" + hex.EncodeToString(suffix)
 	argv := []string{"run", "--pull=never", "--rm", "-i", "--name", name, "--label", loginCheckLabel, "--cap-drop", "NET_RAW"}
 	argv = append(argv, rt.networkArgs(rt.egressNetwork())...)
 	argv = append(argv, rt.egressEnv()...)
@@ -83,6 +83,5 @@ func (rt *Runtime) CheckLogin(ctx context.Context, token string) (claude.LoginCh
 // sweepLoginCheckLeftovers removes login-check containers a stopped hub
 // left behind, as sweepResolveLeftovers does resolution ones.
 func (rt *Runtime) sweepLoginCheckLeftovers(ctx context.Context) {
-	_, _ = rt.command(ctx, queryTimeout, "container", "prune", "--force",
-		"--filter", "label="+loginCheckLabel, "--filter", "until=5m")
+	rt.pruneLabelled(ctx, loginCheckLabel)
 }

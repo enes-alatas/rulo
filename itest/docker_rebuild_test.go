@@ -51,7 +51,7 @@ func dockerRebuiltWorkstationImageReachesTheLoop(t *testing.T) {
 	tagImage(t, workstationTestImage, image)
 	s.createLoop("wsrebuild", map[string]any{"image": image})
 	loopID := s.loop("wsrebuild").ID
-	container := "spool-ws-" + loopID
+	container := "rulo-ws-" + loopID
 	cleanupWorkstation(t, loopID)
 
 	s.message("wsrebuild", "on the old build")

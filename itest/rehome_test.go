@@ -58,7 +58,7 @@ func assertRehomed(t *testing.T, s *server, name, loopID, want string) {
 	if !strings.Contains(tn.ResultText, want) {
 		t.Fatalf("the first turn in the workstation does not start from %q: %s", want, tn.ResultText)
 	}
-	out, err := exec.Command("docker", "exec", "spool-ws-"+loopID,
+	out, err := exec.Command("docker", "exec", "rulo-ws-"+loopID,
 		"cat", "/home/loop/.claude/projects/-home-loop/memory/MEMORY.md").CombinedOutput()
 	if err != nil || string(out) != remembered {
 		t.Fatalf("the workstation's auto-memory = %q (%v), want the host's", out, err)

@@ -1,6 +1,6 @@
 # ADR-0074: Spool is renamed Rulo, and what it built keeps working until 1.1
 
-Date: 2026-12-03 · Status: accepted (the operator's decisions of 2026-12-03, recorded on epic #1785 and issue #1786) · Amended: 2026-12-03 · Relates to: ADR-0028, ADR-0048, ADR-0052, ADR-0056, ADR-0057, ADR-0061, ADR-0064, ADR-0073
+Date: 2026-12-03 · Status: accepted (the operator's decisions of 2026-12-03, recorded on epic #1785 and issue #1786) · Amended: 2026-12-03; 2026-12-04 (§3.4, the egress binary keeps its path until 1.1 and the aux home is renamed outright, #1793) · Relates to: ADR-0028, ADR-0048, ADR-0052, ADR-0056, ADR-0057, ADR-0061, ADR-0064, ADR-0073
 
 ## Context
 
@@ -227,6 +227,16 @@ fetch the same file and install it as `rulo-backup.sh`.
 | ghcr packages `ghcr.io/enes-alatas/spool-workstation`, `spool-egress` | `scripts/release-images.sh`, `release.yml` | external: every release's binary pins their digests | **R**: new releases push `rulo-*`, and push the same digests under the old package names until 1.1, because a v0.9 upgrader accepts only those (section 2, check 6). **The old packages are never deleted or made private**, or every earlier release's install and rollback fails. A new package must be made public before its release (#1580's tag smoke checks it). |
 | Image label `dev.spool.claude-code.version`, OCI `org.opencontainers.image.source` | Dockerfiles | docker, ghcr | **N** for the label; the source label follows the repository rename. |
 | Langfuse compose project `spool-langfuse`, init org `spool`, project `spool` | `docker/langfuse/compose.yml`, `scripts/langfuse-setup.sh` | docker volumes holding every trace; Langfuse's database | **R, for good** (D6): a new Langfuse install gets `rulo-langfuse` and org and project `rulo`; an existing one keeps `spool`, because renaming it is an empty Langfuse and a new org id splits keys and traces. Figures read whichever the operator's keys name. |
+
+**Amendment (2026-12-04, #1793):** the egress image keeps `/spool-egress` as
+its real binary path until 1.1, with no `/rulo-egress`. The image is
+`FROM scratch`, so it has no shell to make a link with. The hub execs the
+binary by that path (`relay-config`), so hubs of both names drive images of
+both names unchanged. Nobody sees the path, so a second copy of the binary
+would cost about 10 MB of pull and buy nothing. 1.1 renames it with the rest.
+`/tmp/spool-aux` is renamed `/tmp/rulo-aux` outright, with no link: the hub
+passes it as `HOME` to each helper container it runs, and no image holds the
+path, so a hub of either name works with an image of either name.
 
 #### 3.5 The loop contract
 

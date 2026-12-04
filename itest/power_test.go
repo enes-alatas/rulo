@@ -67,7 +67,7 @@ func dockerWorkstationPowerCycle(t *testing.T) {
 		t.Fatalf("after poweroff: up=%v down_reason=%q state=%q, want down/powered_off/workstation_off",
 			off.WorkstationUp, off.DownReason, off.State)
 	}
-	if running, _ := dockerInspect("{{.State.Running}}", "spool-ws-"+view.ID); running != "false" {
+	if running, _ := dockerInspect("{{.State.Running}}", "rulo-ws-"+view.ID); running != "false" {
 		t.Fatalf("container still running after poweroff: %q", running)
 	}
 
@@ -129,12 +129,12 @@ func dockerPowerOnLeavesARunningTurnAlone(t *testing.T) {
 	})
 
 	// make every later turn take its time, so one is genuinely in flight
-	if out, err := exec.Command("docker", "exec", "spool-ws-"+loopID,
+	if out, err := exec.Command("docker", "exec", "rulo-ws-"+loopID,
 		"sh", "-c", "printf '!hang 8\\n' > /home/loop/.fakeclaude").CombinedOutput(); err != nil {
 		t.Fatalf("scripting fakeclaude: %v (%s)", err, out)
 	}
 
-	container, err := dockerInspect("{{.Id}}", "spool-ws-"+loopID)
+	container, err := dockerInspect("{{.Id}}", "rulo-ws-"+loopID)
 	if err != nil {
 		t.Fatalf("inspect: %v", err)
 	}
@@ -153,7 +153,7 @@ func dockerPowerOnLeavesARunningTurnAlone(t *testing.T) {
 	if done.IsError {
 		t.Fatal("poweron ate the turn it was running against")
 	}
-	if after, err := dockerInspect("{{.Id}}", "spool-ws-"+loopID); err != nil || after != container {
+	if after, err := dockerInspect("{{.Id}}", "rulo-ws-"+loopID); err != nil || after != container {
 		t.Fatalf("poweron during a turn replaced the workstation (%q → %q, %v)", container, after, err)
 	}
 }
@@ -238,7 +238,7 @@ func dockerDownReasonNamesTheFault(t *testing.T) {
 	}
 
 	// a machine that should run and doesn't is the alert
-	if out, err := exec.Command("docker", "stop", "--time", "1", "spool-ws-"+loopID).CombinedOutput(); err != nil {
+	if out, err := exec.Command("docker", "stop", "--time", "1", "rulo-ws-"+loopID).CombinedOutput(); err != nil {
 		t.Fatalf("docker stop: %v (%s)", err, out)
 	}
 	awaitDownReason("unreachable", "workstation_down")

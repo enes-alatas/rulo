@@ -74,9 +74,10 @@ func TestAWorkstationSitsOnItsOwnNetworkWithTheProxy(t *testing.T) {
 		t.Fatal(err)
 	}
 	log := readCalls(t, calls)
-	created := callIndex(log, "network create --internal --label spool.egress=loop-network --label spool.egress.wall=spool-egress --label spool.loop.id=l1 spool-egress-loop-l1")
+	created := callIndex(log, "network create --internal --label rulo.egress=loop-network --label spool.egress=loop-network "+
+		"--label rulo.egress.wall=spool-egress --label spool.egress.wall=spool-egress --label rulo.loop.id=l1 --label spool.loop.id=l1 spool-egress-loop-l1")
 	joined := callIndex(log, "network connect spool-egress-loop-l1 spool-egress-proxy")
-	provisioned := callIndex(log, "run --pull=never --detach --init --name spool-ws-l1")
+	provisioned := callIndex(log, "run --pull=never --detach --init --name rulo-ws-l1")
 	if created < 0 || joined < created || provisioned < joined {
 		t.Fatalf("want the loop network created, the proxy on it, then the workstation; docker was called with:\n%s", strings.Join(log, "\n"))
 	}

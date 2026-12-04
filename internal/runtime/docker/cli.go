@@ -98,7 +98,7 @@ type containerState struct {
 }
 
 func (rt *Runtime) inspectState(ctx context.Context, name string) (*containerState, error) {
-	// --type container matters: the loop's volume shares the name, and an
+	// --type container matters: the loop's volume can share the name, and an
 	// unscoped inspect would resolve to it once the container is gone.
 	out, err := rt.command(ctx, queryTimeout, "inspect", "--type", "container",
 		"--format", `{"State":{{json .State}},"Image":{{json .Image}},"Labels":{{json .Config.Labels}},"Networks":{{json .NetworkSettings.Networks}}}`, name)
@@ -118,8 +118,8 @@ func (rt *Runtime) inspectState(ctx context.Context, name string) (*containerSta
 		return nil, fmt.Errorf("docker inspect %s: %w", name, err)
 	}
 	inspected.State.Image = inspected.Image
-	inspected.State.Posture = inspected.Labels[postureLabel]
-	inspected.State.EgressSpec = inspected.Labels[egressSpecLabel]
+	inspected.State.Posture = labelOf(inspected.Labels, postureKey)
+	inspected.State.EgressSpec = labelOf(inspected.Labels, egressSpecKey)
 	for network := range inspected.Networks {
 		inspected.State.Networks = append(inspected.State.Networks, network)
 	}

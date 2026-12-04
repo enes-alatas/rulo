@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"os/exec"
+	"strings"
 
 	"github.com/enes-alatas/spool/internal/claude"
 	"github.com/enes-alatas/spool/internal/runtime"
@@ -14,7 +15,7 @@ import (
 // auxHome is the HOME inside a container run outside a loop's turns, for
 // alias resolution and the login check: under /tmp, which the image's loop
 // user can write, and gone with the container.
-const auxHome = "/tmp/spool-aux"
+const auxHome = "/tmp/rulo-aux"
 
 // resolveLifetime is how long a resolution container may live, enforced
 // inside it by coreutils timeout (ADR-0018 requires coreutils). A hub
@@ -25,7 +26,7 @@ const resolveLifetime = "60"
 
 // resolveLabel marks resolution containers, so that one a stopped hub left
 // behind can be found and removed.
-const resolveLabel = "spool.resolve=1"
+const resolveLabel = labelPrefix + "resolve=1"
 
 // resolveBaseURL is the only API the run is told of. The container has no
 // network but its own loopback, and nothing listens on the discard port
@@ -45,7 +46,7 @@ func (rt *Runtime) ResolveModel(ctx context.Context, model string) (string, erro
 		return "", err
 	}
 	rt.sweepOnce.Do(func() { rt.sweepResolveLeftovers(ctx) })
-	name := "spool-resolve-" + hex.EncodeToString(suffix)
+	name := "rulo-resolve-" + hex.EncodeToString(suffix)
 	argv := []string{"run", "--pull=never", "-i", "--name", name, "--network", "none", "--cap-drop", "NET_RAW", "--label", resolveLabel}
 	for _, kv := range claude.AuxEnv("", auxHome, resolveBaseURL) {
 		argv = append(argv, "-e", kv) // synthetic values only: nothing here is a secret
@@ -88,6 +89,15 @@ func (rt *Runtime) ResolveModel(ctx context.Context, model string) (string, erro
 // stopped ones older than any run could be are taken, so a run another hub
 // on this daemon has in flight is left alone. Best effort, once per hub.
 func (rt *Runtime) sweepResolveLeftovers(ctx context.Context) {
-	_, _ = rt.command(ctx, queryTimeout, "container", "prune", "--force",
-		"--filter", "label="+resolveLabel, "--filter", "until=5m")
+	rt.pruneLabelled(ctx, resolveLabel)
+}
+
+// pruneLabelled removes the stopped containers older than five minutes
+// that carry label, or the label a hub before the rename gave them.
+func (rt *Runtime) pruneLabelled(ctx context.Context, label string) {
+	legacy := legacyLabelPrefix + strings.TrimPrefix(label, labelPrefix) // until 1.1 (ADR-0074)
+	for _, each := range []string{label, legacy} {
+		_, _ = rt.command(ctx, queryTimeout, "container", "prune", "--force",
+			"--filter", "label="+each, "--filter", "until=5m")
+	}
 }

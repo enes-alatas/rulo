@@ -24,7 +24,7 @@ The local edition is in scope. The hosted edition (L7) gets its own model.
 | Conversations, turns, events, the change record | `spool.db` | Redacted of every known secret on write, not encrypted (ADR-0045) |
 | Installation tokens minted for github-app connections | The hub's memory while it runs; a loop's workstation, if it keeps one | An hour's life at most, redacted before one is served, and the cached one ended at GitHub on a revoke, a new key or a delete (#887) |
 | Files sent and received | `<data-dir>/files/`, at most 20 MB, 30 days | The data directory's mode (ADR-0037) |
-| A loop's home: memory, sessions, tools, workspace, the credentials it was given | docker volume `spool-ws-<id>` | The workstation (below); not sealed |
+| A loop's home: memory, sessions, tools, workspace, the credentials it was given | docker volume `rulo-ws-<id>`, or `spool-ws-<id>` for a loop from before the rename (ADR-0074) | The workstation (below); not sealed |
 | The host | | The workstation and egress walls, for docker loops only |
 | What a release ships | GitHub releases, ghcr.io | Checksums, attestations, digests (ADR-0052) |
 
@@ -1133,9 +1133,10 @@ the CLI (ADR-0018).
   hub's, so it can turn content on or send the export elsewhere
   (ADR-0064 item 6).
 - **The proxy can reach every workstation.** It sits on every loop
-  network, so docker's DNS resolves each `spool-ws-<id>` name from it. An
-  extra host naming a workstation would open a way from one workstation
-  to another. The built-in list names none, so only an admin's entry can
+  network, so docker's DNS resolves each workstation's name from it
+  (`rulo-ws-<id>`, or `spool-ws-<id>` from before the rename). An extra
+  host naming a workstation would open a way from one workstation to
+  another. The built-in list names none, so only an admin's entry can
   (ADR-0028).
 - **Every workstation can reach the OAuth token endpoint,**
   `platform.claude.com`, which the built-in Claude group allows for the

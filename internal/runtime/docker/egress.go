@@ -25,9 +25,9 @@ const (
 	// by, and so the name a loop's hub traffic is addressed to (ADR-0026).
 	egressGatewayHost = "host.docker.internal"
 
-	// egressSpecLabel records which configuration a proxy container was
-	// created with.
-	egressSpecLabel = "spool.egress.spec"
+	// egressSpecKey labels a proxy container with the configuration it was
+	// created with, under both prefixes (labelFlags).
+	egressSpecKey = "egress.spec"
 
 	// egressFileFormat names what the proxy reads from its file. It is in
 	// the spec so a proxy from an image that reads another file is replaced
@@ -71,9 +71,11 @@ func (rt *Runtime) loopNetwork(loopID string) string {
 	return rt.egressNetwork() + "-loop-" + loopID
 }
 
-// loopNetworkWallLabel marks a loop network with the wall it belongs to,
-// so a recreated proxy finds every network it must rejoin.
-const loopNetworkWallLabel = "spool.egress.wall"
+// loopNetworkWallKey labels a loop network with the wall it belongs to, so
+// a recreated proxy finds every network it must rejoin. It finds them by
+// the old label, which networks from before the rename carry too
+// (filterLabel).
+const loopNetworkWallKey = "egress.wall"
 
 // egressProxyURL is what the exec env points every client at. The name
 // resolves on the internal network through docker's own DNS.
@@ -112,7 +114,7 @@ func (rt *Runtime) checkEgress(ctx context.Context) error {
 	// Both reads are taken before either is acted on, so a refused network
 	// returns with no docker inspect still running behind it (#1151).
 	networkFound, proxyFound := <-network, <-proxy
-	if _, err := rt.ensureInternalNetwork(ctx, rt.egressNetwork(), networkFound, "spool.egress=network"); err != nil {
+	if _, err := rt.ensureInternalNetwork(ctx, rt.egressNetwork(), networkFound, labels("egress=network")...); err != nil {
 		return err
 	}
 	if err := rt.ensureEgressProxy(ctx, imageID, imageErr, proxyFound); err != nil {
@@ -140,9 +142,7 @@ func (rt *Runtime) ensureLoopNetwork(ctx context.Context, loopID string) error {
 	defer rt.egressMu.RUnlock()
 	network := rt.loopNetwork(loopID)
 	members, err := rt.ensureInternalNetwork(ctx, network, rt.readNetwork(ctx, network),
-		"spool.egress=loop-network",
-		loopNetworkWallLabel+"="+rt.egressNetwork(),
-		"spool.loop.id="+loopID)
+		labels("egress=loop-network", loopNetworkWallKey+"="+rt.egressNetwork(), "loop.id="+loopID)...)
 	if err != nil {
 		return withPoolRemedy(err)
 	}
@@ -171,7 +171,7 @@ func (rt *Runtime) connectProxy(ctx context.Context, network string) error {
 // out until its own next wake.
 func (rt *Runtime) reconnectLoopNetworks(ctx context.Context) error {
 	out, err := rt.command(ctx, queryTimeout, "network", "ls", "--format", "{{.Name}}",
-		"--filter", "label="+loopNetworkWallLabel+"="+rt.egressNetwork())
+		"--filter", "label="+filterLabel(loopNetworkWallKey+"="+rt.egressNetwork()))
 	if err != nil {
 		return err
 	}
@@ -345,14 +345,15 @@ func (rt *Runtime) egressRunArgv(imageID string) []string {
 		"--add-host", egressGatewayHost + ":host-gateway",
 		// the relay's file holds the ingest key: in memory, never on disk
 		"--tmpfs", relayDir + ":rw,noexec,nosuid,nodev,size=1m,mode=0700",
-		"--label", "spool.egress=proxy",
-		"--label", egressSpecLabel + "=" + rt.egressSpecHash(imageID),
-		rt.egressImage,
-		"--listen", ":" + egressPort,
-		"--fleet-file", fleetEgressFile,
-		"--relay-listen", ":" + egress.RelayPort,
-		"--relay-file", egress.RelayFilePath,
 	}
+	argv = append(argv, labelFlags("egress=proxy", egressSpecKey+"="+rt.egressSpecHash(imageID))...)
+	argv = append(argv,
+		rt.egressImage,
+		"--listen", ":"+egressPort,
+		"--fleet-file", fleetEgressFile,
+		"--relay-listen", ":"+egress.RelayPort,
+		"--relay-file", egress.RelayFilePath,
+	)
 	if allow := rt.egressEntries(); len(allow) > 0 {
 		argv = append(argv, "--allow", strings.Join(allow, ","))
 	}
