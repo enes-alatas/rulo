@@ -99,6 +99,7 @@ func TestDockerRows(t *testing.T) {
 		{"DockerLoopGetsItsImportedSkills", dockerLoopGetsItsImportedSkills},
 		{"DockerWorkstationFromBeforeTheRenameMoves", dockerWorkstationFromBeforeTheRenameMoves},
 		{"ABareHubRemovesTheOldProxy", aBareHubRemovesTheOldProxy},
+		{"LangfuseFollowsTheWall", langfuseFollowsTheWall},
 	} {
 		t.Run(row.name, row.run)
 	}
