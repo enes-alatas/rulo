@@ -259,10 +259,11 @@ textarea {
    the way from the middle of its "o" on the glyph's centre to the whole
    word, the "l" included, centred on it. The "o" lands 0.6px below the
    glyph's centre and the whole word 1.6px above it, the same on the
-   sign-in card and in the topbar, measured on 4x pixels. The line box is
-   a whole 34px, as a 34.5px one put the word on a half pixel that
-   rounded one way in the topbar and the other on the card. The move is a
-   transform because a relative `top` snaps to whole pixels. */
+   sign-in card and in the topbar (`make ui-align` measures it on 4x
+   pixels). The line box is a whole 34px, as a 34.5px one put the word on
+   a half pixel that rounded one way in the topbar and the other on the
+   card. The move is a transform because a relative `top` snaps to whole
+   pixels. */
 .wordmark-text {
   display: inline-block;
   line-height: 34px;

@@ -116,8 +116,9 @@ need the operator to look.
    top of the "l" below the top of the glyph's ring. Vertically, the word
    sits a fifth of the way from the middle of its "o" on the glyph's
    centre to the whole word, the "l" included, centred on it, measured on
-   rendered pixels. Its line box is a whole number of pixels, so the word
-   lands on the same pixel row wherever the wordmark sits.
+   rendered pixels; `make ui-align` reports how far it is from that spot.
+   Its line box is a whole number of pixels, so the word lands on the
+   same pixel row wherever the wordmark sits.
 7. **Contrast is a floor, not a preference.** Every text token clears 4.5:1
    against every background it can land on. The approved muted grey
    `#77777c` measures 4.58:1 on the canvas but 4.39:1 on the hover fill, so

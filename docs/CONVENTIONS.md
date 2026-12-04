@@ -460,9 +460,9 @@ the gate and the roles are the release plan the operator agreed on
   - A PR that changes rendered layout attaches the report of
     `make ui-align` (`web/scripts/measure-alignment.mjs`), which measures
     4× renders on the fixture hub. It lists every glyph off its control's
-    centre and every row of controls whose heights or tops differ, by more
-    than 0.5px. It is a report, not a gate: the PR says which of its
-    offsets are meant.
+    centre, the wordmark's word off the spot ADR-0027 sets for it, and
+    every row of controls whose heights or tops differ, by more than 0.5px.
+    It is a report, not a gate: the PR says which of its offsets are meant.
 - **No em dashes in UI text** (#331, the operator's call): labels,
   placeholders, hover titles, notices and timeline lines use a colon, comma,
   full stop or parentheses; an option label separates value from description

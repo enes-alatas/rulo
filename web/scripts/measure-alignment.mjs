@@ -16,6 +16,12 @@
 //   where a letter is drawn.
 // - row: controls side by side in one row (button, select, input) whose
 //   heights or tops differ.
+// - wordmark: the word beside the glyph, on the sign-in card and in the
+//   topbar (#1804). Two offsets from the glyph's centre, both always
+//   printed: the middle of an "o" and the word's whole ink box, the "l"
+//   included. The word sits a fifth of the way from the "o" centred on the
+//   glyph to the whole word centred on it (ADR-0027), and its distance
+//   from that spot is held to the tolerance.
 //
 // It is a report, not a check: it exits 0 whatever it finds, as some
 // offsets are put in on purpose. A PR that changes rendered layout attaches
@@ -34,6 +40,9 @@ const password = readFileSync(`${dataDir}/fixture-user-password`, 'utf8').trim()
 
 // What counts as off: more than half a CSS pixel.
 const TOLERANCE = 0.5
+// How far the wordmark's word drops from the "o" centred on the glyph
+// towards the whole word centred on it (ADR-0027, #1787).
+const WORDMARK_DROP = 0.2
 // The scale the glyphs are shot at, so a quarter pixel is one device pixel.
 const SCALE = 4
 
@@ -181,17 +190,71 @@ function findControls() {
 const browser = await chromium.launch()
 const ctx = await browser.newContext({ viewport: { width: 1180, height: 900 }, deviceScaleFactor: SCALE })
 const page = await ctx.newPage()
-await page.goto(base + '/', { waitUntil: 'networkidle' })
-await page.fill('#username', 'admin')
-await page.fill('#password', password)
-await page.click('button[type=submit]')
-await page.waitForSelector('.topbar', { timeout: 15000 })
 // Nothing moves while it is measured: no transitions, no caret.
 const STILL = '*{transition:none!important;animation:none!important;caret-color:transparent!important}'
 
 const fmt = (v) => (v >= 0 ? '+' : '') + v.toFixed(2)
 const lines = []
 let count = 0
+
+// The ink of the wordmark with only the named part shown: the glyph, the
+// word, or the word set to a lone "o". Each is the difference from a shot
+// with both parts hidden, so the background and the glyph's glow cancel
+// out.
+async function wordmarkInk(el, show) {
+  const hide = (css) =>
+    el.evaluate((node, c) => {
+      const style = document.createElement('style')
+      style.id = 'align-hide'
+      style.textContent = c
+      document.head.append(style)
+    }, css)
+  const unhide = () => el.evaluate(() => document.getElementById('align-hide')?.remove())
+  const noWord = '.wordmark-text{-webkit-text-fill-color:transparent!important;text-shadow:none!important}'
+  const noGlyph = '.wordmark svg{visibility:hidden!important}'
+  const word = el.locator('.wordmark-text')
+  const text = await word.textContent()
+  if (show === 'body') await word.evaluate((n) => (n.textContent = 'o'))
+  await hide(noWord + noGlyph)
+  const bare = await el.screenshot({ animations: 'disabled' })
+  await unhide()
+  await hide(show === 'glyph' ? noWord : noGlyph)
+  const shot = await el.screenshot({ animations: 'disabled' })
+  await unhide()
+  if (show === 'body') await word.evaluate((n, t) => (n.textContent = t), text)
+  return page.evaluate(inkBox, [shot.toString('base64'), bare.toString('base64')])
+}
+
+async function measureWordmark(where) {
+  await page.addStyleTag({ content: STILL })
+  await page.mouse.move(0, 0)
+  await page.waitForTimeout(400)
+  const el = page.locator('.wordmark').first()
+  if (!(await el.count())) return
+  const glyph = await wordmarkInk(el, 'glyph')
+  const word = await wordmarkInk(el, 'word')
+  const body = await wordmarkInk(el, 'body')
+  if (!glyph || !word || !body) return
+  const centre = (b) => (b.top + b.bottom) / 2 / SCALE
+  const dBody = centre(body) - centre(glyph)
+  const dWord = centre(word) - centre(glyph)
+  // where the "o" belongs: a fifth of the way down from the glyph's centre
+  // towards where it sits when the whole word is centred
+  const dAim = dBody - WORDMARK_DROP * (dBody - dWord)
+  lines.push(`${where}  (wordmark)`)
+  lines.push(
+    `  wordmark  "o" off the glyph's centre by y ${fmt(dBody)}px, whole word by y ${fmt(dWord)}px: ${fmt(dAim)}px from its spot`,
+  )
+  if (Math.abs(dAim) > TOLERANCE) count++
+}
+
+await page.goto(base + '/', { waitUntil: 'networkidle' })
+await measureWordmark('/ (sign-in card)')
+await page.fill('#username', 'admin')
+await page.fill('#password', password)
+await page.click('button[type=submit]')
+await page.waitForSelector('.topbar', { timeout: 15000 })
+await measureWordmark('/ (topbar)')
 for (const path of PAGES) {
   await page.goto(base + path, { waitUntil: 'networkidle' })
   await page.addStyleTag({ content: STILL })
