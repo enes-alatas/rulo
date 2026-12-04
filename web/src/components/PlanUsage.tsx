@@ -17,6 +17,8 @@ import {
   resumedHold,
   capitalize,
   usageLogins,
+  usedText,
+  fullTitle,
 } from '../planCap'
 import { LoginRings } from './LoginRings'
 import { useMay } from './Session'
@@ -56,8 +58,8 @@ function PlanWindowStat({ name, window, now }: { name: string; window: PlanWindo
           <i className="plan-cap-mark" style={{ left: `${Math.min(window.cap_percent, 100)}%` }} />
         )}
       </span>
-      <span className="plan-pct" style={{ color }}>
-        {pct}%
+      <span className="plan-pct" style={{ color }} title={fullTitle(window.used_percent)}>
+        {usedText(window.used_percent)}
       </span>{' '}
       <span>{window.reset || !window.resets_at ? 'reset' : formatResets(window.resets_at, now)}</span>
     </span>

@@ -9,6 +9,31 @@ import { formatResets } from './format'
 
 const WINDOW_NAME: Record<PlanWindowKey, string> = { five_hour: '5-hour', seven_day: '7-day' }
 
+// A window's reading as the room shows it, from its used_percent. At 100
+// the plan refuses new requests until the reset, but use already under way
+// still counts, so Claude reports a full window past 100 (#1834). What lies
+// past 100 is no budget anyone can spend, so the window reads "full". Full
+// is decided on the unrounded figure, since a cloud login's /usage reads
+// with decimals, and a window short of full never rounds up to 100%.
+export function usedText(percent: number): string {
+  return percent >= 100 ? 'full' : `${shortOfFull(percent)}%`
+}
+
+// The exact figure of a full window, its hover where the percent stood;
+// undefined for a window short of full, whose percent is already shown.
+export function fullTitle(percent: number): string | undefined {
+  return percent >= 100 ? `${Math.round(percent)}%` : undefined
+}
+
+function shortOfFull(percent: number): number {
+  return Math.min(Math.round(percent), 99)
+}
+
+// usedText after a window's name: "is full" or "is at 93%".
+function standsAt(percent: number): string {
+  return percent >= 100 ? 'full' : `at ${shortOfFull(percent)}%`
+}
+
 // Why a login is capped, naming each window over its threshold with its
 // reading, then which loops sleep and when they wake: the loops named, or
 // every loop on a hub with one login, where sleeps is undefined. Undefined
@@ -20,10 +45,10 @@ export function capReason(usage: PlanUsage | undefined, now: number, sleeps?: st
     const window = usage[key]
     const name = WINDOW_NAME[key]
     if (!window) return `the ${name} window is over its threshold`
-    const at = `${Math.round(window.used_percent)}%`
+    const at = standsAt(window.used_percent)
     return window.cap_percent
-      ? `the ${name} window is at ${at}, over its ${window.cap_percent}% threshold`
-      : `the ${name} window is at ${at}`
+      ? `the ${name} window is ${at}, over its ${window.cap_percent}% threshold`
+      : `the ${name} window is ${at}`
   })
   return `${capitalize(over.join(' and '))}. ${capWake(cap, now, sleeps)}`
 }
@@ -82,7 +107,7 @@ export function capIdleStatus(usage: PlanUsage | undefined, now: number): string
   if (resumed) return resumed
   const reading = (['five_hour', 'seven_day'] as const)
     .filter((key) => usage[key])
-    .map((key) => `${WINDOW_NAME[key]} at ${Math.round(usage[key]!.used_percent)}%`)
+    .map((key) => `${WINDOW_NAME[key]} ${standsAt(usage[key]!.used_percent)}`)
   return `Not capped: ${reading.join(', ')}.`
 }
 
