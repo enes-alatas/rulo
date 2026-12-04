@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	dockerrt "github.com/enes-alatas/spool/internal/runtime/docker"
 )
 
 // dockerWorkstationFromBeforeTheRenameMoves is a hub upgraded from v0.9
@@ -111,6 +113,13 @@ func dockerWorkstationFromBeforeTheRenameMoves(t *testing.T) {
 	}
 	if err := exec.Command("docker", "volume", "inspect", oldName).Run(); err != nil {
 		t.Errorf("the volume from before the rename is gone, and with it the rollback: %v", err)
+	}
+	// the upgrade's check sees the finished copy, though the home is kept
+	// from everyone but its owner: useradd's 0750, or a loop's chmod 700 ~
+	// (#1831)
+	docker(t, "exec", "--user", "0", newName, "chmod", "700", "/home/loop")
+	if out, err := exec.Command("docker", dockerrt.HomeCopiedCheck(newName, workstationTestImage)...).CombinedOutput(); err != nil {
+		t.Errorf("the upgrade's check finds no finished copy in a 0700 home: %v %s", err, out)
 	}
 	for _, gone := range [][]string{{"network", "inspect", oldLoopNetwork}, {"inspect", "--type", "container", oldProxy}, {"network", "inspect", oldWall}} {
 		if err := exec.Command("docker", gone...).Run(); err == nil {

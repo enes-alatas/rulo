@@ -69,6 +69,18 @@ upgraded, and it joins Langfuse to the new wall at each wake anyway.
 Langfuse gets no step. The step is in the binary that runs the
 upgrade, so a hub on v0.9 gets it from its second upgrade on.
 
+After that, the upgrade removes what loops that moved to the new names
+left behind. Each old `spool-ws-<loop id>` volume whose loop runs on a
+finished copy goes. So does each old wall network, `spool-egress` and
+`spool-egress-loop-<loop id>`, that has nothing on it. It names each one
+it removes. It keeps the volume of a loop that hasn't moved yet or whose
+copy didn't finish, and a network something is still on, and says why.
+An old wall named after an egress image of your own is never removed:
+the upgrade names it, and once it's empty you remove it with
+`docker network rm`. `--dry-run` lists what would go and what stays. Like
+the Langfuse step, this is in the binary that runs the upgrade, so the
+old volumes stay through a hub's first upgrade from v0.9 as the way back.
+
 Before it builds or pulls, the upgrade tags the images the hub runs as
 `rulo-workstation:spool-previous` and `rulo-egress:spool-previous`, and
 a rollback tags them back. They stay until the next upgrade moves them;

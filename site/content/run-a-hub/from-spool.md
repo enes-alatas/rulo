@@ -67,7 +67,9 @@ until an upgrade run by a Rulo build rewrites that one line
 The hub checks for free disk before a copy. When there isn't enough, it
 leaves the loop on its old volume and says so in its log. The old
 `spool-ws-<loop id>` volume is kept as the way back, and deleting the
-loop removes both.
+loop removes both. The next upgrade run by a Rulo build removes the old
+volume once the loop runs on a finished copy, along with the old wall's
+empty networks ([Upgrade](../upgrade/)).
 
 ## Moving to the new names
 

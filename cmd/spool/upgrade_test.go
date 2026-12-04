@@ -347,6 +347,16 @@ func newUpgradeEnv(t *testing.T) (*upgradeEnv, *upgrader, *fakeHost, *bytes.Buff
 // the hub answers, and in a dry run (#1829); the fake host has none.
 const langfuseRead = "docker ps -a --filter label=com.docker.compose.service=langfuse-web --format {{.ID}}"
 
+// legacyReads are how the upgrade then looks for what moved loops left
+// behind (#1831); the fake host has nothing from before the rename.
+const (
+	volumesRead  = "docker volume ls --format {{.Name}}"
+	networksRead = "docker network ls --format {{.Name}}"
+)
+
+// afterHealthy counts the reads above, which only a hub that answered runs.
+const afterHealthy = 3
+
 // settleReads are the reads that settle the images a hub with no image
 // flag runs (settleDefaultImages): its run name's are on the host.
 var settleReads = []string{
@@ -371,7 +381,7 @@ var releaseOrder = []string{
 	"docker tag " + testWSRef + " spool-workstation",
 	"docker tag " + testEgRef + " spool-egress",
 	"systemctl start spool",
-	langfuseRead,
+	langfuseRead, volumesRead, networksRead,
 }
 
 // A release upgrade runs the runbook's order (ADR-0057): images recorded, the
@@ -692,7 +702,7 @@ func TestUpgradeRollsBackAFailedCheck(t *testing.T) {
 		}
 		data, keys := "<handed over>/rulo-data-20261016T000000Z.tar.gz", "<handed over>/rulo-keys-20261016T000000Z.tar"
 		// a rollback never reaches the Langfuse step
-		want := append(slices.Clone(releaseOrder[:len(releaseOrder)-1]),
+		want := append(slices.Clone(releaseOrder[:len(releaseOrder)-afterHealthy]),
 			"systemctl stop spool",
 			"restore --data "+data+" --data-dir "+env.dataDir+" --no-volumes --keys "+keys,
 			"docker tag spool-workstation:spool-previous spool-workstation",
@@ -776,7 +786,7 @@ func TestUpgradeNeedsRootAndADryRunChangesNothing(t *testing.T) {
 	if err := up.run(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if got := host.commands(); !slices.Equal(got, append(append([]string{"systemctl show"}, settleReads...), langfuseRead)) {
+	if got := host.commands(); !slices.Equal(got, append(append([]string{"systemctl show"}, settleReads...), langfuseRead, volumesRead, networksRead)) {
 		t.Errorf("a dry run ran %q; want only reads", got)
 	}
 	for _, want := range []string{env.bin, env.dataDir, "systemctl stop spool", "spool-backup.sh", "into a directory of theirs beside it"} {
@@ -846,7 +856,7 @@ func TestUpgradeBuildsMainAsTheCheckoutOwner(t *testing.T) {
 		"systemctl stop spool",
 		"backup",
 		"systemctl start spool",
-		langfuseRead,
+		langfuseRead, volumesRead, networksRead,
 	}
 	if got := host.commands(); !slices.Equal(got, want) {
 		t.Errorf("ran\n  %s\nwant\n  %s", strings.Join(got, "\n  "), strings.Join(want, "\n  "))
