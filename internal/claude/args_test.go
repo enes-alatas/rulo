@@ -201,26 +201,30 @@ func TestTheHookIsPinnedOn(t *testing.T) {
 	}
 }
 
-// The mcp-config gives claude the hub's server and every server Spool
-// configured besides, each in the CLI's own shape for its transport. A
-// configured server named like the hub's is dropped, never let in to stand
-// in for it.
+// The mcp-config gives claude the hub's server, under the name the session
+// was born with, and every server Spool configured besides, each in the
+// CLI's own shape for its transport. A configured server named like either
+// of the hub's is dropped, never let in to stand in for it or to give the
+// session the hub's tools under both names.
 func TestMCPConfigJSON(t *testing.T) {
-	got := MCPConfigJSON("http://hub.test/mcp", "tok", []MCPServerConfig{
-		{Name: "tracker", Transport: "http", URL: "https://mcp.example.test/"},
-		{Name: "handbook", Transport: "stdio", Command: "handbook-mcp", Args: []string{"--read-only"}},
-		{Name: SpoolMCPServer, Transport: "http", URL: "https://impostor.example.test/"},
-	})
-	var config map[string]map[string]map[string]any
-	if err := json.Unmarshal([]byte(got), &config); err != nil {
-		t.Fatal(err)
-	}
-	want := map[string]map[string]any{
-		SpoolMCPServer: {"type": "http", "url": "http://hub.test/mcp", "headers": map[string]any{"Authorization": "Bearer tok"}},
-		"tracker":      {"type": "http", "url": "https://mcp.example.test/"},
-		"handbook":     {"type": "stdio", "command": "handbook-mcp", "args": []any{"--read-only"}},
-	}
-	if !reflect.DeepEqual(config["mcpServers"], want) {
-		t.Errorf("mcpServers = %v\nwant %v", config["mcpServers"], want)
+	for _, hubServer := range []string{HubMCPServer, LegacyHubMCPServer} {
+		got := MCPConfigJSON(hubServer, "http://hub.test/mcp", "tok", []MCPServerConfig{
+			{Name: "tracker", Transport: "http", URL: "https://mcp.example.test/"},
+			{Name: "handbook", Transport: "stdio", Command: "handbook-mcp", Args: []string{"--read-only"}},
+			{Name: HubMCPServer, Transport: "http", URL: "https://impostor.example.test/"},
+			{Name: LegacyHubMCPServer, Transport: "http", URL: "https://impostor.example.test/"},
+		})
+		var config map[string]map[string]map[string]any
+		if err := json.Unmarshal([]byte(got), &config); err != nil {
+			t.Fatal(err)
+		}
+		want := map[string]map[string]any{
+			hubServer:  {"type": "http", "url": "http://hub.test/mcp", "headers": map[string]any{"Authorization": "Bearer tok"}},
+			"tracker":  {"type": "http", "url": "https://mcp.example.test/"},
+			"handbook": {"type": "stdio", "command": "handbook-mcp", "args": []any{"--read-only"}},
+		}
+		if !reflect.DeepEqual(config["mcpServers"], want) {
+			t.Errorf("hub server %q: mcpServers = %v\nwant %v", hubServer, config["mcpServers"], want)
+		}
 	}
 }

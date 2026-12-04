@@ -120,9 +120,32 @@ func shellQuote(path string) string {
 	return "'" + strings.ReplaceAll(path, "'", `'\''`) + "'"
 }
 
-// SpoolMCPServer is the hub's MCP server's name in a loop's --mcp-config,
-// and so in the servers the CLI reports at init.
-const SpoolMCPServer = "spool"
+// HubMCPServer is the hub's MCP server's name in the --mcp-config of a
+// session the hub mints, and so in the servers the CLI reports at init and
+// in its tools' names, mcp__rulo__*.
+const HubMCPServer = "rulo"
+
+// LegacyHubMCPServer is the hub's server's name for a session minted before
+// the rename: every resume keeps the name the session was born with, since
+// its history calls its tools by it and no session is given both
+// (ADR-0074). A cloud environment's setup script names it too.
+//
+// until 1.1 (ADR-0074)
+const LegacyHubMCPServer = "spool"
+
+// CloudHubMCPServer is the hub's server's name in the environment a cloud
+// setup script writes, so in every session of a loop in it. It is the old
+// name still: an environment keeps the one its script was pasted with, and
+// the script moves to the new one with the hub's check of the attach
+// hook's tool name (#1797).
+const CloudHubMCPServer = LegacyHubMCPServer
+
+// ReservedMCPServer says whether name is one the hub's own server can be
+// given, which no other server may take while either can be served: one
+// named like it would be dropped from a session, or shadow the hub's.
+func ReservedMCPServer(name string) bool {
+	return name == HubMCPServer || name == LegacyHubMCPServer
+}
 
 // MCPServerConfig is one more MCP server a loop's claude is given besides
 // the hub's: an attached mcp-server connection (ADR-0043). Transport is
@@ -138,13 +161,14 @@ type MCPServerConfig struct {
 }
 
 // MCPConfigJSON renders the --mcp-config contents pointing claude at the
-// hub's MCP endpoint as the loop it runs (ADR-0026), and at every other
-// server Spool configured for it. A server named like the hub's is dropped:
+// hub's MCP endpoint as the loop it runs (ADR-0026), under hubServer, the
+// name the session was born with, and at every other server Spool
+// configured for it. A server named like either of the hub's is dropped:
 // the hub's endpoint is the one a loop sends through.
-func MCPConfigJSON(url, token string, servers []MCPServerConfig) string {
+func MCPConfigJSON(hubServer, url, token string, servers []MCPServerConfig) string {
 	all := map[string]any{}
 	for _, server := range servers {
-		if server.Name == SpoolMCPServer {
+		if ReservedMCPServer(server.Name) {
 			continue
 		}
 		entry := map[string]any{"type": server.Transport}
@@ -164,7 +188,7 @@ func MCPConfigJSON(url, token string, servers []MCPServerConfig) string {
 		}
 		all[server.Name] = entry
 	}
-	all[SpoolMCPServer] = map[string]any{
+	all[hubServer] = map[string]any{
 		"type":    "http",
 		"url":     url,
 		"headers": map[string]string{"Authorization": "Bearer " + token},

@@ -589,9 +589,10 @@ func connectionProblem(connection *store.Connection) (code, problem string) {
 			return codeConnectionSecretInvalid, "an env-var needs a secret: the value it carries"
 		}
 	case store.ConnectionMCPServer:
-		if connection.Name == loop.SpoolMCPServer {
-			// the hub's own server's name in a loop's --mcp-config
-			return codeConnectionNameInvalid, "an mcp-server can't be named spool: that is the hub's own server"
+		if loop.ReservedMCPServer(connection.Name) {
+			// either of the hub's own server's names in a loop's
+			// --mcp-config, while either can be served (ADR-0074)
+			return codeConnectionNameInvalid, "an mcp-server can't be named " + connection.Name + ": that is the hub's own server"
 		}
 		switch config.Transport {
 		case store.MCPTransportHTTP:

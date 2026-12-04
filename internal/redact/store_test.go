@@ -502,7 +502,7 @@ func TestEveryStoreWriteIsClassified(t *testing.T) {
 			"Sight": false, "Bind": false, "BindTogether": false, "Forget": false, "Move": false, "List": false, "ListByRoom": false,
 		},
 		"SessionStore": {
-			"Create": false, "End": false, "EndDangling": false, "ListByLoop": false,
+			"Create": false, "Get": false, "End": false, "EndDangling": false, "ListByLoop": false,
 		},
 		"ScheduleStore": {
 			"Set": false, "SetLastTick": false, "Get": false, "All": false, "Delete": false,
