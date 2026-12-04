@@ -196,7 +196,10 @@ networks:
   # the published UI port's network; langfuse-web alone is on it
   langfuse-ui: {}
   # the hub's egress network (ADR-0028), made by its docker runtime and
-  # named after the proxy image; joined, never created or removed here
+  # named after the proxy image; joined, never created or removed here. A
+  # file written before the rename names it SPOOL_EGRESS_NETWORK, which the
+  # upgrade rewrites (ADR-0074, #1809).
+  # until 1.1 (ADR-0074)
   egress:
     external: true
-    name: ${SPOOL_EGRESS_NETWORK:-spool-egress}
+    name: ${RULO_EGRESS_NETWORK:-${SPOOL_EGRESS_NETWORK:-rulo-egress}}
