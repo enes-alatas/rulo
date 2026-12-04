@@ -140,9 +140,13 @@ export function toEntries(events: LoopEvent[], hole?: { from: number; to: number
           })
           break
         }
-        case 'spool': {
+        // The engine's own events: typed rulo by a Rulo hub, and spool in the
+        // history a hub kept from before the rename. Neither is shown as a word.
+        // for good (ADR-0074)
+        case 'spool':
+        case 'rulo': {
           // Not keyed to the spawn's own session id: a fresh spawn is stored
-          // under the id Spool minted for the session, which the CLI's init
+          // under the id the hub minted for the session, which the CLI's init
           // line may then replace with its own (actor.go `handleEvent`), so
           // the results that follow can carry a different id from the spawn
           // that opened them.
