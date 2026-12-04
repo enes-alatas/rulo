@@ -234,7 +234,7 @@ function MemberRow({
 // hub doesn't know.
 function startGroupLink(loop: LoopView | undefined): string {
   return loop?.tg_bot_username
-    ? `https://t.me/${encodeURIComponent(loop.tg_bot_username)}?startgroup=spool`
+    ? `https://t.me/${encodeURIComponent(loop.tg_bot_username)}?startgroup=rulo`
     : ''
 }
 
@@ -365,8 +365,8 @@ function AddChatDialog({
             Waiting for a {words.chat}…
             <span className="hint">
               {surface === 'telegram'
-                ? 'Nothing yet? Only an add by an account linked to Spool counts: link yours under Settings → Account.'
-                : "Nothing yet? Only an invite by an account linked to Spool counts. For an app made before v0.9.0, the hub waits for a linked account's first message there, until the app subscribes to member_joined_channel."}
+                ? 'Nothing yet? Only an add by an account linked to Rulo counts: link yours under Settings → Account.'
+                : "Nothing yet? Only an invite by an account linked to Rulo counts. For an app made before v0.9.0, the hub waits for a linked account's first message there, until the app subscribes to member_joined_channel."}
             </span>
           </p>
         )}

@@ -44,7 +44,7 @@ export function CloudSection() {
       </p>
       {missing ? (
         <div className="form-error" role="alert">
-          This hub has no cloud setup. Update Spool to run cloud loops.
+          This hub has no cloud setup. Update Rulo to run cloud loops.
         </div>
       ) : loadError ? (
         <div className="form-error" role="alert">
@@ -507,7 +507,7 @@ function AddressStep({
         <input
           className="mono"
           aria-label="Public address"
-          placeholder="https://spool.example.com"
+          placeholder="https://rulo.example.com"
           value={address}
           disabled={working}
           onChange={(e) => setAddress(e.target.value)}
@@ -616,7 +616,7 @@ function Route({ host, hub }: { host: string; hub: string }) {
 
 function Recipe({ tunnel, port, host }: { tunnel: Tunnel; port: string; host: string }) {
   // a quick tunnel's name is no name to route a named tunnel to
-  const name = host && !isQuickTunnelHost(host) ? host : 'spool.example.com'
+  const name = host && !isQuickTunnelHost(host) ? host : 'rulo.example.com'
   if (tunnel === 'tailscale')
     return (
       <ol className="cloud-recipe">
@@ -661,13 +661,13 @@ function Recipe({ tunnel, port, host }: { tunnel: Tunnel; port: string; host: st
         Install <code>cloudflared</code> and sign in: <Copyable text="cloudflared tunnel login" />
       </li>
       <li>
-        Create the tunnel once: <Copyable text="cloudflared tunnel create spool" />
+        Create the tunnel once: <Copyable text="cloudflared tunnel create rulo" />
       </li>
       <li>
-        Give it a name on your domain: <Copyable text={`cloudflared tunnel route dns spool ${name}`} />
+        Give it a name on your domain: <Copyable text={`cloudflared tunnel route dns rulo ${name}`} />
       </li>
       <li>
-        Run it: <Copyable text={`cloudflared tunnel run --url http://localhost:${port} spool`} />
+        Run it: <Copyable text={`cloudflared tunnel run --url http://localhost:${port} rulo`} />
       </li>
       <li className="cloud-recipe-aside">
         No domain on Cloudflare? A quick tunnel works too:{' '}

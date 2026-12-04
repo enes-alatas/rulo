@@ -33,8 +33,8 @@ export function EgressSection() {
       </p>
       {missing ? (
         <div className="form-error" role="alert">
-          This hub reads its extra hosts from <Copyable text="--egress-allow" /> at start. Update Spool to
-          edit them here.
+          This hub reads its extra hosts from <Copyable text="--egress-allow" /> at start. Update Rulo to edit
+          them here.
         </div>
       ) : loadError ? (
         <div className="form-error" role="alert">

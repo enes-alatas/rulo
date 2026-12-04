@@ -152,7 +152,7 @@ describe('cloud turn', () => {
     expect(cutOffTurn({ cloud_turn: { ...turn, cut_off: false } }, 5_000)).toBeUndefined()
   })
   it('asks before a kill while a turn may run, cut off or not', () => {
-    const question = `Kill @nimbus? A turn may still be running in its session on claude.ai until ${turnUntil(turn)}, and Spool can't stop it. Open the session on claude.ai to interrupt it.`
+    const question = `Kill @nimbus? A turn may still be running in its session on claude.ai until ${turnUntil(turn)}, and Rulo can't stop it. Open the session on claude.ai to interrupt it.`
     expect(killQuestion({ name: 'nimbus', cloud_turn: turn }, 5_000)).toBe(question)
     expect(killQuestion({ name: 'nimbus', cloud_turn: { ...turn, cut_off: false } }, 5_000)).toBe(question)
   })

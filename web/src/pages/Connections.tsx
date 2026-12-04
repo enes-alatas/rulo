@@ -334,7 +334,7 @@ function CloudReach({ kind }: { kind: Connection['kind'] }) {
   if (kind === 'github-app') return null
   if (kind === 'mcp-server')
     return (
-      <span title="A cloud loop's session gets no MCP servers but Spool's own.">
+      <span title="A cloud loop's session gets no MCP servers but Rulo's own.">
         {' '}
         (cloud: never reaches it)
       </span>
@@ -408,7 +408,7 @@ export default function Connections() {
         <div className="form-error" role="alert">
           {/* A hub from before #568 has no such route. */}
           {error instanceof ApiError && error.status === 404
-            ? 'This hub has no connections API. Update Spool to manage connections from here.'
+            ? 'This hub has no connections API. Update Rulo to manage connections from here.'
             : `Could not load connections: ${error instanceof Error ? error.message : String(error)}`}
         </div>
       ) : (

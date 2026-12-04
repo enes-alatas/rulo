@@ -447,7 +447,7 @@ function NamedLogin({
 // Whose subscription a login is (ADR-0060), said where one is added.
 const TERMS =
   'A Claude login is the subscription of the person who signs it in, and runs the loops they run. ' +
-  'Spool never pools or resells capacity. You are responsible for following the terms of your plan.'
+  'Rulo never pools or resells capacity. You are responsible for following the terms of your plan.'
 
 // Add a Claude login: a name, then the same sign-in the default has. The
 // login is added signed out, owned by whoever adds it, so a sign-in left
@@ -616,7 +616,7 @@ function NoClaudeCLI({ again = false }: { again?: boolean }) {
   return (
     <>
       The sign-in runs the <code>claude</code> CLI, and the hub finds neither the workstation image nor Claude
-      Code on this machine. Fetch the image with <Copyable text="spool images | sh" />, or{' '}
+      Code on this machine. Fetch the image with <Copyable text="rulo images | sh" />, or{' '}
       <Copyable text="make image" /> in a source checkout, or install Claude Code where the hub's user can run
       it. Then reload this page to sign in{again && ' again'}.
     </>

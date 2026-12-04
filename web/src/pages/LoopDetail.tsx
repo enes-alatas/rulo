@@ -757,7 +757,7 @@ function CloudTurnNote({ loop }: { loop: LoopView }) {
   if (!turn) return null
   return (
     <div className="ws-warn-note">
-      A turn may still be running in this loop's session until {turnUntil(turn)}, and Spool can't stop it.{' '}
+      A turn may still be running in this loop's session until {turnUntil(turn)}, and Rulo can't stop it.{' '}
       <a className="text-link" href={turn.session_url} target="_blank" rel="noopener noreferrer">
         Open the session on claude.ai ↗
       </a>{' '}
@@ -975,7 +975,7 @@ function WorkstationPanel({ loop, runningVerb }: { loop: LoopView; runningVerb: 
                 Recreating destroys this workstation and builds a fresh one from its image.
                 <strong> Gone:</strong> the loop's session memory (it starts its next turn fresh, with no
                 recollection of this conversation), plus anything uncommitted in the workspace and anything it
-                installed. <strong>Kept:</strong> its mission, schedule, connections, Spool's own record of
+                installed. <strong>Kept:</strong> its mission, schedule, connections, Rulo's own record of
                 every message and turn, and anything it pushed to a remote.
               </div>
               <div style={{ marginTop: 8 }}>

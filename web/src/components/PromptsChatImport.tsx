@@ -233,7 +233,7 @@ export function EgressHints({ hints }: { hints: PromptsChatDraft['egress'] }) {
       <div className="hint">
         Add only what this loop needs. Each host goes on Settings → Egress, which every docker loop's
         workstation and every cloud loop's allowed domains share. A host that lets a loop post to people, like
-        Slack's or Telegram's, lets it skip Spool's routing.
+        Slack's or Telegram's, lets it skip Rulo's routing.
       </div>
     </div>
   )

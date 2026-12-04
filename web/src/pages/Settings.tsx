@@ -721,7 +721,7 @@ function CustomModels() {
 
       {missing ? (
         <div className="form-error" role="alert">
-          This orchestrator has no model-list API. Update Spool to keep a list here.
+          This orchestrator has no model-list API. Update Rulo to keep a list here.
         </div>
       ) : loadError ? (
         <div className="form-error" role="alert">

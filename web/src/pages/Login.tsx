@@ -83,7 +83,7 @@ export default function Login({ onSignedIn }: { onSignedIn: () => void }) {
               />
               <div className="hint">
                 The hub's first start printed <code>admin</code>'s one-time password. Run{' '}
-                <Copyable text="spool user reset admin" /> where the hub runs to print a new one.
+                <Copyable text="rulo user reset admin" /> where the hub runs to print a new one.
               </div>
             </div>
           </>
@@ -105,7 +105,7 @@ export default function Login({ onSignedIn }: { onSignedIn: () => void }) {
                 onChange={(e) => setToken(e.target.value)}
               />
               <div className="hint">
-                Run <Copyable text="spool token" /> where the hub runs to print it.
+                Run <Copyable text="rulo token" /> where the hub runs to print it.
               </div>
             </div>
           </>

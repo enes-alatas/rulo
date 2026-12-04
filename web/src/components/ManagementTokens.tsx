@@ -72,8 +72,8 @@ export function ManagementTokensSection() {
     <section className="management-tokens">
       <h2 className="section-head">Management tokens</h2>
       <p className="page-lede">
-        A token for an agent of your own, to look after this hub through Spool's management MCP in place of
-        the operator token. It can list the loops, pause one, and resume one an agent paused. It can't edit a
+        A token for an agent of your own, to look after this hub through Rulo's management MCP in place of the
+        operator token. It can list the loops, pause one, and resume one an agent paused. It can't edit a
         mission or any setting, read a message, or mint a token.
       </p>
 
@@ -83,7 +83,7 @@ export function ManagementTokensSection() {
 
       {missing ? (
         <div className="form-error" role="alert">
-          This hub has no management tokens. Update Spool to mint one here.
+          This hub has no management tokens. Update Rulo to mint one here.
         </div>
       ) : loadError ? (
         <div className="form-error" role="alert">

@@ -66,7 +66,7 @@ describe('runtimeFieldNote', () => {
   it('says why docker is the only choice, and how to offer bare', () => {
     const note = runtimeFieldNote(dockerOnly, false, '')
     expect(note.text).toBe(
-      'This hub runs loops in Docker. To offer uncontained bare loops, start spool with --allow-bare.',
+      'This hub runs loops in Docker. To offer uncontained bare loops, start rulo with --allow-bare.',
     )
     expect(note.warn).toBe(false)
   })
