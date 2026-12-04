@@ -72,11 +72,24 @@ describe('a loop with figures', () => {
     expect(formatDuration(420000)).toBe('7m')
     expect(formatDuration(3840000)).toBe('1h 4m')
   })
+  it("counts the hub's own tool once across both server keys, by its name", () => {
+    const rows = toolMix([
+      { name: 'mcp__spool__send_message', calls: 30, failures: 1, duration_ms_p50: 1 },
+      { name: 'mcp__rulo__send_message', calls: 20, failures: 0, duration_ms_p50: 1 },
+      { name: 'send_message', calls: 5, failures: 0, duration_ms_p50: 1 },
+    ])
+    expect(rows.map((t) => [t.name, t.calls, t.failures, !!t.hub])).toEqual([
+      ['send_message', 50, 1, true],
+      // a tool of that name on another server is not the hub's
+      ['send_message', 5, 0, false],
+    ])
+  })
   it('lists its tools by calls, folding the tail into one row', () => {
     expect(toolMix(figures.tools).map((t) => [t.name, t.share])).toEqual([
       ['Bash', 1],
-      ['mcp__spool__send_message', 40 / 120],
+      ['send_message', 40 / 120],
     ])
+    expect(toolMix(figures.tools)[1].hub).toBe(true)
     const many = Array.from({ length: TOOLS_SHOWN + 2 }, (_, i) => ({
       name: `t${i}`,
       calls: 100 - i,

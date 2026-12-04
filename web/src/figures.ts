@@ -4,6 +4,7 @@
 import type { Figures, FiguresTurn, FiguresWindow, LoopFigures } from './api'
 import { formatAgo } from './format'
 import { docsPage } from './docs'
+import { hubToolName } from './hubServer'
 
 export const FIGURES_WINDOWS: FiguresWindow[] = ['1h', '24h', '7d', '30d']
 export const DEFAULT_WINDOW: FiguresWindow = '24h'
@@ -81,18 +82,33 @@ export interface ToolRow {
   // the calls against the most-called tool's, for the bar
   share: number
   other?: number
+  // one of the hub's own tools, shown by its name and marked as Rulo's
+  hub?: boolean
 }
 export function toolMix(tools: Figures['tools']): ToolRow[] {
-  const sorted = [...tools].sort((a, b) => b.calls - a.calls)
+  // The hub's own tools read by their names, and a week that spans the
+  // rename holds the same tool under both server keys: one row each.
+  const merged = new Map<string, { name: string; calls: number; failures: number; hub?: boolean }>()
+  for (const t of tools) {
+    const hub = hubToolName(t.name)
+    const name = hub ?? t.name
+    const key = hub === undefined ? `tool:${name}` : `hub:${name}`
+    const row = merged.get(key)
+    if (row) {
+      row.calls += t.calls
+      row.failures += t.failures
+    } else
+      merged.set(key, { name, calls: t.calls, failures: t.failures, ...(hub !== undefined && { hub: true }) })
+  }
+  const sorted = [...merged.values()].sort((a, b) => b.calls - a.calls)
   const top = sorted[0]?.calls || 1
-  const rows: ToolRow[] = sorted
-    .slice(0, TOOLS_SHOWN)
-    .map((t) => ({ name: t.name, calls: t.calls, failures: t.failures, share: t.calls / top }))
+  const rows: ToolRow[] = sorted.slice(0, TOOLS_SHOWN).map((t) => ({ ...t, share: t.calls / top }))
   const rest = sorted.slice(TOOLS_SHOWN)
   if (rest.length > 0) {
     const calls = rest.reduce((n, t) => n + t.calls, 0)
     rows.push({
       name: rest.length === 1 ? rest[0].name : `${rest.length} other tools`,
+      ...(rest.length === 1 && rest[0].hub && { hub: true }),
       calls,
       failures: rest.reduce((n, t) => n + t.failures, 0),
       share: calls / top,

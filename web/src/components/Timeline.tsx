@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Entry, ContentBlock } from '../timeline'
 import { Linked } from './Linked'
+import { HUB_SERVER_LABEL, hubToolName } from '../hubServer'
 
 function fmtTime(ts: number) {
   return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -15,9 +16,13 @@ function ToolLine({ block }: { block: ContentBlock }) {
     /* no arg preview */
   }
   if (arg.length > 90) arg = arg.slice(0, 90) + '…'
+  // One of the hub's own tools reads by its name, marked as Rulo's, without
+  // the server key the session calls it by.
+  const hubTool = hubToolName(block.name ?? '')
   return (
     <div className="tool-line">
-      ⚙ <span className="tool-name">{block.name}</span> {arg}
+      ⚙ <span className="tool-name">{hubTool ?? block.name}</span>
+      {hubTool !== undefined && ` · ${HUB_SERVER_LABEL}`} {arg}
     </div>
   )
 }

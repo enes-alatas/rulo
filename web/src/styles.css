@@ -3944,7 +3944,8 @@ textarea {
   white-space: nowrap;
   color: var(--text);
 }
-.figures-tool.other .figures-tool-name {
+.figures-tool.other .figures-tool-name,
+.figures-tool-server {
   color: var(--text-muted);
 }
 .figures-bar {
