@@ -139,6 +139,39 @@ func aBareHubRemovesTheOldProxy(t *testing.T) {
 	}
 }
 
+// langfuseFollowsTheWall is a hub upgraded from v0.9 with Langfuse beside
+// it (ADR-0074, #1809): Langfuse's compose file joined langfuse-web to the
+// wall the old hub named for its egress image. At the first wake the hub
+// joins it to the new wall under the alias the relay sends to, and leaves
+// the old wall up while Langfuse is still on it, since its compose file
+// names that network until the next upgrade rewrites it.
+func langfuseFollowsTheWall(t *testing.T) {
+	requireWorkstationImage(t)
+	oldWall := egressTestImage // a v0.9 hub named the wall for its image
+	langfuse := "itest-langfuse-web"
+	t.Cleanup(func() {
+		_ = exec.Command("docker", "rm", "--force", langfuse).Run()
+		_ = exec.Command("docker", "network", "rm", oldWall).Run()
+	})
+	docker(t, "network", "create", "--internal", "--label", "spool.egress=network", oldWall)
+	docker(t, "run", "--detach", "--name", langfuse, "--network", oldWall, "--network-alias", "langfuse-web",
+		"--label", "com.docker.compose.service=langfuse-web", workstationTestImage, "sleep", "infinity")
+
+	hub := startDockerServer(t, t.TempDir())
+	hub.createLoop("traced", nil)
+	cleanupWorkstation(t, hub.loop("traced").ID)
+	hub.message("traced", "first")
+	hub.waitTurn("traced", 120*time.Second, func(tr turn) bool { return strings.Contains(tr.ResultText, "first") })
+
+	aliases, err := dockerInspect(`{{with index .NetworkSettings.Networks "`+egressTestWall+`"}}{{join .Aliases " "}}{{end}}`, langfuse)
+	if err != nil || !strings.Contains(" "+aliases+" ", " langfuse-web ") {
+		t.Errorf("Langfuse is not on the new wall %s as langfuse-web: aliases %q, %v", egressTestWall, aliases, err)
+	}
+	if on, _ := dockerInspect(`{{with index .NetworkSettings.Networks "`+oldWall+`"}}yes{{end}}`, langfuse); on != "yes" {
+		t.Errorf("Langfuse was taken off the old wall %s, which its compose file still names", oldWall)
+	}
+}
+
 // docker runs the docker CLI and fails the test when it fails, returning
 // its trimmed output.
 func docker(t *testing.T, args ...string) string {

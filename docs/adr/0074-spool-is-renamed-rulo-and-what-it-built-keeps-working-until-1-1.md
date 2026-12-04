@@ -1,6 +1,6 @@
 # ADR-0074: Spool is renamed Rulo, and what it built keeps working until 1.1
 
-Date: 2026-12-03 · Status: accepted (the operator's decisions of 2026-12-03, recorded on epic #1785 and issue #1786) · Amended: 2026-12-03; 2026-12-04 (§3.4, the egress binary keeps its path until 1.1 and the aux home is renamed outright, #1793); 2026-12-04 (§3.4, a default image falls back to the other name's when only that one is on the host, #1817); 2026-12-04 (§2, `/api/version` names the run name, #1821); 2026-12-04 (§3.4 and D3, how the wall is named and a home is moved, #1808) · Relates to: ADR-0028, ADR-0048, ADR-0052, ADR-0056, ADR-0057, ADR-0061, ADR-0064, ADR-0073
+Date: 2026-12-03 · Status: accepted (the operator's decisions of 2026-12-03, recorded on epic #1785 and issue #1786) · Amended: 2026-12-03; 2026-12-04 (§3.4, the egress binary keeps its path until 1.1 and the aux home is renamed outright, #1793); 2026-12-04 (§3.4, a default image falls back to the other name's when only that one is on the host, #1817); 2026-12-04 (§2, `/api/version` names the run name, #1821); 2026-12-04 (§3.4 and D3, how the wall is named and a home is moved, #1808); 2026-12-04 (D3, when the hub joins Langfuse to the new wall, #1809) · Relates to: ADR-0028, ADR-0048, ADR-0052, ADR-0056, ADR-0057, ADR-0061, ADR-0064, ADR-0073
 
 ## Context
 
@@ -301,6 +301,20 @@ The fleet file and the relay's tmpfs inside the egress image keep their
 paths until 1.1, as the in-image paths row says. An old image's
 `relay-config` writes to a path built into its binary, so a hub that
 moved the tmpfs would leave that image's relay with no file.
+
+**Amendment (2026-12-04, #1809):** the hub makes its wall at a wake's
+check, not at its start, so D3's "at its first start" is the first time
+that start puts its wall up. That is before any workstation of that start
+runs behind it. It looks again at every wake, because a `compose up`
+recreates the container on the old wall alone until the file is
+rewritten, and it leaves alone one already on the new wall. It joins only the
+profile's own `langfuse-web` container, found by its compose service
+label on the old wall, to the new wall under the alias `langfuse-web`
+the relay sends to. Nothing else on the old wall is joined, and a
+workstation never sits on the wall itself. The old wall's network then
+stays while Langfuse is on it, because Langfuse's compose file names it
+until the next upgrade rewrites that line. The hub removes it the next time
+it makes a workstation after compose has taken Langfuse off it.
 
 #### 3.5 The loop contract
 

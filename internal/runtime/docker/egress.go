@@ -173,6 +173,7 @@ func (rt *Runtime) checkEgress(ctx context.Context) error {
 	if proxyFound.err == nil {
 		rt.relayProxyStarted(proxyFound.state.StartedAt)
 	}
+	rt.joinLangfuse(ctx)
 	if err := rt.catchUpEgressFile(ctx); err != nil {
 		return err
 	}
@@ -324,7 +325,12 @@ func (rt *Runtime) leaveLegacyWall(ctx context.Context, loopID string) {
 	switch {
 	case err == nil:
 		slog.Default().Info("took down the egress wall from before the rename", "network", legacy)
-	case !networkGone(err):
+	case networkGone(err):
+	case activeEndpoints(err):
+		// Langfuse's compose file still names it, so it stays until the
+		// next upgrade points that file at this wall (joinLangfuse)
+		slog.Default().Info("the egress wall from before the rename stays while Langfuse is on it", "network", legacy)
+	default:
 		logFailure("remove "+legacy, err)
 	}
 }
@@ -596,4 +602,57 @@ func alreadyExists(err error) bool {
 
 func alreadyConnected(err error) bool {
 	return strings.Contains(strings.ToLower(err.Error()), "already exists in network")
+}
+
+// langfuseService is the compose service docker/langfuse/compose.yml runs
+// Langfuse's web and ingest under, and the alias the trace relay reaches
+// it by on the wall (ADR-0064).
+const langfuseService = "langfuse-web"
+
+// joinLangfuse puts an operator's Langfuse, joined to the wall from before
+// the rename by its compose file, on this wall too, under the alias the
+// relay sends to, so a loop's traces keep arriving. Only the profile's own
+// langfuse-web container is joined, and only one already on the old wall,
+// where the operator put it: a workstation sits on its own loop network,
+// never on the wall itself. It looks at every wall check, since a compose
+// up recreates the container on the old wall alone until the next upgrade
+// points the compose file at this wall (#1809); one already on this wall
+// is left alone. Best effort: a failure is logged, and the next wake tries
+// again.
+//
+// until the next upgrade removes the old wall (ADR-0074)
+func (rt *Runtime) joinLangfuse(ctx context.Context) {
+	legacy, wall := legacyWallName(rt.egressImage), rt.egressNetwork()
+	if legacy == wall {
+		return
+	}
+	out, err := rt.command(ctx, queryTimeout, "ps", "--all", "--format", "{{.Names}} {{.Networks}}",
+		"--filter", "network="+legacy, "--filter", "label=com.docker.compose.service="+langfuseService)
+	if err != nil {
+		if !networkGone(err) {
+			slog.Default().Warn("could not look for Langfuse on the wall from before the rename", "network", legacy, "err", err)
+		}
+		return
+	}
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		name, networks, _ := strings.Cut(line, " ")
+		if name == "" || slices.Contains(strings.Split(networks, ","), wall) {
+			continue
+		}
+		_, err := rt.command(ctx, startTimeout, "network", "connect", "--alias", langfuseService, wall, name)
+		switch {
+		case err == nil:
+			slog.Default().Info("joined Langfuse to the egress wall", "container", name, "network", wall, "from", legacy)
+		case alreadyConnected(err):
+		default:
+			slog.Default().Warn("could not join Langfuse to the egress wall; traces stop until it is",
+				"container", name, "network", wall, "err", err)
+		}
+	}
+}
+
+// activeEndpoints recognizes a network removal refused because a container
+// is still on the network.
+func activeEndpoints(err error) bool {
+	return strings.Contains(strings.ToLower(err.Error()), "has active endpoints")
 }

@@ -1170,6 +1170,12 @@ the CLI (ADR-0018).
   They run only the `claude` CLI, and Langfuse's API takes its key pair.
   Langfuse's datastores and worker sit on an internal network of their
   own and join no Spool network.
+- **Across the rename, Langfuse sits on both walls for a while** (ADR-0074,
+  #1809). Its compose file still names the old wall, so the hub joins the
+  profile's `langfuse-web` container, found by its compose service label on
+  the old wall, to the new one under the same alias. It joins nothing else.
+  The old wall's proxy is gone by then, so nothing routes through the old
+  network, and the next upgrade points the compose file at the new wall.
 
 ### Store and data at rest
 
