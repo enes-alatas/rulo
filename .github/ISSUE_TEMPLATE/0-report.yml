@@ -1,5 +1,5 @@
 # The form for anyone outside the team. Every other form is written for the
-# people building Spool, and asks for things an outside reporter cannot know
+# people building Rulo, and asks for things an outside reporter cannot know
 # (Coupling points, Where it lives). This one asks only what a user saw.
 #
 # Its labels are `community` and `triage`, and no type label: the product
@@ -8,7 +8,7 @@
 #
 # The `0-` prefix puts it first on the chooser, which lists forms by filename.
 name: Report a problem
-description: Something in Spool went wrong for you. Start here if you are not on the team.
+description: Something in Rulo went wrong for you. Start here if you are not on the team.
 labels: ["community", "triage"]
 body:
   - type: markdown
@@ -23,7 +23,7 @@ body:
     id: happened
     attributes:
       label: What happened
-      description: What you did, and what Spool did. Include the exact error text if there was one.
+      description: What you did, and what Rulo did. Include the exact error text if there was one.
     validations:
       required: true
   - type: textarea
@@ -36,8 +36,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: Spool version
-      description: The output of `spool --version`, or the release tag you installed.
+      label: Rulo version
+      description: The output of `rulo --version`, or the release tag you installed.
       placeholder: v0.3.0
     validations:
       required: true

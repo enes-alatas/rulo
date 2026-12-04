@@ -1,4 +1,4 @@
-# Spool — Architecture
+# Rulo — Architecture
 
 *Living document: describes current truth and the committed direction. Decisions and
 their reasoning live in `docs/adr/`; this file states the result. Product direction
@@ -33,7 +33,7 @@ Use these words exactly — in code, UI, docs, and prompts. Don't introduce syno
 
 | Term | Meaning |
 |---|---|
-| **Rulo** | The product's name from 1.0: "Rulo" in prose, `rulo` in the binary, paths and identifiers. It was Spool before; old names an operator set or installed keep working until 1.1, and which ones stay for good is ADR-0074's inventory. Until the rename sweep lands, this document still says Spool. |
+| **Rulo** | The product's name from 1.0: "Rulo" in prose, `rulo` in the binary, paths and identifiers. It was Spool before; old names an operator set or installed keep working until 1.1, and which ones stay for good is ADR-0074's inventory. |
 | **loop** | The product's core noun: a mission-driven agent on a persistent Claude Code session. Never "bot" (reserved for chat-platform bot identities) or "agent" in user-facing text. |
 | **mission** | The loop's standing purpose, set at creation, restated in its system prompt. |
 | **fleet rule** | An operator-defined rule the loops in its scope follow: a hub rule binds every loop, a team's binds that team's loops (ADR-0066). Enabled rules render into the system prompt as the `FLEET RULES` section ahead of the mission, the hub's then the team's, and win where they conflict with the mission; a hub rule wins over a team's (ADR-0024). |
@@ -43,7 +43,7 @@ Use these words exactly — in code, UI, docs, and prompts. Don't introduce syno
 | **owner / admin / member** | Org roles: each loop has one responsible human owner; admins manage everything but users, which only owners manage; members talk to loops and read the fleet, less its owner DMs (ADR-0048). |
 | **turn** | One request→result cycle of a claude session. |
 | **turn cost** | What one turn spent: `cost_usd`, and the only cost column that may be summed. The CLI reports the session's running total instead, which is kept beside it as `session_cost_usd` (#191). A cloud turn reports no cost, so the hub estimates it from each call's tokens and model by its own price table and sets `cost_estimated`; a call on a model the table lacks leaves `cost_usd` null, unknown rather than free (ADR-0059). |
-| **plan usage** | How much of the Claude plan's five-hour and seven-day limit windows is used, and when each resets. One record per Claude login, which every loop on that login reports into (ADR-0060): the newest such a loop's claude process reported in its stream's rate-limit event, or, for a login one of whose cloud loops ended a turn, what the hub read by running the CLI's `/usage` on that login, at most every five minutes and only on a sign-in with the `user:profile` scope (ADR-0059, #1285), kept by the hub (which, within a window that has not reset, only lets it rise; ADR-0047) and read at `GET /api/plan-usage`, which says unknown, with why, until a loop on that login has reported one (#647). Not *turn cost*, which is what Spool's own turns spent. |
+| **plan usage** | How much of the Claude plan's five-hour and seven-day limit windows is used, and when each resets. One record per Claude login, which every loop on that login reports into (ADR-0060): the newest such a loop's claude process reported in its stream's rate-limit event, or, for a login one of whose cloud loops ended a turn, what the hub read by running the CLI's `/usage` on that login, at most every five minutes and only on a sign-in with the `user:profile` scope (ADR-0059, #1285), kept by the hub (which, within a window that has not reset, only lets it rise; ADR-0047) and read at `GET /api/plan-usage`, which says unknown, with why, until a loop on that login has reported one (#647). Not *turn cost*, which is what Rulo's own turns spent. |
 | **plan cap** | The guardrail on each Claude login's *plan usage*: a threshold per window, 90% by default and 0 for off, the same for every login. While any of a login's windows is at or over its threshold, every loop on that login is **capped** (ADR-0060); bare loops follow the `default` login's cap, and a cloud loop its own login's, whose usage the hub reads for it (#1285). A capped loop sleeps at its next quiet boundary, keeps its workstation, and holds its inbox. It wakes once every window of its login over its threshold has reset, or when the operator raises a threshold, presses Resume now for that login, or moves the loop to a login that isn't capped; Cap again puts back a cap that Resume now held off. Unknown usage never caps. A loop is also capped, alone, at its own *daily cap*, and when the plan's own usage limit refuses one of its turns, until that limit resets, or until the operator continues it when the refusal names no reset; moving the loop to another login lifts either (ADR-0047). |
 | **daily cap** | One loop's own limit, in USD, on its *turn cost* in the hub's local day, 0 for off. At or over it, only that loop is **capped**, as under the plan cap, until the hub's day turns or the operator raises or removes the cap; Resume now does not lift it. Unknown spend never caps. On a cloud loop it counts the hub's estimate, and a turn of unknown cost adds nothing. It stops a runaway loop, not one working against it, since the cost it counts comes from within the loop's reach (ADR-0047). |
 | **wake / sleep** | A loop's process lifecycle: asleep (no process) → awake (spawned, `--resume`). An awake loop's process closes after its idle timeout, or, while a background command the loop started runs, at the end of the hold, 4 hours after the end of the last turn the hub started. That command's exit is a **background wake**: a turn the CLI starts itself (ADR-0072). |
@@ -73,9 +73,9 @@ Use these words exactly — in code, UI, docs, and prompts. Don't introduce syno
 | **power controls** | The operator's switches on a workstation: restart, power off, power on, recreate. They act on the loop's *machine*, not the loop — pause is the switch for the loop itself, and the two compose (ADR-0021). |
 | **runner** | The subsystem that executes loops (actors + claude processes + sandboxes). |
 | **hub** | Everything that isn't the runner or a surface: routing, scheduling, store, API. It serves three listeners: the *operator listener* (`--listen`) carries the API, the control room and the *management MCP*, the *loop listener* (`--mcp-listen`, or where the hub chooses: ADR-0039) carries the MCP endpoint, the loops' brokered MCP servers, the *Claude proxy* and the GitHub token route, and nothing else. Workstations may reach the loop listener and no other port of the operator's machine (ADR-0028, #238). The third, the *cloud listener* (`--cloud-listen`, or an admin's switch in Settings → Cloud), is off unless set (ADR-0056). Loops in Claude Code cloud sessions reach the hub through it over the internet, and it carries `/mcp` for cloud loops alone, the *management MCP* and the address check, and nothing else. |
-| **user** | A person who signs in to the control room with a username and password, and holds one of the org roles. The hub's first start creates owner `admin` with a one-time password, printed once and changed at first sign-in, and `spool user` adds, resets, lists and removes the rest, as an owner does on the API (ADR-0048). A user links their own identity on each surface by sending a code from the control room to a loop's bot or app in a DM, and then reads the private conversations that are theirs (ADR-0050). A loop's owner is chosen as a user, and the loop reaches them at that user's link on its surface (ADR-0051, #731). |
+| **user** | A person who signs in to the control room with a username and password, and holds one of the org roles. The hub's first start creates owner `admin` with a one-time password, printed once and changed at first sign-in, and `rulo user` adds, resets, lists and removes the rest, as an owner does on the API (ADR-0048). A user links their own identity on each surface by sending a code from the control room to a loop's bot or app in a DM, and then reads the private conversations that are theirs (ADR-0050). A loop's owner is chosen as a user, and the loop reaches them at that user's link on its surface (ADR-0051, #731). |
 | **change record** | The hub's append-only list of who changed which loop or acted on it through the API: a user's name, or `operator` for the operator token, with the action and the loop's name as it was. The loop shows who made it and who changed it last. Activity shows no messages or changes since #1560: a message names its author where it is read (ADR-0048, ADR-0025). |
-| **operator token** | The credential the human running Spool presents to the API: minted at first start into `<data-dir>/operator-token`, and the owner's credential for the CLI and automation. For one more release the control room can also trade it for a `SameSite=Strict` session cookie, which belongs to no user (ADR-0048). Distinct from a loop's hub MCP token in every way — different file, different check, different listener — and never given to a loop (ADR-0030). |
+| **operator token** | The credential the human running Rulo presents to the API: minted at first start into `<data-dir>/operator-token`, and the owner's credential for the CLI and automation. For one more release the control room can also trade it for a `SameSite=Strict` session cookie, which belongs to no user (ADR-0048). Distinct from a loop's hub MCP token in every way — different file, different check, different listener — and never given to a loop (ADR-0030). |
 | **loop MCP** | The hub's MCP server at `/mcp`, how each loop talks to the hub: `send_message` and the rest of its tools (ADR-0026). The loop listener serves it to bare and contained loops, and the cloud listener to cloud loops alone. Not the *management MCP*. |
 | **loop token** | The credential of the *loop MCP*: a loop's hub token (the code's hub MCP token). A cloud loop holds it as its environment's secret, shown once and kept only as a hash (ADR-0061). It opens that loop's own `/mcp`, and the *management MCP* refuses it. |
 | **management MCP** | The hub's MCP server at `/manage/mcp`, how an operator's own agent manages the hub: it lists the loops, pauses one and resumes one an agent paused, and nothing else (ADR-0067, #1404). Served on the operator and cloud listeners, never the loop listener, and it takes *management tokens* alone. |
@@ -156,8 +156,8 @@ internal/httpapi/     hub: REST + SSE
 internal/redact/      known secret values out of logs, writes and responses
 internal/attach/      the hub's files directory: attachments kept, sized, expired
 internal/egress/      the host allowlist a workstation's egress is held to
-internal/hook/        the mechanical fleet rules spool-hook refuses a tool call on
-internal/githubhelper/ what spool-github asks the hub's token route, and how it hands git and gh the token
+internal/hook/        the mechanical fleet rules rulo-hook refuses a tool call on
+internal/githubhelper/ what rulo-github asks the hub's token route, and how it hands git and gh the token
 internal/operator/    the operator's own credential for the API (ADR-0030)
 internal/promptschat/ a prompts.chat bot or team read into loop drafts, with the skills it links (ADR-0063)
 internal/gitws/       git worktree helper
@@ -169,7 +169,7 @@ scripts/e2e/          real-claude milestone suites (local only)
 
 `internal/redact` is a decorator, not a fifth seam: it wraps the Store the hub
 already depends on, the log handler and the HTTP handler, so the secret values
-Spool holds cannot reach a log line, a stored transcript or a response. It has one
+Rulo holds cannot reach a log line, a stored transcript or a response. It has one
 implementation and nothing substitutes for it — the seams are the four above.
 
 The SandboxRuntime seam is live with three implementations: `internal/runtime` owns
@@ -183,7 +183,7 @@ environment, and nothing uploaded; a loop that names no repo starts from an empt
 start directory that is no git repo, with no `--ref`, so its session starts empty
 (#1712); `claude -p --cloud` sends each wake. The hub
 binds a start to the session the CLI's `View:` line names. The environment, which
-the operator creates by hand, carries Spool's setup script, the same text for every
+the operator creates by hand, carries Rulo's setup script, the same text for every
 cloud loop of a hub (`cloud.SetupScript`), which writes the cloud listener as the
 session's MCP server and the hooks that post the session's id and each turn back to
 its `/hooks`, with a guard that holds `add_repo` to the loop's repos and deny rules
@@ -305,7 +305,7 @@ credential is ever handed to the other's audience. The *management MCP*,
 alone, and refuses the operator token, a session and every loop's token
 (ADR-0067). Every credential the
 store keeps — connection secrets, bot tokens, hub MCP tokens, the Claude
-login's tokens, the setup-token — is sealed in `spool.db` under the **hub key**, `<data-dir>/hub.key`, so a
+login's tokens, the setup-token — is sealed in `rulo.db` under the **hub key**, `<data-dir>/hub.key`, so a
 copy of the database alone carries none of them (ADR-0046).
 `docs/THREAT-MODEL.md` puts this together with the workstation and egress
 walls, the surfaces and the release: what each boundary holds, and what it
@@ -403,7 +403,7 @@ opportunistically, not big-bang.
   rotates proactively instead — armed at ~40% fill, run at a quiet boundary
   (the end of a wake that leaves no queued work), forced at ~70% — onto a
   fresh session seeded with a loop-authored handoff note. Thresholds are
-  operator settings; no Spool-side `/compact`, ever.
+  operator settings; no Rulo-side `/compact`, ever.
 - **One bot ingests a room, every bot delivers** (ADR-0020, ADR-0032): a surface
   where each loop has its own bot identity sees the same human message N times,
   numbered differently per bot. Exactly one bot carries it inward across the
@@ -414,7 +414,7 @@ opportunistically, not big-bang.
   the mirror rather than into the channel, which is the hub's own and has
   no pollers. Any multi-identity surface inherits this rule.
 - **GitHub is not a surface** (ADR-0019): loops do GitHub work — branch, PR,
-  review, issues — themselves with `git`/`gh` inside the workstation. Spool models
+  review, issues — themselves with `git`/`gh` inside the workstation. Rulo models
   the `connection` (the injected credential) and nothing downstream of it: no PR
   or issue model, no GitHub API client, no PR mirroring to chat or the control
   room. Loops coordinate GitHub work with each other over `@mention` routing, not

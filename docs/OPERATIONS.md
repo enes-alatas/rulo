@@ -79,9 +79,9 @@ Moved to [Restoring](https://enes-alatas.github.io/spool/run-a-hub/backup/#resto
 
 Moved to [Upgrade](https://enes-alatas.github.io/spool/run-a-hub/upgrade/) on the docs site.
 
-### With `spool upgrade`
+### With `rulo upgrade`
 
-Moved to [With `spool upgrade`](https://enes-alatas.github.io/spool/run-a-hub/upgrade/#with-spool-upgrade) on the docs site.
+Moved to [With `rulo upgrade`](https://enes-alatas.github.io/spool/run-a-hub/upgrade/#with-rulo-upgrade) on the docs site.
 
 ### A hub with no unit
 

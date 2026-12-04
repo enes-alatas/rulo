@@ -1,6 +1,6 @@
 # Threat model
 
-What a Spool hub holds, who might want it, and what stands between them. For
+What a Rulo hub holds, who might want it, and what stands between them. For
 each boundary, this page says what it holds and what it doesn't. It
 describes the posture and decides nothing: every line comes from an ADR,
 SECURITY.md or the code, and an ADR changes it. A gap found while reading
@@ -18,10 +18,10 @@ The local edition is in scope. The hosted edition (L7) gets its own model.
 |---|---|---|
 | Operator token | `<data-dir>/operator-token`, mode 0600 | The file mode; it acts as the owner and never expires (ADR-0030, ADR-0048) |
 | Hub key | `<data-dir>/hub.key`, mode 0600 | The file mode (ADR-0046) |
-| Every Claude login's tokens, the Claude setup-token, Telegram and Slack tokens, connection secrets and their retired values, each loop's hub MCP token | `spool.db` | Sealed with AES-256-GCM under the hub key (ADR-0046) |
-| User passwords | `spool.db` | PBKDF2-SHA256, 600,000 iterations, random salt (ADR-0048) |
-| Sessions, link codes | `spool.db` | Only their SHA-256 is kept (ADR-0048, ADR-0050) |
-| Conversations, turns, events, the change record | `spool.db` | Redacted of every known secret on write, not encrypted (ADR-0045) |
+| Every Claude login's tokens, the Claude setup-token, Telegram and Slack tokens, connection secrets and their retired values, each loop's hub MCP token | `rulo.db` | Sealed with AES-256-GCM under the hub key (ADR-0046) |
+| User passwords | `rulo.db` | PBKDF2-SHA256, 600,000 iterations, random salt (ADR-0048) |
+| Sessions, link codes | `rulo.db` | Only their SHA-256 is kept (ADR-0048, ADR-0050) |
+| Conversations, turns, events, the change record | `rulo.db` | Redacted of every known secret on write, not encrypted (ADR-0045) |
 | Installation tokens minted for github-app connections | The hub's memory while it runs; a loop's workstation, if it keeps one | An hour's life at most, redacted before one is served, and the cached one ended at GitHub on a revoke, a new key or a delete (#887) |
 | Files sent and received | `<data-dir>/files/`, at most 20 MB, 30 days | The data directory's mode (ADR-0037) |
 | A loop's home: memory, sessions, tools, workspace, the credentials it was given | docker volume `rulo-ws-<id>`, or `spool-ws-<id>` for a loop from before the rename (ADR-0074) | The workstation (below); not sealed |
@@ -40,7 +40,7 @@ From the outside in:
 - **A loop.** Assume it can be steered by what it reads: a prompt
   injection in a page, an issue or a message.
 - **A process inside a workstation:** a loop's tools, or what they install.
-- **Anyone holding a copy of `spool.db`, the data directory or a backup.**
+- **Anyone holding a copy of `rulo.db`, the data directory or a backup.**
 - **The network** between a browser and a hub that listens beyond
   loopback.
 - **Whoever could alter what a release ships.**
@@ -71,7 +71,7 @@ Slack connects out over Socket Mode, so no port is opened for either
   15 minutes, kept only as a hash. It is honoured only in a DM, and the
   account must reply YES before anything is linked. Wrong codes are limited
   per sender and, for strangers, per surface (ADR-0050, ADR-0051).
-- **Only a loop's own messages are mirrored out.** Spool holds no means of
+- **Only a loop's own messages are mirrored out.** Rulo holds no means of
   posting as a person (ADR-0032).
 - **A bot credential is validated** before it is stored (ADR-0029).
 
@@ -208,7 +208,7 @@ loop listener.
 - Sessions are revocable, and expire after 14 days idle or 30 days.
   Ending a session ends the streams opened under it from their next item,
   or within a minute when the hub hears of no change: a session that runs
-  out, a reset made with `spool user`, a session traded for the token.
+  out, a reset made with `rulo user`, a session traded for the token.
   Asking whether a session is live is not a use of it.
 - The browser keeps the session cookie for 14 days from sign-in, past a
   restart, and logout clears it. Someone else using that browser profile
@@ -225,12 +225,12 @@ config, since they read connections by name, kind and the loops that
 hold them (#924), a file another user uploaded and hasn't sent, and
 can't send it either, and the file of a deleted message. An open stream
 follows a role change, a removal or a link from its next item; a change
-made with `spool user` counts within a minute. A member's stream carries
+made with `rulo user` counts within a minute. A member's stream carries
 only the kinds of item classified for members: a new kind reaches no
 member until it is, and a test fails until it is (#1240).
 
 **Doesn't hold:**
-- **No TLS.** Spool doesn't terminate it; beyond loopback, that is a
+- **No TLS.** Rulo doesn't terminate it; beyond loopback, that is a
   proxy's job (ADR-0030).
 - **The operator token is a plain file.** It keeps out other accounts, not
   processes that run as the operator.
@@ -327,7 +327,7 @@ ADR-0043), a contained loop's model requests under `/claude`
   request, and an idle connection closed after 60 seconds, so a loop
   can't hold idle connections to the hub open. There is no write
   timeout, which would cut a long call.
-- **Plain TCP:** this listener, like every Spool listener, opens with
+- **Plain TCP:** this listener, like every Rulo listener, opens with
   MPTCP off (ADR-0062), so a loop doesn't reach the kernel's MPTCP code
   through it.
 - **A loop sends only where its contract allows** (ADR-0026, ADR-0049):
@@ -381,7 +381,7 @@ ADR-0043), a contained loop's model requests under `/claude`
   lives those out, and a detached loop keeps the token it fetched, which
   every loop holding the app shares. Narrowing an app per loop is the L4
   catalog's (#887).
-- **A new key in Spool leaves the old one valid at GitHub,** until the
+- **A new key in Rulo leaves the old one valid at GitHub,** until the
   operator deletes it under the App's private keys. After a leak, set the
   new key here, then delete the old one there (#887).
 - **The hub itself calls `api.github.com`** to mint and revoke tokens,
@@ -776,7 +776,7 @@ cloud listener (ADR-0059), and the file a send attaches (ADR-0073).
   tells `claude`'s TLS connections apart from the shell's in the same
   namespace, so one may be the client identity that unlocks injection, and
   whether presenting it reaches another session was not tested — testing it
-  probes Anthropic's gateway, not Spool. So the operator ships cloud loops
+  probes Anthropic's gateway, not Rulo. So the operator ships cloud loops
   as one trust domain (operator decision of 2026-10-18, #919): a cloud loop
   may act as any other cloud loop, never as a contained one — the cloud
   listener refuses a contained loop's token — and the control room says so
@@ -962,7 +962,7 @@ the CLI (ADR-0018).
   `--env KEY`, never in argv (ADR-0018).
 - **The hub runs only images already on the host.** Every `docker run`
   refuses to pull (ADR-0052).
-- **`spool-hook`, a PreToolUse hook,** refuses a recorded list of
+- **`rulo-hook`, a PreToolUse hook,** refuses a recorded list of
   destructive or credential-leaking commands. Claude's settings pin hooks
   on (ADR-0042).
 - **A workstation can't forge packets.** It runs without `NET_RAW`, so it
@@ -1169,7 +1169,7 @@ the CLI (ADR-0018).
   containers do, and they reach `http://langfuse-web` without the proxy.
   They run only the `claude` CLI, and Langfuse's API takes its key pair.
   Langfuse's datastores and worker sit on an internal network of their
-  own and join no Spool network.
+  own and join no Rulo network.
 - **Across the rename, Langfuse sits on both walls for a while** (ADR-0074,
   #1809). Its compose file still names the old wall, so the hub joins the
   profile's `langfuse-web` container, found by its compose service label on
@@ -1180,9 +1180,9 @@ the CLI (ADR-0018).
 ### Store and data at rest
 
 **Holds:**
-- **`spool.db` alone yields no credential:** every secret in it is sealed
+- **`rulo.db` alone yields no credential:** every secret in it is sealed
   under `hub.key`.
-- **Management tokens are kept as hashes:** `spool.db` holds each one's
+- **Management tokens are kept as hashes:** `rulo.db` holds each one's
   SHA-256 and no value, so a copy holds no usable management token (ADR-0067).
 - **A wrong or missing key stops the hub from starting.** It doesn't run
   on a key it can't use (ADR-0046).
@@ -1226,7 +1226,7 @@ ADR-0045 is the whole record. In short:
   ADR-0074), for the github helper to fetch them with: no new credential,
   since its MCP config already holds it (#1054).
   Whatever steers the loop can use them.
-- **Spool keeps them** out of everything it writes and relays, and, behind
+- **Rulo keeps them** out of everything it writes and relays, and, behind
   the wall, away from hosts off the allowlist.
 - **It doesn't stop** a steered loop from sending one to an allowed host
   that accepts data, or a loop with open egress from sending it anywhere.
@@ -1240,7 +1240,7 @@ ADR-0045 is the whole record. In short:
   permissions, and every action is pinned by commit SHA.
 - **What it carries:** binaries with `SHA256SUMS`, and images by digest,
   each archive and image attested by the run that built it.
-- **The binary carries its images' digests**, and `spool images` pulls by
+- **The binary carries its images' digests**, and `rulo images` pulls by
   them. The workstation's base image is pinned by digest too.
 - **A dry run installs the build** on a fresh runner before a tag is asked
   for, and the tag's run installs the published release again (#770).
@@ -1258,7 +1258,7 @@ ADR-0045 is the whole record. In short:
   only, so a hub that doesn't upgrade keeps what it fixed (SECURITY.md,
   "Supported versions").
 - **A hub with no unit can replace its own binary.** It runs as the
-  operator's user, who owns that binary, and `spool upgrade --no-unit`
+  operator's user, who owns that binary, and `rulo upgrade --no-unit`
   runs as that user too (ADR-0057, amendment of 2026-11-04, #1311).
   A taken-over hub of that kind can make itself permanent. One under a
   unit can't, since root owns its binary. The no-unit upgrade checks a
@@ -1301,7 +1301,7 @@ above says what it is; this is why it stays.
 - **A hub on an older minor release keeps vulnerabilities a later one
   fixed** (What a release ships). Accepted 2026-10-13 (#777): from 1.0
   only the latest minor gets security fixes (SECURITY.md), and
-  `spool upgrade` is the way to them.
+  `rulo upgrade` is the way to them.
 
 Three more findings were decided as fixes, and all three are fixed:
 reactions and votes on private messages (#922), members reading

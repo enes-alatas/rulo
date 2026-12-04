@@ -1,4 +1,4 @@
-# Spool — Quality Baselines & Gates
+# Rulo — Quality Baselines & Gates
 
 *Living document (ADR-0013). Numbers here are contracts: tests assert them, PRs that
 break them don't merge. Change a number via ADR, not by editing it quietly.*
@@ -6,7 +6,7 @@ break them don't merge. Change a number via ADR, not by editing it quietly.*
 ## Philosophy
 
 - **The orchestrator must be negligible.** Awake loops are dominated by their `claude`
-  processes (~100–200MB each); Spool's own overhead — CPU, RAM, latency — should be
+  processes (~100–200MB each); Rulo's own overhead — CPU, RAM, latency — should be
   lost in their noise.
 - **Crash-only.** `kill -9` at any moment must lose no accepted work; recovery is a
   normal boot, not a special mode.
@@ -139,8 +139,8 @@ window regardless of loop count (ADR-0018).
   host firewall can drop that.
 - Secrets (bot tokens, connection creds) never appear in API responses, **logs** or
   stored transcripts. This is enforced, not remembered: `internal/redact` holds every
-  secret value Spool knows and every log line, store write and JSON/SSE response
-  passes through it (#150). Its reach is Spool's own secrets — the operator's Claude
+  secret value Rulo knows and every log line, store write and JSON/SSE response
+  passes through it (#150). Its reach is Rulo's own secrets — the operator's Claude
   token, each loop's bot and hub-MCP tokens, every connection's secret, the operator
   token and the hub key — and it matches them
   literally and in their base64, hex and percent-encoded forms. A credential a loop
@@ -152,7 +152,7 @@ window regardless of loop count (ADR-0018).
 - **Advisories, the same day** (#737). The `advisories` workflow scans `main`
   daily: govulncheck (the standard library and toolchain included, which
   Dependabot does not watch) and npm audit of the control room's runtime
-  dependencies. Each new advisory Spool's code calls, or the room ships,
+  dependencies. Each new advisory Rulo's code calls, or the room ships,
   becomes one `chore` issue, filed once (`scripts/advisories.sh`); only an
   issue the workflow or a maintainer wrote counts as the filing (#1457).
   Dependabot alerts are read alongside it. The routine, each the day it
@@ -162,7 +162,7 @@ window regardless of loop count (ADR-0018).
      reviewed like any PR; otherwise the bump by hand, `go get
      <module>@<fixed>` or the `toolchain` line, or `npm update` / an
      `overrides` entry in `web/`.
-  3. Whether the advisory makes Spool exploitable is assessed in private and
+  3. Whether the advisory makes Rulo exploitable is assessed in private and
      goes to the operator directly. The issue and the PR say what is bumped,
      never how it would be reached.
   A scan that cannot run (the database unreachable, a report that isn't
@@ -417,7 +417,7 @@ workflow and not in its `paths:`.
 
 - All logging via `log/slog`: component-tagged key-value, JSON output behind a flag,
   levels used honestly (info = state changes, debug = mechanics). Loops debugging
-  Spool read these logs — write them for that reader.
+  Rulo read these logs — write them for that reader.
 - `/api/health` is liveness only (`{"ok":true}`): it answers anyone who can reach
   the port, so facts about the hub are served behind the credential, in
   `GET /api/settings` (ADR-0013 amendment, #258).

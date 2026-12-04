@@ -1,6 +1,6 @@
-# Spool — Conventions
+# Rulo — Conventions
 
-*Living document. These rules bind humans, Claude sessions, and (from L2) Spool's own
+*Living document. These rules bind humans, Claude sessions, and (from L2) Rulo's own
 loops equally. Keep it short; if a rule needs a paragraph of justification, it gets an
 ADR instead.*
 
@@ -329,7 +329,7 @@ the gate and the roles are the release plan the operator agreed on
   answer holds or is cheap to fold, ask and keep working; the PR carries an
   `Operator decision pending:` line until the answer is recorded in the issue
   or ADR.
-- **Refused at the tool call** (ADR-0042): `spool-hook` (`internal/hook`)
+- **Refused at the tool call** (ADR-0042): `rulo-hook` (`internal/hook`)
   refuses a loop's unnamed `git stash`, broad kills (kill by the PID you
   recorded), force push or deletion of `main`, `git add -A`/`.` (stage by
   path) and credential shapes in `gh`/`git` calls; each still binds a human,

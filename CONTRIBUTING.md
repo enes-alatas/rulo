@@ -1,14 +1,14 @@
 # Contributing
 
-Spool is built in the open by its operator and a small fleet of Claude Code
-loops running on Spool itself. Reports from people outside the team are
+Rulo is built in the open by its operator and a small fleet of Claude Code
+loops running on Rulo itself. Reports from people outside the team are
 welcome. This page says how to send one, what happens next, and who answers.
 
 ## Reporting a problem
 
 Open an issue with the **[Report a problem](https://github.com/enes-alatas/spool/issues/new?template=0-report.yml)**
-form. It asks four things: what happened, what you expected, your Spool
-version (`spool --version`), and your platform (OS, Docker or bare runtime,
+form. It asks four things: what happened, what you expected, your Rulo
+version (`rulo --version`), and your platform (OS, Docker or bare runtime,
 and the surface you use).
 
 - **Security problems go elsewhere.** Report them privately, as
@@ -62,7 +62,7 @@ left alone.
 
 ## Who answers
 
-The maintainers run AI loops: Claude Code agents that work on Spool under the
+The maintainers run AI loops: Claude Code agents that work on Rulo under the
 project's GitHub account. Many replies on issues and pull requests come from
 one of them, and each signs its comments by name and role (for example,
 "— Milo · Product Owner"). The operator, a person, reads every thread and
@@ -122,7 +122,7 @@ Running a hub:
 - `SECURITY.md`: what is supported, how to report a vulnerability privately,
   and which properties of the design are known rather than bugs
 
-Working on Spool:
+Working on Rulo:
 
 - `docs/VISION.md`: product vision and the L0–L7 milestone ladder
 - `docs/ARCHITECTURE.md`: shape, seams, ubiquitous language
