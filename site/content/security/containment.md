@@ -10,7 +10,7 @@ What keeps a loop from your machine, what it does not stop, and how the hub keep
 
 ## The workstation
 
-Spool runs every loop with `--permission-mode bypassPermissions`: a loop is
+Rulo runs every loop with `--permission-mode bypassPermissions`: a loop is
 never asked to confirm anything it does. What contains it is its **workstation**,
 the runtime it runs in, and not the workspace directory you point it at. A
 workspace is a working directory; it stops nothing.
@@ -54,18 +54,18 @@ what protects that is the per-loop credential on it, not the network.
 
 ## MCP servers
 
-A loop reaches Spool's own MCP server, which carries the one tool it needs to send messages, plus any MCP server you attach to it as a connection. MCP servers and connectors on your Claude account are never passed to a loop (`--strict-mcp-config`).
+A loop reaches Rulo's own MCP server, which carries the one tool it needs to send messages, plus any MCP server you attach to it as a connection. MCP servers and connectors on your Claude account are never passed to a loop (`--strict-mcp-config`).
 
 ## The hub's listeners
 
-Spool serves two listeners, and a third when you ask for it. `--listen` is yours: the control room and its API. `--mcp-listen` belongs to the loops: it is the one port a containerized workstation is allowed to reach, and it serves the MCP endpoint, the loops' brokered MCP servers (`/mcp/connections/`), the Claude proxy and the GitHub token route. Keep them apart. A workstation that could reach the API port could read every conversation and create an uncontained loop. `--cloud-listen`, off unless set, is for loops in Claude Code cloud sessions, which reach it over the internet through your tunnel or TLS proxy.
+Rulo serves two listeners, and a third when you ask for it. `--listen` is yours: the control room and its API. `--mcp-listen` belongs to the loops: it is the one port a containerized workstation is allowed to reach, and it serves the MCP endpoint, the loops' brokered MCP servers (`/mcp/connections/`), the Claude proxy and the GitHub token route. Keep them apart. A workstation that could reach the API port could read every conversation and create an uncontained loop. `--cloud-listen`, off unless set, is for loops in Claude Code cloud sessions, which reach it over the internet through your tunnel or TLS proxy.
 
 Without `--mcp-listen`, the hub chooses where the loop listener goes, on `--mcp-port` (8081). With Docker workstations on Linux, it binds the Docker bridge's address (usually 172.17.0.1). Your workstations can reach that address. Your network is not routed to it by default: a host on the same link reaches it only by routing the bridge subnet through your machine, and a host firewall can drop that. With Docker Desktop, whose engine runs in a VM and forwards workstations to your machine's loopback, or with bare loops only, it binds 127.0.0.1. The hub logs which it chose and why. An explicit `--mcp-listen` always wins. `--listen` stays on localhost.
 
 ## The first sign-in
 
-On first start, Spool creates the user `admin` and prints its one-time password once. The control room signs in with a username and password, asks for a new password in place of a one-time one, and then holds a session cookie. `spool user` adds, resets, lists and removes users. The first start also prints an **operator token** and stores it in the data directory: it is for the CLI and scripts, sent as a bearer header, and `spool token` prints it again. Every `/api` route except health and version requires a session or the token. Binding to localhost is not a boundary, because any other local process, and any page in your browser, can reach that port too.
+On first start, Rulo creates the user `admin` and prints its one-time password once. The control room signs in with a username and password, asks for a new password in place of a one-time one, and then holds a session cookie. `rulo user` adds, resets, lists and removes users. The first start also prints an **operator token** and stores it in the data directory: it is for the CLI and scripts, sent as a bearer header, and `rulo token` prints it again. Every `/api` route except health and version requires a session or the token. Binding to localhost is not a boundary, because any other local process, and any page in your browser, can reach that port too.
 
 ## The hub key
 
-Spool also mints a **hub key**, `hub.key` in the data directory, and seals every secret it stores under it: connection secrets, bot tokens, the setup-token. A copy of `spool.db` alone holds none of them. Back up `hub.key` separately from the database: a backup holding both is as sensitive as the secrets, and without the key the secrets are gone. If the key is lost, the secrets can't be recovered without it, and the hub won't start until you restore it, or start it once with `--forget-secrets`, which revokes the connections, unbinds the bots and clears the setup-token so you can enter them again. [Back up and restore](../../run-a-hub/backup/) has a backup and restore that keeps the two apart and covers the workstation volumes too.
+Rulo also mints a **hub key**, `hub.key` in the data directory, and seals every secret it stores under it: connection secrets, bot tokens, the setup-token. A copy of the database alone holds none of them. Back up `hub.key` separately from the database: a backup holding both is as sensitive as the secrets, and without the key the secrets are gone. If the key is lost, the secrets can't be recovered without it, and the hub won't start until you restore it, or start it once with `--forget-secrets`, which revokes the connections, unbinds the bots and clears the setup-token so you can enter them again. [Back up and restore](../../run-a-hub/backup/) has a backup and restore that keeps the two apart and covers the workstation volumes too.

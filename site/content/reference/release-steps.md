@@ -29,6 +29,6 @@ every release after the one you run, up to the one you move to.
 
 ## v0.5.0
 
-**At its first start:** Mints `hub.key` and seals every stored secret in `spool.db` under it, rewriting the database.
+**At its first start:** Mints `hub.key` and seals every stored secret in the database under it, rewriting it.
 
 **What it means for you:** The pre-upgrade backup is the only copy of the database a v0.4 binary can read. From now on `hub.key` must be in every backup's keys file. A hub without it will not start.

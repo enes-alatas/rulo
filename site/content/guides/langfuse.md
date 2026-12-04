@@ -56,7 +56,7 @@ docker compose -f docker/langfuse/compose.yml \
 - **Telling the hub:** give it `hub.env` and restart it.
   - **Give the hub's user the file**, if you ran the setup script as
     someone else:
-    `sudo chown spool docker/langfuse/hub.env`, keeping it 0600. A file
+    `sudo chown rulo docker/langfuse/hub.env`, keeping it 0600. A file
     the hub can't read doesn't stop it. It starts with whatever it had
     stored and warns `the hub's Langfuse file is not read`.
   - **At start the hub reads** `docker/langfuse/hub.env` in the
@@ -96,7 +96,7 @@ docker compose -f docker/langfuse/compose.yml \
   first read; `off`, no read address or read key; `unsupported`, a cloud
   loop, which exports nothing.
 - **A restart reads the last 30 days again.** The hub keeps the figures
-  in memory, not in `spool.db`.
+  in memory, not in the database.
 - **A bare loop's figures are trusted as far as the loop**: it can post
   spans in another loop's name.
 
@@ -122,9 +122,9 @@ docker compose -f docker/langfuse/compose.yml \
 
 ## Backups and upgrades
 
-- **Not backed up:** `spool-backup.sh` doesn't back up Langfuse's volumes.
+- **Not backed up:** `rulo-backup.sh` doesn't back up Langfuse's volumes.
   They hold telemetry, which builds up again once loops run, so losing
   them loses history, not the fleet.
 - **Upgrading Langfuse:** the images are pinned by digest in the compose
-  file, so it moves only with a Spool release that changes them. After
+  file, so it moves only with a Rulo release that changes them. After
   pulling one, run the `up` again.

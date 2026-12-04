@@ -50,7 +50,7 @@ the Fleet page says it in a banner instead.
 ## Whose subscription a login is
 
 Each login is the subscription of the
-person who signs it in, and it runs the loops they run. Spool never pools
+person who signs it in, and it runs the loops they run. Rulo never pools
 or resells capacity. The operator is responsible for following the terms
 of each plan.
 
@@ -62,7 +62,7 @@ and remove it. `default` is the hub's, so it is an admin's. Every
 user sees each login's name, owner and whether it is signed in, but the
 address it signed in with only on the logins they may manage. Removing a
 user signs out the logins they own, revoked at the source, and keeps
-them, so the loops on them keep a valid name. `spool user remove` has no
+them, so the loops on them keep a valid name. `rulo user remove` has no
 hub to revoke them with, so it only forgets their tokens and names the
 logins to revoke at claude.ai. With the hub running, remove the user
 from the control room instead: a refresh under way could write a

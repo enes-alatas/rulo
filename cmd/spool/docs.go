@@ -8,7 +8,7 @@ const docsSite = "https://enes-alatas.github.io/spool/"
 // The pages and sections the upgrade's messages send an operator to.
 // docs_test.go holds each to a heading in site/content.
 const (
-	docsWithUpgrade   = docsSite + "run-a-hub/upgrade/#with-spool-upgrade"
+	docsWithUpgrade   = docsSite + "run-a-hub/upgrade/#with-rulo-upgrade"
 	docsByHand        = docsSite + "run-a-hub/upgrade/#by-hand"
 	docsRollingBack   = docsSite + "run-a-hub/upgrade/#rolling-back"
 	docsBackupScripts = docsSite + "run-a-hub/backup/#installing-the-scripts"

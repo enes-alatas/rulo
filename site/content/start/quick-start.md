@@ -1,12 +1,12 @@
 ---
 title: Quick start
-description: "Build Spool from source, sign in and talk to your first loop."
+description: "Build Rulo from source, sign in and talk to your first loop."
 weight: 1
 ---
 
-You need Linux, macOS or Windows with [WSL2](https://learn.microsoft.com/windows/wsl/install), with [Docker](https://docs.docker.com/get-docker/) running, `git`, [Go](https://go.dev/dl/) 1.25+, [Node](https://nodejs.org/) 20.19+ or 22.12+, and [Claude Code](https://claude.com/claude-code) on a Claude subscription, installed on the machine Spool runs on: the hub signs in with it in step 3.
+You need Linux, macOS or Windows with [WSL2](https://learn.microsoft.com/windows/wsl/install), with [Docker](https://docs.docker.com/get-docker/) running, `git`, [Go](https://go.dev/dl/) 1.25+, [Node](https://nodejs.org/) 20.19+ or 22.12+, and [Claude Code](https://claude.com/claude-code) on a Claude subscription, installed on the machine Rulo runs on: the hub signs in with it in step 3.
 
-1. **Get Spool and build it.**
+1. **Get Rulo and build it.**
 
    ```bash
    git clone https://github.com/enes-alatas/spool && cd spool
@@ -21,7 +21,7 @@ You need Linux, macOS or Windows with [WSL2](https://learn.microsoft.com/windows
 
    {{< clip name="setup" width="1440" height="990" label="Set up your fleet, its three cards done in turn: Sign in with Claude ticks the Harness card; New loop creates a loop, which takes its first turn; Attach a bot takes a Telegram token and gives a link code, and the Chat surface card ticks." >}}
 
-3. **Harness.** Choose **Sign in with Claude** on the card. claude.ai opens in a new tab and asks you to allow the sign-in; paste the code it shows back into the card. Contained and cloud loops run on your Claude plan through that login. Each Claude login is the subscription of the person who signs it in. Spool never pools or resells capacity, and you follow your plan's terms. A hub can hold more than one: see [Claude logins](../../guides/claude-logins/).
+3. **Harness.** Choose **Sign in with Claude** on the card. claude.ai opens in a new tab and asks you to allow the sign-in; paste the code it shows back into the card. Contained and cloud loops run on your Claude plan through that login. Each Claude login is the subscription of the person who signs it in. Rulo never pools or resells capacity, and you follow your plan's terms. A hub can hold more than one: see [Claude logins](../../guides/claude-logins/).
 
 4. **Loops.** Choose **New loop**, and give it a name and a mission. Its first wake builds its workstation, which takes a minute or two the first time; the card is done when that wake's first turn ends.
 
