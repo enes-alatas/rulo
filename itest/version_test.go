@@ -3,6 +3,7 @@
 package itest
 
 import (
+	"encoding/json"
 	"os/exec"
 	"path/filepath"
 	"runtime"
@@ -11,6 +12,7 @@ import (
 )
 
 type versionView struct {
+	Name    string `json:"name"`
 	Version string `json:"version"`
 	Commit  string `json:"commit"`
 	BuiltAt string `json:"built_at"`
@@ -64,6 +66,34 @@ func TestVersionFlagAndEndpointAgree(t *testing.T) {
 		}
 		if !strings.Contains(line, field) {
 			t.Errorf("--version prints %q, which omits %q that /api/version serves", line, field)
+		}
+	}
+}
+
+// TestVersionEndpointNamesTheCommandNotTheFile: /api/version says which
+// name the hub answers to, rulo or spool, so the control room prints a
+// command that exists on its host (#1821). It answers without a sign-in, so
+// a binary the operator named after a host or a customer is still reported
+// as one of the two words, never by its file name.
+func TestVersionEndpointNamesTheCommandNotTheFile(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ runAs, want string }{
+		{"", "spool"}, // bin/spool, as a hub upgraded from v0.9 runs
+		{"/usr/local/bin/rulo", "rulo"},
+		{"/opt/acme-prod/bin/acme-hub", "rulo"},
+	} {
+		hub := startHubRunAs(t, tc.runAs, t.TempDir(), "127.0.0.1", "", "--runtime", "bare")
+		// as anyone who can reach the port asks it: no token
+		resp, raw := hub.raw("GET", "/api/version", nil, nil)
+		var served versionView
+		if resp.StatusCode != 200 || json.Unmarshal(raw, &served) != nil {
+			t.Fatalf("run as %q: /api/version answered %d: %s", tc.runAs, resp.StatusCode, raw)
+		}
+		if served.Name != tc.want {
+			t.Errorf("run as %q: name = %q, want %q", tc.runAs, served.Name, tc.want)
+		}
+		if strings.Contains(string(raw), "acme") {
+			t.Errorf("run as %q: /api/version serves the file name: %s", tc.runAs, raw)
 		}
 	}
 }

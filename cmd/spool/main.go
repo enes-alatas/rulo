@@ -154,8 +154,9 @@ func main() {
 	}
 
 	build := version.Resolve(buildVersion, buildCommit, buildTime)
+	build.Name = runName()
 	if *showVersion {
-		fmt.Println(build.Line(runName()))
+		fmt.Println(build.Line(build.Name))
 		return
 	}
 
