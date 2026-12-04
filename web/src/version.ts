@@ -1,14 +1,15 @@
-// How the room names the build it is talking to.
+// How the room names the build it is talking to, and the name it runs as.
 //
-// One place asks: the Build section of Settings. The facts there are read
-// off when something is wrong — filing a bug, checking whether a server is
-// the one that was just deployed — so they are listed rather than summarised,
-// and none of them is hidden behind a hover.
+// The build's facts are shown in one place, the Build section of Settings.
+// The run name goes into the commands the room prints for the hub's host.
+// The facts are read off when something is wrong — filing a bug, checking
+// whether a server is the one that was just deployed — so they are listed
+// rather than summarised, and none of them is hidden behind a hover.
 
 import { useQuery } from '@tanstack/react-query'
 import { api, type VersionInfo } from './api'
 
-// The Spool build this room is talking to. A constant under a running server,
+// The Rulo build this room is talking to. A constant under a running server,
 // so a refetch would spend a request re-reading it.
 export function useVersion() {
   return useQuery({
@@ -17,6 +18,19 @@ export function useVersion() {
     staleTime: Infinity,
     refetchOnWindowFocus: false,
   })
+}
+
+// The word the room prints in a command an operator types on the hub's
+// host: the name that hub runs as, so a hub upgraded from v0.9 shows spool
+// there until it moves, and nowhere else (the operator, 2026-12-04, #1799).
+// Rulo while the answer is in flight, and from a hub that names none.
+// until 1.1 (ADR-0074)
+export function hostBinaryName(info?: VersionInfo): 'rulo' | 'spool' {
+  return info?.name === 'spool' ? 'spool' : 'rulo'
+}
+
+export function useHostBinaryName(): 'rulo' | 'spool' {
+  return hostBinaryName(useVersion().data)
 }
 
 export interface BuildFact {

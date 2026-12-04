@@ -69,6 +69,8 @@ describe('runtimeFieldNote', () => {
       'This hub runs loops in Docker. To offer uncontained bare loops, start rulo with --allow-bare.',
     )
     expect(note.warn).toBe(false)
+    // a hub upgraded from v0.9 runs as spool, and its command says so
+    expect(runtimeFieldNote(dockerOnly, false, '', 'spool').text).toContain('start spool with --allow-bare.')
   })
 
   it('describes cloud on a hub that allows no bare loop, since cloud is offered on every hub', () => {

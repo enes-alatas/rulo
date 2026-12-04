@@ -4,6 +4,7 @@ import { tokenSubmittable } from '../forms'
 import { loginError } from '../session'
 import { SpoolGlyph } from '../components/Spool'
 import { Copyable } from '../components/Copyable'
+import { useHostBinaryName } from '../version'
 
 // The one screen shown without a session (#239). A user signs in with a
 // username and password (#582). The operator token signs in too for one
@@ -11,6 +12,7 @@ import { Copyable } from '../components/Copyable'
 // the new owner's one-time password is not locked out of its own room.
 export default function Login({ onSignedIn }: { onSignedIn: () => void }) {
   const [mode, setMode] = useState<'password' | 'token'>('password')
+  const bin = useHostBinaryName()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [token, setToken] = useState('')
@@ -83,7 +85,7 @@ export default function Login({ onSignedIn }: { onSignedIn: () => void }) {
               />
               <div className="hint">
                 The hub's first start printed <code>admin</code>'s one-time password. Run{' '}
-                <Copyable text="rulo user reset admin" /> where the hub runs to print a new one.
+                <Copyable text={`${bin} user reset admin`} /> where the hub runs to print a new one.
               </div>
             </div>
           </>
@@ -105,7 +107,7 @@ export default function Login({ onSignedIn }: { onSignedIn: () => void }) {
                 onChange={(e) => setToken(e.target.value)}
               />
               <div className="hint">
-                Run <Copyable text="rulo token" /> where the hub runs to print it.
+                Run <Copyable text={`${bin} token`} /> where the hub runs to print it.
               </div>
             </div>
           </>

@@ -163,6 +163,8 @@ export function runtimeFieldNote(
   hub: Pick<Settings, 'default_runtime' | 'bare_allowed'> | undefined,
   failed: boolean,
   chosen: string,
+  // the name the hub runs as, for the command that offers bare loops
+  bin = 'rulo',
 ): RuntimeNote {
   if (!hub) {
     return failed
@@ -177,7 +179,7 @@ export function runtimeFieldNote(
   if (chosen === 'cloud') return runtimeNote('cloud')
   if (!hub.bare_allowed) {
     return {
-      text: 'This hub runs loops in Docker. To offer uncontained bare loops, start rulo with --allow-bare.',
+      text: `This hub runs loops in Docker. To offer uncontained bare loops, start ${bin} with --allow-bare.`,
       warn: false,
     }
   }

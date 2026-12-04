@@ -1174,6 +1174,9 @@ export interface VersionInfo {
   commit: string
   built_at: string
   go: string
+  // The name the hub runs as (#1821): rulo, or spool on a hub upgraded from
+  // v0.9. Absent from a hub too old to say.
+  name?: string
 }
 
 // Onboarding readiness (#580): one live fact per pillar, and whether the

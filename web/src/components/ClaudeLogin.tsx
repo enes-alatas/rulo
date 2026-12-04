@@ -30,6 +30,7 @@ import { Copyable } from './Copyable'
 import { StepDialog } from './StepDialog'
 import { useMinuteClock } from './PlanUsage'
 import { useMay } from './Session'
+import { useHostBinaryName } from '../version'
 
 // The hub's Claude logins (ADR-0058, ADR-0060): the claude.ai accounts the
 // hub signs in to with the CLI's own login. Contained loops reach the model
@@ -613,10 +614,11 @@ function LoginNote({
 // the standard deployment the hub runs as its own system user, which can't
 // reach the operator's install, so the image is named first.
 function NoClaudeCLI({ again = false }: { again?: boolean }) {
+  const bin = useHostBinaryName()
   return (
     <>
       The sign-in runs the <code>claude</code> CLI, and the hub finds neither the workstation image nor Claude
-      Code on this machine. Fetch the image with <Copyable text="rulo images | sh" />, or{' '}
+      Code on this machine. Fetch the image with <Copyable text={`${bin} images | sh`} />, or{' '}
       <Copyable text="make image" /> in a source checkout, or install Claude Code where the hub's user can run
       it. Then reload this page to sign in{again && ' again'}.
     </>
