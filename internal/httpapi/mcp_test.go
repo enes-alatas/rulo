@@ -16,7 +16,7 @@ func TestSendMessageDestinationSchema(t *testing.T) {
 		t.Fatal("sendMessageIn has no Destination field")
 	}
 	schema := field.Tag.Get("jsonschema")
-	if want := "control_room (your thread in the Spool web UI, which every user of this hub reads)"; !strings.Contains(schema, want) {
+	if want := "control_room (your thread in the Rulo web UI, which every user of this hub reads)"; !strings.Contains(schema, want) {
 		t.Fatalf("destination schema lacks %q:\n%s", want, schema)
 	}
 	if strings.Contains(schema, "private web thread") {

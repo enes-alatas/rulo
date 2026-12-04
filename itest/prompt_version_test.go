@@ -33,7 +33,7 @@ func TestPromptNamesTheBuildThatWokeTheLoop(t *testing.T) {
 	s.message("aster", "which spool is this")
 	prompt := waitPrompt(t, s, "aster", at)
 
-	want := "You run on Spool " + served.Version + "."
+	want := "You run on Rulo " + served.Version + "."
 	if !strings.Contains(prompt.ResultText, want) {
 		t.Fatalf("the loop was not told which Spool woke it (want %q):\n%s", want, prompt.ResultText)
 	}
