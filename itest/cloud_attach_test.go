@@ -63,7 +63,7 @@ func TestACloudLoopSendsAFileFromItsSession(t *testing.T) {
 	refused := hub.waitTurn("cumulus", 30*time.Second, func(turn turn) bool {
 		return answered(turn) && turn.ResultText != sent.ResultText
 	})
-	if !strings.Contains(refused.ResultText, "refused: Spool refused this file: big.bin is over the 20 MB limit") {
+	if !strings.Contains(refused.ResultText, "refused: Rulo refused this file: big.bin is over the 20 MB limit") {
 		t.Errorf("a file over the limit: %q, want the hook's refusal naming the limit", refused.ResultText)
 	}
 	if len(hub.activityWith("the big one")) != 0 {
@@ -73,7 +73,7 @@ func TestACloudLoopSendsAFileFromItsSession(t *testing.T) {
 	// a post without the loop's token keeps nothing
 	var form bytes.Buffer
 	writer := multipart.NewWriter(&form)
-	_ = writer.WriteField("hook", `{"hook_event_name":"PreToolUse","tool_name":"mcp__spool__send_message","tool_use_id":"toolu_01Stranger"}`)
+	_ = writer.WriteField("hook", `{"hook_event_name":"PreToolUse","tool_name":"mcp__rulo__send_message","tool_use_id":"toolu_01Stranger"}`)
 	_ = writer.WriteField("name", "planted.txt")
 	_ = writer.WriteField("file", "planted")
 	_ = writer.Close()
@@ -83,7 +83,7 @@ func TestACloudLoopSendsAFileFromItsSession(t *testing.T) {
 	}
 	req.Header.Set("Content-Type", writer.FormDataContentType())
 	req.Header.Set("Authorization", "Bearer spool-hub-synthetic-stranger")
-	req.Header.Set("X-Spool-Session", "cse_01Stranger")
+	req.Header.Set("X-Rulo-Session", "cse_01Stranger")
 	answer, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)

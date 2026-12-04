@@ -123,10 +123,10 @@ func TestSetupScriptConnectsTheSessionWithNoSecret(t *testing.T) {
 	if err := json.Unmarshal(raw, &user); err != nil {
 		t.Fatalf("~/.claude.json: %v: %s", err, raw)
 	}
-	spool := user.MCPServers["spool"]
-	if spool.Type != "http" || spool.URL != "https://hub.example.test/mcp" || len(spool.Headers) != 1 ||
-		spool.Headers[SessionHeader] != "${CLAUDE_CODE_REMOTE_SESSION_ID}" {
-		t.Errorf("~/.claude.json registers %+v, want the hub's /mcp sending the session's ID and no token", spool)
+	hubServer := user.MCPServers["rulo"]
+	if hubServer.Type != "http" || hubServer.URL != "https://hub.example.test/mcp" || len(hubServer.Headers) != 1 ||
+		hubServer.Headers[SessionHeader] != "${CLAUDE_CODE_REMOTE_SESSION_ID}" {
+		t.Errorf("~/.claude.json registers %+v, want the hub's /mcp sending the session's ID and no token", hubServer)
 	}
 
 	var settings struct {
@@ -181,7 +181,7 @@ func TestSetupScriptMergesIntoTheFilesThere(t *testing.T) {
 	}
 	user, _ := os.ReadFile(filepath.Join(home, ".claude.json"))
 	settings, _ := os.ReadFile(filepath.Join(home, ".claude", "settings.json"))
-	for _, want := range []string{`"userID": "synthetic"`, `"other"`, `"spool"`} {
+	for _, want := range []string{`"userID": "synthetic"`, `"other"`, `"rulo"`} {
 		if !strings.Contains(string(user), want) {
 			t.Errorf("~/.claude.json lost or lacks %s:\n%s", want, user)
 		}
@@ -306,7 +306,7 @@ func TestHooksTryALostPostAgain(t *testing.T) {
 	if len(posts) != 4 || posts[2].session != "session_01synthetic" || posts[3].lines != "{\"n\":1}\n" {
 		t.Fatalf("the hub got %+v, want each hook's post tried again after a 503", posts)
 	}
-	if sent, err := os.ReadFile(transcript + ".spool-sent"); err != nil || string(sent) != "1\n" {
+	if sent, err := os.ReadFile(transcript + ".rulo-sent"); err != nil || string(sent) != "1\n" {
 		t.Errorf("after the retried Stop landed the script recorded %q (%v), want 1", sent, err)
 	}
 }
@@ -440,7 +440,7 @@ func TestSetupScriptDeniesTheAccountsToolsAndGuardsAddRepo(t *testing.T) {
 	}
 	// and send_message's, which posts the file a call attaches, with time
 	// for 20 MB (ADR-0073)
-	if len(guards) == 2 && (guards[1].Matcher != "mcp__spool__send_message" ||
+	if len(guards) == 2 && (guards[1].Matcher != "mcp__rulo__send_message" ||
 		!strings.HasSuffix(guards[1].Hooks[0].Command, hookFile+`" attach`) || guards[1].Hooks[0].Timeout != 180) {
 		t.Errorf("the second PreToolUse hook is %+v, want send_message's, with a 180 s timeout", guards[1])
 	}
@@ -481,7 +481,7 @@ func TestAddRepoGuardGoesAheadOnlyOnTheHubsWord(t *testing.T) {
 	if len(posts) != 1 || posts[0].hook != addRepoInput || posts[0].session != "cse_01Synthetic" {
 		t.Errorf("the guard posted %+v, want the call's input and the session", posts)
 	}
-	if code, errOut := guard(t, home, addRepoInput, "cse_01Synthetic"); code != 2 || !strings.Contains(errOut, "Spool refused this add_repo") {
+	if code, errOut := guard(t, home, addRepoInput, "cse_01Synthetic"); code != 2 || !strings.Contains(errOut, "Rulo refused this add_repo") {
 		t.Errorf("the hub refused the repo, and the guard exited %d: %q, want 2 with the refusal", code, errOut)
 	}
 	if code, _ := guard(t, home, addRepoInput, ""); code != 2 {

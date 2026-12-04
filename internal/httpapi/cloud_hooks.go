@@ -73,11 +73,31 @@ type CloudHooks interface {
 	// ScriptDigest is the digest the setup script for mcpURL carries and
 	// its hook sends with each SessionStart post (#1381).
 	ScriptDigest(mcpURL string) (string, error)
+	// SendMessageTools are the names a session's hook input gives the
+	// hub's send_message: current, the one the setup script writes now,
+	// and legacy, the one an environment set up before the rename has
+	// until its script is pasted again (ADR-0074).
+	SendMessageTools() (current, legacy string)
 }
 
 // cloudSessionHeader is the header a cloud session's MCP client sends its
 // session's ID in: the cloud runtime's SessionHeader (ADR-0061).
-const cloudSessionHeader = "X-Spool-Session"
+// legacyCloudSessionHeader is the one an environment set up before the
+// rename sends, until its setup script is pasted again; it is read until
+// 1.1 (ADR-0074).
+const (
+	cloudSessionHeader       = "X-Rulo-Session"
+	legacyCloudSessionHeader = "X-Spool-Session"
+)
+
+// cloudSession is the session a cloud session's request names in either
+// header, the current one first.
+func cloudSession(header http.Header) string {
+	if session := header.Get(cloudSessionHeader); session != "" {
+		return session
+	}
+	return header.Get(legacyCloudSessionHeader)
+}
 
 // handleCloudHook serves a cloud session's hook post: a multipart form with
 // the hook's input as its hook field, the session id, and the

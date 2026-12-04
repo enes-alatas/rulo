@@ -215,7 +215,7 @@ func TestSendHookRefusesWhatItMayNotSend(t *testing.T) {
 		"big.bin":                                           "big.bin is over the 20 MB limit",
 	} {
 		code, errOut := sendHook(t, home, sendInput(t, cwd, path), "cse_01Synthetic")
-		if code != 2 || !strings.Contains(errOut, "Spool refused this file: ") || !strings.Contains(errOut, want) {
+		if code != 2 || !strings.Contains(errOut, "Rulo refused this file: ") || !strings.Contains(errOut, want) {
 			t.Errorf("%s: the hook exited %d: %q, want 2 saying %q", path, code, errOut, want)
 		}
 	}
@@ -235,7 +235,7 @@ func TestSendHookGoesAheadOnlyOnTheHubsWord(t *testing.T) {
 		t.Fatal(err)
 	}
 	input := sendInput(t, cwd, "report.txt")
-	if code, errOut := sendHook(t, home, input, "cse_01Synthetic"); code != 2 || !strings.Contains(errOut, "Spool refused this file: report.txt holds a secret") {
+	if code, errOut := sendHook(t, home, input, "cse_01Synthetic"); code != 2 || !strings.Contains(errOut, "Rulo refused this file: report.txt holds a secret") {
 		t.Errorf("the hub refused the file, and the hook exited %d: %q, want 2 with the hub's reason", code, errOut)
 	}
 	if code, errOut := sendHook(t, home, input, ""); code != 2 || !strings.Contains(errOut, "no ID") {

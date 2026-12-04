@@ -1138,11 +1138,6 @@ func (actor *Actor) mintSession(ctx context.Context) {
 		actor.unwritten = sessionID
 	}
 	hubServer := claude.HubMCPServer
-	if actor.loop.Runtime == store.RuntimeCloud {
-		// a cloud session is given the hub's server by its environment's
-		// setup script, under the name the script was written with
-		hubServer = claude.CloudHubMCPServer
-	}
 	actor.hubServer, actor.hubServerOf = hubServer, sessionID
 	_ = actor.deps.Store.Sessions().Create(ctx, &store.Session{
 		ID:           sessionID,
@@ -1157,7 +1152,11 @@ func (actor *Actor) mintSession(ctx context.Context) {
 // current session: the name the session was born with, which every resume
 // keeps, since its history calls the hub's tools by it and no session is
 // given both (ADR-0074). A session the hub has no name recorded for was
-// made before the record, so under the old name.
+// made before the record, so under the old name. A cloud session has the
+// servers its environment's setup script wrote instead (ADR-0061), which
+// keeps the old name until the operator pastes the script again; its
+// session's name here is never read, since nothing spawns it with an
+// --mcp-config and its init reports no servers.
 func (actor *Actor) hubMCPServer() string {
 	sessionID := actor.loop.CurrentSessionID
 	if sessionID == "" {

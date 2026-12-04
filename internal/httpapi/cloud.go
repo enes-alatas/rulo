@@ -260,7 +260,7 @@ func (server *Server) cloudMCPCall(r *http.Request, caller *store.Loop) (admitte
 	if !runningCloudLoop(caller) || server.CloudHooks == nil {
 		return false, nil
 	}
-	session := r.Header.Get(cloudSessionHeader)
+	session := cloudSession(r.Header)
 	if !cloudSessionID.MatchString(session) {
 		server.Log.Warn("cloud mcp call refused", "loop", caller.Name, "reason", "no session id")
 		return false, nil

@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"github.com/enes-alatas/spool/internal/runtime"
+	"github.com/enes-alatas/spool/internal/runtime/cloud"
 	"github.com/enes-alatas/spool/internal/store"
 	"github.com/enes-alatas/spool/internal/store/sqlite"
 )
@@ -106,6 +107,10 @@ func (hooks *recordingHooks) SetupScript(mcpURL string) (string, error) {
 
 func (hooks *recordingHooks) ScriptDigest(mcpURL string) (string, error) {
 	return fakeScriptDigest, nil
+}
+
+func (hooks *recordingHooks) SendMessageTools() (current, legacy string) {
+	return cloud.SendMessageTool, cloud.LegacySendMessageTool
 }
 
 func (hooks *recordingHooks) taken() []hookCall {

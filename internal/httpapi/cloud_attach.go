@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/enes-alatas/spool/internal/attach"
 	"github.com/enes-alatas/spool/internal/route"
+	"github.com/enes-alatas/spool/internal/store"
 )
 
 // cloudAttachPath is the route a cloud session's send_message hook posts
@@ -29,10 +31,6 @@ const (
 	// cloudMaxAttachName bounds the file's name part.
 	cloudMaxAttachName = 4 << 10
 )
-
-// sendMessageHookTool is the name the CLI gives the hub's send_message in
-// a hook's input: the spool server's tool.
-const sendMessageHookTool = "mcp__spool__send_message"
 
 // handleCloudAttach takes the file a cloud loop's session posts for one
 // send_message call, and keeps it until that call claims it (ADR-0073).
@@ -62,7 +60,7 @@ func (server *Server) handleCloudAttach(w, unredacted http.ResponseWriter, r *ht
 		server.Log.Warn("cloud attachment refused", "loop", caller.Name, "status", status, "reason", reason)
 		http.Error(w, reason, status)
 	}
-	session := r.Header.Get(cloudSessionHeader)
+	session := cloudSession(r.Header)
 	if !cloudSessionID.MatchString(session) {
 		refuse(http.StatusBadRequest, "no session id")
 		return
@@ -102,7 +100,8 @@ func (server *Server) handleCloudAttach(w, unredacted http.ResponseWriter, r *ht
 		Tool      string `json:"tool_name"`
 		ToolUseID string `json:"tool_use_id"`
 	}
-	if json.Unmarshal(post.hook, &hook) != nil || hook.Event != "PreToolUse" || hook.Tool != sendMessageHookTool || hook.ToolUseID == "" {
+	if json.Unmarshal(post.hook, &hook) != nil || hook.Event != "PreToolUse" || !server.cloudSendMessageTool(r.Context(), caller, hook.Tool) ||
+		hook.ToolUseID == "" {
 		refuse(http.StatusBadRequest, "the post names no send_message call")
 		return
 	}
@@ -118,6 +117,27 @@ func (server *Server) handleCloudAttach(w, unredacted http.ResponseWriter, r *ht
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// cloudSendMessageTool says whether tool is the name the CLI gives the
+// hub's send_message in the caller's environment: the name the setup
+// script writes now, or the one from before the rename while the
+// environment hasn't reported the current script, since it keeps the name
+// its script was pasted with (ADR-0074). One that reported the current
+// script has only the new name.
+func (server *Server) cloudSendMessageTool(ctx context.Context, caller *store.Loop, tool string) bool {
+	current, legacy := server.CloudHooks.SendMessageTools()
+	if tool == current {
+		return true
+	}
+	if tool != legacy {
+		return false
+	}
+	state, err := server.cloudLoopScriptState(ctx, caller)
+	if err != nil {
+		server.Log.Warn("cloud: the setup script's state wasn't read", "loop", caller.Name, "err", err)
+	}
+	return state != cloudScriptCurrent
 }
 
 // attachPost is an attachment's post as handleCloudAttach reads it.

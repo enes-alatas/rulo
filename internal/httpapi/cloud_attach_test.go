@@ -34,7 +34,7 @@ func attachServer(t *testing.T, hooks CloudHooks) (http.Handler, *Server, store.
 	return server.CloudHandler(noRedaction), server, db
 }
 
-const sendHookInput = `{"session_id":"4f1c-synthetic","hook_event_name":"PreToolUse","tool_name":"mcp__spool__send_message",` +
+const sendHookInput = `{"session_id":"4f1c-synthetic","hook_event_name":"PreToolUse","tool_name":"mcp__rulo__send_message",` +
 	`"tool_use_id":"toolu_01Synthetic","tool_input":{"destination":"owner_dm","text":"the file","attach":"report.txt"}}`
 
 // attachForm is send_message's hook post as curl -F sends it.
@@ -74,13 +74,18 @@ func (counting *countingReader) Read(buf []byte) (int, error) {
 }
 
 func postAttach(handler http.Handler, token, session string, body io.Reader, contentType string) (int, string) {
+	return postAttachUnder(handler, cloudSessionHeader, token, session, body, contentType)
+}
+
+// postAttachUnder is postAttach naming the session in header.
+func postAttachUnder(handler http.Handler, header, token, session string, body io.Reader, contentType string) (int, string) {
 	req := httptest.NewRequest(http.MethodPost, cloudAttachPath, body)
 	req.Header.Set("Content-Type", contentType)
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
 	if session != "" {
-		req.Header.Set(cloudSessionHeader, session)
+		req.Header.Set(header, session)
 	}
 	recorder := httptest.NewRecorder()
 	handler.ServeHTTP(recorder, req)
@@ -88,9 +93,56 @@ func postAttach(handler http.Handler, token, session string, body io.Reader, con
 }
 
 func TestCloudAttachPathIsTheRuntimes(t *testing.T) {
-	if cloudAttachPath != cloud.AttachPath || sendMessageHookTool != cloud.SendMessageTool {
-		t.Errorf("the route is %s for %s, the runtime's hook posts to %s for %s",
-			cloudAttachPath, sendMessageHookTool, cloud.AttachPath, cloud.SendMessageTool)
+	if cloudAttachPath != cloud.AttachPath {
+		t.Errorf("the route is %s, the runtime's hook posts to %s", cloudAttachPath, cloud.AttachPath)
+	}
+	if cloudSessionHeader != cloud.SessionHeader || legacyCloudSessionHeader != cloud.LegacySessionHeader {
+		t.Errorf("the hub reads the session from %s and %s, the runtime's session sends %s or %s",
+			cloudSessionHeader, legacyCloudSessionHeader, cloud.SessionHeader, cloud.LegacySessionHeader)
+	}
+}
+
+// An environment set up before the rename keeps the names its setup script
+// was pasted with until the operator pastes it again (ADR-0074): its file
+// arrives under the old session header and the old tool name. The old tool
+// name is taken while the environment hasn't reported the script the hub
+// serves now, and refused once it has, since that script writes only the
+// new one.
+func TestCloudAttachTakesTheOldNamesFromAnOldScript(t *testing.T) {
+	oldTool := strings.Replace(sendHookInput, cloud.SendMessageTool, cloud.LegacySendMessageTool, 1)
+	if oldTool == sendHookInput {
+		t.Fatal("the hook input names no send_message to rename")
+	}
+	ctx := context.Background()
+	for _, tc := range []struct {
+		name, address, digest string
+		want                  int
+	}{
+		{"no script heard of", "", "", http.StatusNoContent},
+		{"an older script", "https://hub.example.test", strings.Repeat("0", 64), http.StatusNoContent},
+		{"the current script", "https://hub.example.test", fakeScriptDigest, http.StatusBadRequest},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			handler, _, db := attachServer(t, &recordingHooks{})
+			if tc.address != "" {
+				if err := db.Settings().Set(ctx, store.SettingCloudAddress, tc.address); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tc.digest != "" {
+				if err := db.Loops().SetCloudScriptDigest(ctx, "l-cloud", tc.digest); err != nil {
+					t.Fatal(err)
+				}
+			}
+			body, contentType := attachForm(t, oldTool, "report.txt", []byte("the report"))
+			if code, reason := postAttachUnder(handler, legacyCloudSessionHeader, cloudLoopToken, "cse_01Synthetic", body, contentType); code != tc.want {
+				t.Errorf("the old names: answered %d %q, want %d", code, reason, tc.want)
+			}
+			body, contentType = attachForm(t, sendHookInput, "report.txt", []byte("the report"))
+			if code, reason := postAttach(handler, cloudLoopToken, "cse_01Synthetic", body, contentType); code != http.StatusNoContent {
+				t.Errorf("the new names: answered %d %q, want 204", code, reason)
+			}
+		})
 	}
 }
 
@@ -164,7 +216,7 @@ func TestCloudAttachKeepsTheFileOfItsLoopsCall(t *testing.T) {
 		want int
 	}{
 		"over 20 MB":         {sendHookInput, make([]byte, attach.MaxSize+1), http.StatusRequestEntityTooLarge},
-		"another tool":       {strings.Replace(sendHookInput, "mcp__spool__send_message", "mcp__claude-code-remote__add_repo", 1), []byte("x"), http.StatusBadRequest},
+		"another tool":       {strings.Replace(sendHookInput, "mcp__rulo__send_message", "mcp__claude-code-remote__add_repo", 1), []byte("x"), http.StatusBadRequest},
 		"no call id":         {strings.Replace(sendHookInput, `"tool_use_id":"toolu_01Synthetic",`, "", 1), []byte("x"), http.StatusBadRequest},
 		"another hook event": {strings.Replace(sendHookInput, "PreToolUse", "PostToolUse", 1), []byte("x"), http.StatusBadRequest},
 	} {
