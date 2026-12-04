@@ -26,10 +26,10 @@ func wallDocker(t *testing.T, createErr string) (bin, calls string) {
 	}
 	script := "#!/bin/sh\ncat >/dev/null\necho \"$*\" >>" + calls + "\n" +
 		"case \"$*\" in\n" +
-		"'network inspect '*spool-egress-loop-*) echo 'Error response from daemon: network not found' >&2; exit 1 ;;\n" +
+		"'network inspect '*rulo-egress-loop-*) echo 'Error response from daemon: network not found' >&2; exit 1 ;;\n" +
 		"'network inspect '*) echo true ;;\n" +
-		"'network create '*spool-egress-loop-*) " + create + " ;;\n" +
-		"'network ls '*) echo spool-egress-loop-other ;;\n" +
+		"'network create '*rulo-egress-loop-*) " + create + " ;;\n" +
+		"'network ls '*) echo rulo-egress-loop-other ;;\n" +
 		"'inspect --format {{json .NetworkSettings.Networks}} '*) echo '" + wallProxyNetworks + "' ;;\n" +
 		"*'{{.Id}}'*) echo sha256:1 ;;\n" +
 		"*'.State'*) echo 'Error: No such object' >&2; exit 1 ;;\n" +
@@ -75,22 +75,22 @@ func TestAWorkstationSitsOnItsOwnNetworkWithTheProxy(t *testing.T) {
 	}
 	log := readCalls(t, calls)
 	created := callIndex(log, "network create --internal --label rulo.egress=loop-network --label spool.egress=loop-network "+
-		"--label rulo.egress.wall=spool-egress --label spool.egress.wall=spool-egress --label rulo.loop.id=l1 --label spool.loop.id=l1 spool-egress-loop-l1")
-	joined := callIndex(log, "network connect spool-egress-loop-l1 spool-egress-proxy")
+		"--label rulo.egress.wall=rulo-egress --label spool.egress.wall=rulo-egress --label rulo.loop.id=l1 --label spool.loop.id=l1 rulo-egress-loop-l1")
+	joined := callIndex(log, "network connect rulo-egress-loop-l1 rulo-egress-proxy")
 	provisioned := callIndex(log, "run --pull=never --detach --init --name rulo-ws-l1")
 	if created < 0 || joined < created || provisioned < joined {
 		t.Fatalf("want the loop network created, the proxy on it, then the workstation; docker was called with:\n%s", strings.Join(log, "\n"))
 	}
 	run := log[provisioned]
-	for _, want := range []string{"--cap-drop NET_RAW", "--network spool-egress-loop-l1 "} {
+	for _, want := range []string{"--cap-drop NET_RAW", "--network rulo-egress-loop-l1 "} {
 		if !strings.Contains(run, want) {
 			t.Errorf("the workstation's run lacks %q: %s", want, run)
 		}
 	}
-	if strings.Contains(run, "--network spool-egress ") {
+	if strings.Contains(run, "--network rulo-egress ") {
 		t.Errorf("the workstation joined the wall's shared network: %s", run)
 	}
-	if callIndex(log, "network connect spool-egress-loop-other spool-egress-proxy") < 0 {
+	if callIndex(log, "network connect rulo-egress-loop-other rulo-egress-proxy") < 0 {
 		t.Errorf("the new proxy did not rejoin another loop's network; docker was called with:\n%s", strings.Join(log, "\n"))
 	}
 }
@@ -108,14 +108,16 @@ func TestALoopNetworkWithNoAddressSpaceNamesTheRemedy(t *testing.T) {
 
 // Destroy takes the loop's network down with the workstation, the proxy
 // detached first, since docker refuses to remove a network with members.
-// A network already gone, or a proxy no longer on it, is no error.
+// A network already gone, or a proxy no longer on it or no longer there,
+// is no error.
 func TestDestroyRemovesTheLoopNetwork(t *testing.T) {
 	for _, tc := range []struct {
 		name, disconnectErr string
 	}{
 		{"on the network", ""},
-		{"proxy not on it", "Error response from daemon: container spool-egress-proxy is not connected to network spool-egress-loop-l1"},
-		{"network gone", "Error response from daemon: network spool-egress-loop-l1 not found"},
+		{"proxy not on it", "Error response from daemon: container rulo-egress-proxy is not connected to network rulo-egress-loop-l1"},
+		{"network gone", "Error response from daemon: network rulo-egress-loop-l1 not found"},
+		{"proxy gone", "Error response from daemon: endpoint rulo-egress-proxy not found"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -134,8 +136,8 @@ func TestDestroyRemovesTheLoopNetwork(t *testing.T) {
 				t.Fatal(err)
 			}
 			log := readCalls(t, calls)
-			detached := callIndex(log, "network disconnect --force spool-egress-loop-l1 spool-egress-proxy")
-			removed := callIndex(log, "network rm spool-egress-loop-l1")
+			detached := callIndex(log, "network disconnect --force rulo-egress-loop-l1 rulo-egress-proxy")
+			removed := callIndex(log, "network rm rulo-egress-loop-l1")
 			if detached < 0 || removed < detached {
 				t.Fatalf("want the proxy detached, then the network removed; docker was called with:\n%s", strings.Join(log, "\n"))
 			}
@@ -148,14 +150,14 @@ func TestDestroyRemovesTheLoopNetwork(t *testing.T) {
 // workstation on it a route out past the proxy. Nothing is provisioned
 // onto it.
 func TestANetworkThatIsNotInternalIsRefused(t *testing.T) {
-	for _, network := range []string{"spool-egress-loop-l1", "spool-egress"} {
+	for _, network := range []string{"rulo-egress-loop-l1", "rulo-egress"} {
 		t.Run(network, func(t *testing.T) {
 			dir := t.TempDir()
 			bin, calls := filepath.Join(dir, "docker"), filepath.Join(dir, "calls")
 			// The proxy's inspect is slowed, so a check that returned without
 			// waiting for it would leave it writing calls after the test (#1151).
 			script := "#!/bin/sh\ncat >/dev/null\n" +
-				"case \"$*\" in *'.State'*' spool-egress-proxy') sleep 0.3 ;; esac\n" +
+				"case \"$*\" in *'.State'*' rulo-egress-proxy') sleep 0.3 ;; esac\n" +
 				"echo \"$*\" >>" + calls + "\n" +
 				"case \"$*\" in\n" +
 				"'network inspect --format " + internalNetworkFormat + " " + network + "') echo false ;;\n" +

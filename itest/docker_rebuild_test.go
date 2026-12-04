@@ -94,10 +94,11 @@ func dockerRebuiltEgressImageReplacesTheProxy(t *testing.T) {
 	requireWorkstationImage(t)
 	image := egressTestImage + "-rebuild"
 	tagImage(t, egressTestImage, image)
-	proxy := image + "-proxy"
+	wall := egressTestWall + "-rebuild"
+	proxy := wall + "-proxy"
 	t.Cleanup(func() {
 		_ = exec.Command("docker", "rm", "--force", proxy).Run()
-		_ = exec.Command("docker", "network", "rm", image).Run()
+		_ = exec.Command("docker", "network", "rm", wall).Run()
 	})
 	s := startDockerServer(t, t.TempDir(), "--egress-image", image)
 	s.createLoop("wsrewall", nil)

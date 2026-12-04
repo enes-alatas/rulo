@@ -67,10 +67,11 @@ cleanup() {
 		wait "$hub" 2>/dev/null || true
 	fi
 	# An egress proxy here is this run's, since the box had none when it
-	# began; before that check, one would be another hub's, and stays.
+	# began; before that check, one would be another hub's, and stays. The
+	# wall is rulo-egress since #1808, and spool-egress for a v0.9 hub.
 	if [ -n "$fresh" ]; then
-		docker rm -f spool-egress-proxy >/dev/null 2>&1 || true
-		docker network rm spool-egress >/dev/null 2>&1 || true
+		docker rm -f rulo-egress-proxy spool-egress-proxy >/dev/null 2>&1 || true
+		docker network rm rulo-egress spool-egress >/dev/null 2>&1 || true
 	fi
 	rm -rf "$work"
 }
@@ -79,7 +80,7 @@ trap cleanup EXIT
 # The box is fresh: no hub's workstation or egress proxy on this daemon.
 docker info >/dev/null 2>&1 || die "docker is not reachable"
 if [ -n "$(docker ps -aq --filter label=spool.loop.id)" ] ||
-	[ -n "$(docker ps -aq --filter name='^spool-egress-proxy$')" ]; then
+	[ -n "$(docker ps -aq --filter name='^(rulo|spool)-egress-proxy$')" ]; then
 	die "this daemon already runs a hub's containers; run the smoke on a fresh box"
 fi
 fresh=1

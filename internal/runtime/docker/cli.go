@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/enes-alatas/spool/internal/roomtext"
+	"github.com/enes-alatas/spool/internal/runtime"
 )
 
 // errNotFound marks state reads against a container or volume that does not
@@ -95,13 +96,16 @@ type containerState struct {
 	EgressSpec string `json:"-"`
 	// Networks names the networks the container is on.
 	Networks []string `json:"-"`
+	// Volume is the volume mounted as a workstation's home, "" for any
+	// other container.
+	Volume string `json:"-"`
 }
 
 func (rt *Runtime) inspectState(ctx context.Context, name string) (*containerState, error) {
 	// --type container matters: the loop's volume can share the name, and an
 	// unscoped inspect would resolve to it once the container is gone.
 	out, err := rt.command(ctx, queryTimeout, "inspect", "--type", "container",
-		"--format", `{"State":{{json .State}},"Image":{{json .Image}},"Labels":{{json .Config.Labels}},"Networks":{{json .NetworkSettings.Networks}}}`, name)
+		"--format", `{"State":{{json .State}},"Image":{{json .Image}},"Labels":{{json .Config.Labels}},"Networks":{{json .NetworkSettings.Networks}},"Mounts":{{json .Mounts}}}`, name)
 	if err != nil {
 		if notFound(err) {
 			return nil, errNotFound
@@ -113,6 +117,7 @@ func (rt *Runtime) inspectState(ctx context.Context, name string) (*containerSta
 		Image    string
 		Labels   map[string]string
 		Networks map[string]json.RawMessage
+		Mounts   []struct{ Name, Destination string }
 	}
 	if err := json.Unmarshal(bytes.TrimSpace(out), &inspected); err != nil {
 		return nil, fmt.Errorf("docker inspect %s: %w", name, err)
@@ -120,6 +125,11 @@ func (rt *Runtime) inspectState(ctx context.Context, name string) (*containerSta
 	inspected.State.Image = inspected.Image
 	inspected.State.Posture = labelOf(inspected.Labels, postureKey)
 	inspected.State.EgressSpec = labelOf(inspected.Labels, egressSpecKey)
+	for _, mount := range inspected.Mounts {
+		if mount.Destination == runtime.WorkstationHome {
+			inspected.State.Volume = mount.Name
+		}
+	}
 	for network := range inspected.Networks {
 		inspected.State.Networks = append(inspected.State.Networks, network)
 	}
@@ -169,11 +179,18 @@ func networkGone(err error) bool {
 		strings.Contains(msg, "network") && strings.Contains(msg, "not found")
 }
 
-// notConnected recognizes a disconnect of a container that was never on
-// the network, which leaves things as the caller wanted them.
+// notConnected recognizes a disconnect of a container that is not on the
+// network, which leaves things as the caller wanted them: one never
+// connected, or one already removed, which the daemon reports as its
+// endpoint not found.
 func notConnected(err error) bool {
 	var failure *cliError
-	return errors.As(err, &failure) && strings.Contains(strings.ToLower(failure.stderr), "is not connected to")
+	if !errors.As(err, &failure) {
+		return false
+	}
+	msg := strings.ToLower(failure.stderr)
+	return strings.Contains(msg, "is not connected to") ||
+		strings.Contains(msg, "endpoint") && strings.Contains(msg, "not found")
 }
 
 // withPoolRemedy rewrites a network create refused for want of address

@@ -1,6 +1,6 @@
 # ADR-0074: Spool is renamed Rulo, and what it built keeps working until 1.1
 
-Date: 2026-12-03 · Status: accepted (the operator's decisions of 2026-12-03, recorded on epic #1785 and issue #1786) · Amended: 2026-12-03; 2026-12-04 (§3.4, the egress binary keeps its path until 1.1 and the aux home is renamed outright, #1793); 2026-12-04 (§3.4, a default image falls back to the other name's when only that one is on the host, #1817); 2026-12-04 (§2, `/api/version` names the run name, #1821) · Relates to: ADR-0028, ADR-0048, ADR-0052, ADR-0056, ADR-0057, ADR-0061, ADR-0064, ADR-0073
+Date: 2026-12-03 · Status: accepted (the operator's decisions of 2026-12-03, recorded on epic #1785 and issue #1786) · Amended: 2026-12-03; 2026-12-04 (§3.4, the egress binary keeps its path until 1.1 and the aux home is renamed outright, #1793); 2026-12-04 (§3.4, a default image falls back to the other name's when only that one is on the host, #1817); 2026-12-04 (§2, `/api/version` names the run name, #1821); 2026-12-04 (§3.4 and D3, how the wall is named and a home is moved, #1808) · Relates to: ADR-0028, ADR-0048, ADR-0052, ADR-0056, ADR-0057, ADR-0061, ADR-0064, ADR-0073
 
 ## Context
 
@@ -258,6 +258,49 @@ every docker wake would fail. Until 1.1. Until #1808 decouples the egress
 network names from the image's name, the egress default takes
 `spool-egress` whenever it is on the host, so the wall's names never move
 under a running fleet; a fresh `rulo` host still gets `rulo-egress`.
+
+**Amendment (2026-12-04, #1808):** the wall is named for the product, not
+for its image. An egress image of either name runs `rulo-egress`,
+`rulo-egress-proxy` and `rulo-egress-loop-<loop>`. What follows the
+product's name in the image's name is kept as a suffix, so a test suite
+still gets a wall of its own (`spool-egress-itest` runs
+`rulo-egress-itest`), and an image under neither name runs
+`rulo-egress-<name>`. Which image a hub defaults to can no longer move the
+wall, so the egress default is the workstation's rule again, and the
+`spool-egress` preference in the #1817 block ends with this change.
+
+The old wall is the one a v0.9 hub named for the same image:
+`spool-egress` with the same suffix for an image of either product name,
+whichever one the host runs now, and a custom image's own name otherwise.
+The hub removes the old wall's proxy at its start. That proxy holds the
+relay's ingest key and no longer gets the operator's allowlist, so a
+workstation still behind it would keep a way out the operator can't
+narrow until its loop next wakes, which may be never. Without the proxy,
+such a workstation has no way out until that wake makes it again behind
+the new wall: the wall fails closed. No home moves at the start. Once a
+loop's workstation runs behind the new wall, the hub removes that loop's
+network from the old wall, and the old wall's network once no loop
+network of it is left.
+
+A helper container copies the home. It runs from the workstation's image,
+as root, with no network, no new privileges, a read-only root filesystem
+and `sh` as its entrypoint. It first checks for room for the home, plus a
+tenth, plus 64 MiB. A copy is complete only once it holds
+`.rulo/home-copied`, which is written last. A new volume without that
+file, beside an old one, was cut short. It is cleared and copied again,
+and never run on. The copy also drops the stale `~/.spool-mcp.json`. A
+copy that fails, or doesn't fit, leaves the loop on its old volume with a
+log line saying why. The hub tries again once per hub run, not at every
+wake. It falls back only while the old volume is known to hold the
+current home: when the new volume was made by this try, or when the copy
+script ran and answered, which it does past the marker only for a home
+that never moved. Otherwise the old volume may be a stale snapshot from
+before a finished move, so the wake fails with the reason and retries.
+
+The fleet file and the relay's tmpfs inside the egress image keep their
+paths until 1.1, as the in-image paths row says. An old image's
+`relay-config` writes to a path built into its binary, so a hub that
+moved the tmpfs would leave that image's relay with no file.
 
 #### 3.5 The loop contract
 

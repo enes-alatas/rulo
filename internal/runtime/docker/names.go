@@ -3,6 +3,8 @@ package docker
 import (
 	"context"
 	"errors"
+
+	"github.com/enes-alatas/spool/internal/runtime"
 )
 
 // The names a hub gives docker objects, and the ones a hub before the
@@ -123,19 +125,51 @@ func (rt *Runtime) forget(loopID string) {
 	delete(rt.containers, loopID)
 }
 
-// volume is the volume loopID's home is on: the new name when it exists,
-// else the old one when that exists, and found false when neither does.
-// A loop whose volume predates the rename keeps it, since a volume under a
-// new name would be an empty home.
-func (rt *Runtime) volume(ctx context.Context, loopID string) (name string, found bool, err error) {
-	for _, candidate := range []string{containerName(loopID), legacyContainerName(loopID)} {
-		_, err := rt.command(ctx, queryTimeout, "volume", "inspect", "--format", "{{.Name}}", candidate)
-		if err == nil {
-			return candidate, true, nil
-		}
-		if !notFound(err) {
-			return "", false, err
+// homeVolume is the volume loopID's home is on, made ready for a
+// workstation: the new one when only it exists, or when the home has
+// moved to it; the old one, from before the rename, when the home can't
+// move now and the old one is known to be current (moveHome), else an
+// error; and a new one made for a loop with no home yet. A
+// new volume beside an old one that lacks the copy's marker holds a copy
+// cut short, and is never run on.
+func (rt *Runtime) homeVolume(ctx context.Context, spec runtime.Spec) (string, error) {
+	newName, oldName := containerName(spec.LoopID), legacyContainerName(spec.LoopID)
+	newExists, err := rt.volumeExists(ctx, newName)
+	if err != nil {
+		return "", err
+	}
+	oldExists, err := rt.volumeExists(ctx, oldName) // until 1.1 (ADR-0074)
+	if err != nil {
+		return "", err
+	}
+	if oldExists {
+		moved, err := rt.moveHome(ctx, spec, newExists)
+		switch {
+		case err != nil:
+			return "", err
+		case moved:
+			return newName, nil
+		default:
+			return oldName, nil
 		}
 	}
-	return containerName(loopID), false, nil
+	if newExists {
+		return newName, nil
+	}
+	volumeArgv := append([]string{"volume", "create"}, labelArgs(spec)...)
+	if _, err := rt.command(ctx, queryTimeout, append(volumeArgv, newName)...); err != nil {
+		return "", err
+	}
+	return newName, nil
+}
+
+func (rt *Runtime) volumeExists(ctx context.Context, name string) (bool, error) {
+	_, err := rt.command(ctx, queryTimeout, "volume", "inspect", "--format", "{{.Name}}", name)
+	if err == nil {
+		return true, nil
+	}
+	if notFound(err) {
+		return false, nil
+	}
+	return false, err
 }

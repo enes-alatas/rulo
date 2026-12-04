@@ -295,7 +295,7 @@ cp bin/spool.previous bin/spool
 make image                                  # the previous release's images
 
 sudo mv "$DATA" "$DATA.failed-upgrade"
-docker rm -f $(docker ps -aq --filter label=spool.loop.id) spool-egress-proxy
+docker rm -f $(docker ps -aq --filter label=spool.loop.id) rulo-egress-proxy spool-egress-proxy
 docker volume rm $(docker volume ls -q --filter name=spool-ws- --filter name=rulo-ws-)   # by name: a volume may carry no labels
 sudo /usr/local/sbin/spool-restore.sh --data /var/backups/spool/spool-data-<ts>.tar.gz \
   --volumes /var/backups/spool/spool-volumes-<ts>.tar.gz \

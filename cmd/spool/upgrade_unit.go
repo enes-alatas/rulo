@@ -102,7 +102,7 @@ func (up *upgrader) settleDefaultImages(ctx context.Context, unit *hubUnit) {
 		unit.WorkstationImage = defaultImage(workstationImageFor(unit.runAs), workstationImageFor(other), onHost)
 	}
 	if !unit.egressNamed {
-		unit.EgressImage = defaultEgressImage(unit.runAs, onHost)
+		unit.EgressImage = defaultImage(egressImageFor(unit.runAs), egressImageFor(other), onHost)
 	}
 }
 

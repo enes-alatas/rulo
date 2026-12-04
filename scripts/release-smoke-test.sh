@@ -220,7 +220,7 @@ docker tag $ws spool-workstation" "1 pulls"
 # found fresh: a refused run leaves another hub's alone.
 release "$STUB/release" v9.9.9 "$plan"
 FAKE_LOG="time=x level=INFO msg=\"workstation image is this release's\"" run "a passing tag run" pass "" v9.9.9
-grep -q '^rm -f spool-egress-proxy$' "$STUB/docker.log" && pass "a run removes the egress proxy it may have started" ||
+grep -q '^rm -f rulo-egress-proxy spool-egress-proxy$' "$STUB/docker.log" && pass "a run removes the egress proxy it may have started" ||
 	fail "a run removes the egress proxy it may have started"
 STUB_BUSY=1 run "a busy daemon is refused again" fail "run the smoke on a fresh box" v9.9.9
 grep -q '^rm\|^network' "$STUB/docker.log" && fail "a refused run removes nothing" || pass "a refused run removes nothing"

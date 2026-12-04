@@ -41,16 +41,66 @@ const (
 	egressFileFormat = "file:fleet,loops,relay"
 )
 
-// The wall is named after the image that enforces it: one daemon can carry a
-// production fleet and a test suite's fleet at once, and they must not end up
-// sharing a network or reusing each other's proxy container.
+// The wall is named for the product, not for the image that enforces it
+// (ADR-0074): an egress image of either name runs the wall rulo-egress, so
+// which image a hub defaults to never moves the wall under a running fleet.
+// What follows the product's name in the image's name still names a wall
+// of its own: one daemon can carry a production fleet and a test suite's
+// fleet at once, and they must not end up sharing a network or reusing each
+// other's proxy container.
 //
-//	spool-egress         -> network spool-egress, container spool-egress-proxy
-//	spool-egress-itest   -> network spool-egress-itest, ...-itest-proxy
-func egressPrefix(image string) string {
+//	spool-egress, rulo-egress  -> network rulo-egress, container rulo-egress-proxy
+//	spool-egress-itest         -> network rulo-egress-itest, ...-itest-proxy
+//	acme/door:2                -> network rulo-egress-door, ...-door-proxy
+func wallName(image string) string {
+	base := imageBase(image)
+	if suffix, ok := productSuffix(base); ok {
+		return "rulo-egress" + suffix
+	}
+	return "rulo-egress-" + base
+}
+
+// legacyWallName is what a hub before the rename named the wall for the
+// same image: after the image's own name, which by default was
+// spool-egress, with any suffix. So an image of either product name maps
+// to spool-egress with its suffix, whichever name this host runs now, and
+// any other image keeps its own name. A v0.9 hub's workstations sit behind
+// that wall until each moves (leaveLegacyWall).
+//
+//	spool-egress, rulo-egress  -> spool-egress
+//	rulo-egress-itest          -> spool-egress-itest
+//	acme/door:2                -> door
+//
+// until the next upgrade removes the old wall (ADR-0074)
+func legacyWallName(image string) string {
+	base := imageBase(image)
+	if suffix, ok := productSuffix(base); ok {
+		return "spool-egress" + suffix
+	}
+	return base
+}
+
+// productSuffix is what follows the product's name, under either name, in
+// an egress image's base name: "" for spool-egress or rulo-egress itself,
+// "-itest" for spool-egress-itest. ok is false for an image of neither.
+func productSuffix(base string) (suffix string, ok bool) {
+	for _, product := range []string{"rulo-egress", "spool-egress"} {
+		if suffix, ok := strings.CutPrefix(base, product); ok && (suffix == "" || strings.HasPrefix(suffix, "-")) {
+			return suffix, true
+		}
+	}
+	return "", false
+}
+
+// imageBase is an image reference's last path element, without its tag or
+// digest.
+func imageBase(image string) string {
 	name := image
 	if slash := strings.LastIndex(name, "/"); slash >= 0 {
 		name = name[slash+1:]
+	}
+	if at := strings.Index(name, "@"); at >= 0 {
+		name = name[:at]
 	}
 	if colon := strings.Index(name, ":"); colon >= 0 {
 		name = name[:colon]
@@ -58,15 +108,15 @@ func egressPrefix(image string) string {
 	return name
 }
 
-func (rt *Runtime) egressNetwork() string   { return egressPrefix(rt.egressImage) }
-func (rt *Runtime) egressContainer() string { return egressPrefix(rt.egressImage) + "-proxy" }
+func (rt *Runtime) egressNetwork() string   { return wallName(rt.egressImage) }
+func (rt *Runtime) egressContainer() string { return wallName(rt.egressImage) + "-proxy" }
 
 // loopNetwork is the internal network a loop's workstation sits on alone
 // with the proxy. A workstation keeps the hub's MCP token, which crosses
 // its network to the proxy as plain HTTP, so no other workstation may be
 // on that network to read it.
 //
-//	spool-egress, loop abc   -> network spool-egress-loop-abc
+//	rulo-egress, loop abc   -> network rulo-egress-loop-abc
 func (rt *Runtime) loopNetwork(loopID string) string {
 	return rt.egressNetwork() + "-loop-" + loopID
 }
@@ -205,6 +255,78 @@ func (rt *Runtime) removeLoopNetwork(ctx context.Context, loopID string) error {
 		return err
 	}
 	return nil
+}
+
+// RetireLegacyProxy removes the proxy of the wall a hub before the rename
+// put its workstations behind, at the hub's start, whatever its default
+// runtime: a hub that runs bare by default can still have docker loops. Nothing updates that
+// proxy's allowlist any more, and it holds the relay's ingest key, so a
+// workstation still behind it would keep a way out the operator can no
+// longer narrow until its loop next wakes, which may be never. Without it
+// such a workstation has no way out at all: the wall fails closed until
+// the wake that makes it again behind this one (ADR-0074). No home moves
+// here. Best effort: a failure is logged, and the next start tries again.
+// A host with no daemon to reach has no proxy to remove, and is not told.
+//
+// until the next upgrade removes the old wall (ADR-0074)
+func (rt *Runtime) RetireLegacyProxy(ctx context.Context) {
+	legacy := legacyWallName(rt.egressImage)
+	if !rt.egressEnabled() || legacy == rt.egressNetwork() || rt.Available(ctx) != nil {
+		return
+	}
+	proxy := legacy + "-proxy"
+	if _, err := rt.command(ctx, startTimeout, "rm", "--force", proxy); err != nil && !notFound(err) {
+		slog.Default().Warn("could not remove the egress proxy from before the rename", "container", proxy, "err", err)
+	}
+}
+
+// leaveLegacyWall takes down what is left of the wall a hub before the
+// rename put loopID behind, once its workstation sits behind this one: the
+// loop's old network, and the old wall's own network once no loop network
+// of that wall is left. The old proxy went at the hub's start
+// (RetireLegacyProxy), and is removed again here in case something made it
+// since. Best effort: what fails is logged and left to the next move.
+//
+// until the next upgrade removes the old wall (ADR-0074)
+func (rt *Runtime) leaveLegacyWall(ctx context.Context, loopID string) {
+	legacy := legacyWallName(rt.egressImage)
+	if !rt.egressEnabled() || legacy == rt.egressNetwork() {
+		return
+	}
+	proxy, network := legacy+"-proxy", legacy+"-loop-"+loopID
+	logFailure := func(step string, err error) {
+		slog.Default().Warn("could not take down the wall from before the rename", "step", step, "err", err)
+	}
+	if _, err := rt.command(ctx, startTimeout, "network", "disconnect", "--force", network, proxy); err != nil && !networkGone(err) && !notFound(err) && !notConnected(err) {
+		logFailure("disconnect "+network, err)
+		return
+	}
+	if _, err := rt.command(ctx, startTimeout, "network", "rm", network); err != nil && !networkGone(err) {
+		logFailure("remove "+network, err)
+		return
+	}
+	// docker's name filter matches anywhere in the name, so each is checked
+	out, err := rt.command(ctx, queryTimeout, "network", "ls", "--format", "{{.Name}}", "--filter", "name="+legacy+"-loop-")
+	if err != nil {
+		logFailure("list the old loop networks", err)
+		return
+	}
+	for _, left := range strings.Fields(string(out)) {
+		if strings.HasPrefix(left, legacy+"-loop-") {
+			return
+		}
+	}
+	if _, err := rt.command(ctx, startTimeout, "rm", "--force", proxy); err != nil && !notFound(err) {
+		logFailure("remove "+proxy, err)
+		return
+	}
+	_, err = rt.command(ctx, startTimeout, "network", "rm", legacy)
+	switch {
+	case err == nil:
+		slog.Default().Info("took down the egress wall from before the rename", "network", legacy)
+	case !networkGone(err):
+		logFailure("remove "+legacy, err)
+	}
 }
 
 // internalNetworkFormat reads whether a network is internal, then the names

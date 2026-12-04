@@ -12,12 +12,14 @@ import (
 
 const (
 	workstationTestImage = "spool-workstation-itest"
-	// The suite's own proxy build. The egress wall is named after its image
-	// (ADR-0028), so these tests get their own network and proxy container and
+	// The suite's own proxy build. The egress wall takes what follows the
+	// product's name in its image's name (ADR-0028, ADR-0074), so these
+	// tests get their own network and proxy container, egressTestWall, and
 	// never join a real fleet's — nor the docker runtime suite's, which runs
 	// beside this one under `make itest` and tags itself
 	// `spool-egress-itest-docker` for that reason (#221).
 	egressTestImage = "spool-egress-itest"
+	egressTestWall  = "rulo-egress-itest"
 )
 
 // dockerTestToken is a well-formed placeholder setup-token: the workstation
@@ -48,8 +50,8 @@ func startDockerServer(t *testing.T, dataDir string, extraArgs ...string) *serve
 }
 
 // TestDockerRows runs every row that drives the real daemon, one at a time.
-// The rows share the daemon and more than that: the egress wall is named
-// after its image (ADR-0028), so every hub on the suite's image joins one
+// The rows share the daemon and more than that: the egress wall takes its
+// name from its image's (ADR-0028), so every hub on the suite's image joins one
 // proxy and one network. They share nothing with the bare rows, so the
 // series as a whole runs in parallel with those (#182). As subtests of one
 // parallel test they hold one of the -parallel slots between them; as
@@ -95,7 +97,8 @@ func TestDockerRows(t *testing.T) {
 		{"APendingRehomeShowsOnTheLoop", aPendingRehomeShowsOnTheLoop},
 		{"DockerSignInRunsInTheImage", dockerSignInRunsInTheImage},
 		{"DockerLoopGetsItsImportedSkills", dockerLoopGetsItsImportedSkills},
-		{"DockerWorkstationFromBeforeTheRenameIsKept", dockerWorkstationFromBeforeTheRenameIsKept},
+		{"DockerWorkstationFromBeforeTheRenameMoves", dockerWorkstationFromBeforeTheRenameMoves},
+		{"ABareHubRemovesTheOldProxy", aBareHubRemovesTheOldProxy},
 	} {
 		t.Run(row.name, row.run)
 	}

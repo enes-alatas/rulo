@@ -25,9 +25,9 @@ import (
 
 const (
 	testImage = "spool-workstation-itest"
-	// A tag of this suite's own, not the one itest/ uses. The egress wall is
-	// named after its image (ADR-0028), so a shared tag means a single
-	// `spool-egress-itest-proxy` for both suites — and they do not merely
+	// A tag of this suite's own, not the one itest/ uses. The egress wall
+	// takes its name from its image's (ADR-0028, ADR-0074), so a shared tag
+	// means a single `rulo-egress-itest-proxy` for both suites — and they do not merely
 	// share it. The spec hash covers the allowlist, which carries each
 	// suite's own hub port, so each reads the other's proxy as misconfigured,
 	// force-removes it and builds its own. Whichever was mid-provision when
@@ -573,7 +573,7 @@ func TestPutFileLandsReadableForTheLoop(t *testing.T) {
 	if err := os.WriteFile(hostPath, content, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	target := runtime.WorkstationHome + "/.spool/files/ab12-shot.png"
+	target := runtime.WorkstationHome + "/.rulo/files/ab12-shot.png"
 	if err := rt.PutFile(context.Background(), spec.LoopID, hostPath, target); err != nil {
 		t.Fatalf("PutFile: %v", err)
 	}
