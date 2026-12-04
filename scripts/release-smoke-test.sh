@@ -74,8 +74,10 @@ chmod +x "$work/bin/"*
 # A release: two archives, spool_ holding a fake spool, spool-hook and
 # spool-github, and rulo_ the same files under the new names (ADR-0074),
 # and their sums. RULO_DIFFERS makes the rulo archive's hook another file.
-# FAKE_IMAGES is what the fake spool's `images` prints (a dry run's prints
-# nothing and fails); serving, it logs runtime ready and FAKE_LOG.
+# The images plan is what the fake spool's `images` prints (a dry run's
+# prints nothing and fails); run as rulo it prints the plan with spool-
+# turned into rulo-, or FAKE_RULO_PLAN when set. Serving, it logs runtime
+# ready and FAKE_LOG.
 release() { # <dir> <version> [images-plan]
 	local dir=$1 v=$2 name=spool_$2_linux_$arch new=rulo_$2_linux_$arch
 	rm -rf "$dir" && mkdir -p "$dir/$name"
@@ -85,7 +87,10 @@ case \${1:-} in
 --version) echo "\$(basename "\$0") $v (abc1234, 2026-10-12T00:00:00Z)" ;;
 images)
 	plan='${3:-}'
-	[ -n "\$plan" ] || { echo "spool images: this build names no release images" >&2; exit 1; }
+	[ -n "\$plan" ] || { echo "\$(basename "\$0") images: this build names no release images" >&2; exit 1; }
+	if [ "\$(basename "\$0")" = rulo ]; then
+		[ -n "\${FAKE_RULO_PLAN:-}" ] && plan=\$FAKE_RULO_PLAN || plan=\${plan//spool-/rulo-}
+	fi
 	printf '%s\n' "\$plan" ;;
 *)
 	echo 'time=x level=INFO msg="runtime ready" default=docker' >&2
@@ -167,16 +172,33 @@ rws=ghcr.io/enes-alatas/rulo-workstation@$digest
 reg=ghcr.io/enes-alatas/rulo-egress@$digest
 grep -q "^pull $rws\$" "$STUB/docker.log" && grep -q "^pull $reg\$" "$STUB/docker.log" &&
 	pass "a tag pulls the same digests under rulo-*" || fail "a tag pulls the same digests under rulo-*"
-grep -q '^tag .*rulo-' "$STUB/docker.log" && fail "nothing tags a rulo-* pull: spool images' names stay the local ones" ||
-	pass "nothing tags a rulo-* pull: spool images' names stay the local ones"
+grep -q "^tag $rws rulo-workstation\$" "$STUB/docker.log" && grep -q "^tag $reg rulo-egress\$" "$STUB/docker.log" &&
+	pass "rulo images tags its pulls rulo-*" || fail "rulo images tags its pulls rulo-*"
 grep -q "^pull $ws\$" "$STUB/docker.log" && grep -q "^tag $ws spool-workstation\$" "$STUB/docker.log" &&
 	pass "a tag pulls by digest and tags the local name" || fail "a tag pulls by digest and tags the local name"
 run "a tag whose hub runs another workstation image stops" fail "did not find its release's workstation image" v9.9.9
 STUB_ATTEST_FAILS=.tar.gz run "an archive that does not attest stops" fail "attestation of spool_v9.9.9" v9.9.9
 STUB_ATTEST_FAILS=spool-egress run "an image that does not attest stops" fail "attestation of $eg" v9.9.9
 STUB_PULL_FAILS=spool-egress run "a failed pull stops" fail "spool images' commands failed" v9.9.9
-STUB_PULL_FAILS=rulo-egress run "a rulo-* package that does not pull stops" fail "pull of $reg failed" v9.9.9
+STUB_PULL_FAILS=rulo-egress run "a rulo-* package that does not pull stops" fail "rulo images' commands failed" v9.9.9
 STUB_ATTEST_FAILS=rulo-workstation run "a rulo-* image that does not attest stops" fail "attestation of $rws" v9.9.9
+FAKE_RULO_PLAN="${plan//spool-/rulo-}
+docker tag $rws spool-workstation" run "rulo images tagging a spool-* name is refused" fail 'rulo images printed something other' v9.9.9
+FAKE_RULO_PLAN="docker pull $ws
+docker tag $ws rulo-workstation
+docker pull $reg
+docker tag $reg rulo-egress" run "rulo images pulling the spool-* packages is refused" fail 'rulo images printed something other' v9.9.9
+FAKE_RULO_PLAN="docker pull $rws
+docker pull $reg
+docker tag $reg rulo-workstation
+docker tag $rws rulo-egress" run "rulo images crossing its tags is refused" fail "rulo-workstation tagged from $reg" v9.9.9
+other=ghcr.io/enes-alatas/rulo-egress@sha256:$(printf '%064d' 8)
+FAKE_RULO_PLAN="docker pull $rws
+docker tag $rws rulo-workstation
+docker pull $other
+docker tag $other rulo-egress" run "rulo images naming another digest is refused" fail "want $reg" v9.9.9
+grep -q '^pull\|^tag' "$STUB/docker.log" && fail "a refused rulo plan runs nothing, spool's included" ||
+	pass "a refused rulo plan runs nothing, spool's included"
 run "a tag that was never published stops" fail "download of spool_v9.9.8" v9.9.8
 
 # The rulo archive (ADR-0074): checked like the spool one, and the same
