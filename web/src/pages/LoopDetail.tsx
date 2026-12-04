@@ -685,7 +685,7 @@ function writeMissionChoice(name: string, open: boolean): void {
 }
 
 function missionKey(name: string): string {
-  return `spool.mission.${name}`
+  return `rulo.mission.${name}`
 }
 
 // ContextFill is the occupancy of the model's own window — the glanceable
