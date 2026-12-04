@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildFacts } from './version'
+import { buildFacts, hostBinaryName } from './version'
 
 const built = {
   version: 'v0.2.0-7-gabc1234',
@@ -55,5 +55,18 @@ describe('buildFacts', () => {
 
   it('leaves it out when the settings answer with nothing to say', () => {
     expect(buildFacts(built, '  ').some((f) => f.label === 'Claude Code')).toBe(false)
+  })
+})
+
+describe('hostBinaryName', () => {
+  const built = { version: 'v1.0.0', commit: 'abc', built_at: '', go: 'go1.25' }
+  it('prints the name the hub runs as', () => {
+    expect(hostBinaryName({ ...built, name: 'rulo' })).toBe('rulo')
+    expect(hostBinaryName({ ...built, name: 'spool' })).toBe('spool')
+  })
+  it('says rulo while the answer is in flight, from a hub that names none, and for any other word', () => {
+    expect(hostBinaryName(undefined)).toBe('rulo')
+    expect(hostBinaryName(built)).toBe('rulo')
+    expect(hostBinaryName({ ...built, name: 'spool-hub' })).toBe('rulo')
   })
 })

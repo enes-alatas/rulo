@@ -29,6 +29,7 @@ import { EgressHints, ImportedFrom, PromptsChatFill, SkillHints } from '../compo
 import { skillsRefused, skillsToInstall } from '../skills'
 import { TeamDraft } from '../components/TeamDraft'
 import { saveFleetLayout } from '../teams'
+import { useHostBinaryName } from '../version'
 import { LOGIN_SAY_SO, loginAccount, loopLoginOptions, noLoginChoice } from '../claudeLogins'
 
 export default function NewLoop() {
@@ -135,7 +136,8 @@ export function NewLoopForm({
   const hubKnown = settings !== undefined
   const bareAllowed = settings?.bare_allowed === true
   const chosenRuntime = runtime || (settings?.default_runtime ?? '')
-  const note = runtimeFieldNote(settings, settingsFailed, chosenRuntime)
+  const hostBin = useHostBinaryName()
+  const note = runtimeFieldNote(settings, settingsFailed, chosenRuntime, hostBin)
   const runtimeChoices = RUNTIME_OPTIONS.filter((o) => o.value !== 'bare' || bareAllowed)
   // The workspace is a bare loop's alone (#427). The field waits with the
   // runtime select until the hub answers, and stays shut on docker.
