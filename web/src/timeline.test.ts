@@ -21,7 +21,7 @@ function ev(type: string, session: string, payload: unknown, subtype = ''): Loop
 const result = (session: string, total: number, isError = false) =>
   ev('result', session, { total_cost_usd: total, duration_ms: 5, is_error: isError })
 
-// A fresh spawn is stored under the id Spool minted for the session, and the
+// A fresh spawn is stored under the id the hub minted for the session, and the
 // CLI's init line may then replace it (`handleEvent` in internal/loop),
 // leaving the results that follow under a different id from the spawn that
 // opened them. The fixture spawns under 'minted' for that reason: keying the
@@ -166,6 +166,33 @@ describe('toEntries dropped batch', () => {
       "message dropped after the loop's process died 3 times running it; not delivered",
       "messages dropped after the loop's process died 3 times running them; not delivered",
     ])
+  })
+})
+
+// A Rulo hub types the engine's own events rulo, and the history a hub kept
+// from before the rename has them typed spool: the timeline reads both alike.
+describe('toEntries engine events under either name', () => {
+  const retype = (events: LoopEvent[], type: string) =>
+    events.map((e) => (e.type === 'spool' ? { ...e, type } : e))
+  it('shows events typed rulo as it shows those typed spool', () => {
+    const history = [
+      spawn(false),
+      result('s1', 0.5),
+      ev('spool', 's1', { envelopes: 1, attempts: 3 }, 'batch_dropped'),
+      spawn(true, 's1'),
+      result('s1', 0.75),
+    ]
+    const old = toEntries(history)
+    expect(old.some((e) => e.kind === 'note')).toBe(true)
+    expect(toEntries(retype(history, 'rulo'))).toEqual(old)
+  })
+  it('reads a history that holds both names as one', () => {
+    const mixed = [
+      spawn(false),
+      result('s1', 0.5),
+      { ...ev('spool', 's1', { envelopes: 1, attempts: 3 }, 'batch_dropped'), type: 'rulo' },
+    ]
+    expect(toEntries(mixed)).toEqual(toEntries(retype(mixed, 'spool')))
   })
 })
 
