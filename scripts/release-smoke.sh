@@ -167,12 +167,14 @@ step "rulo archive: $got, the same binaries"
 # digest from ghcr.io, and a docker tag of a pulled reference to
 # spool-workstation or spool-egress. Any other line refuses the plan, and so
 # does anything but two pulls and two tags, one tag per local name. Nothing
-# an allowed line can hold is special to sh.
+# an allowed line can hold is special to sh. The rulo archive's `rulo
+# images` is read the same way, with rulo-* as its local names (#1826).
 ref_re='ghcr\.io/[a-z0-9][a-z0-9./-]*@sha256:[0-9a-f]{64}'
-if [ "$mode" = tag ]; then
-	plan=$("$bin/spool" images) || die "spool images failed: a release build names its images"
+# read_plan <prog> <plan>: sets pulled and tagged, or refuses the plan.
+read_plan() {
+	local prog=$1 plan=$2 line src_ref local_name
 	refuse() {
-		die "spool images printed something other than two pulls by digest and their tags ($1):
+		die "$prog images printed something other than two pulls by digest and their tags ($1):
 $plan"
 	}
 	pulled=() tagged=()
@@ -181,9 +183,10 @@ $plan"
 			continue
 		elif [[ $line =~ ^docker\ pull\ ($ref_re)$ ]]; then
 			pulled+=("${BASH_REMATCH[1]}")
-		elif [[ $line =~ ^docker\ tag\ ($ref_re)\ (spool-workstation|spool-egress)$ ]]; then
-			src_ref=${BASH_REMATCH[1]} local_name=${BASH_REMATCH[2]}
+		elif [[ $line =~ ^docker\ tag\ ($ref_re)\ ([a-z]+)-(workstation|egress)$ && ${BASH_REMATCH[2]} == "$prog" ]]; then
+			src_ref=${BASH_REMATCH[1]} local_name=$prog-${BASH_REMATCH[3]}
 			[[ " ${pulled[*]} " == *" $src_ref "* ]] || refuse "a tag of $src_ref, which no line before it pulls"
+			[[ $src_ref == */"$local_name"@* ]] || refuse "$local_name tagged from $src_ref"
 			[[ " ${tagged[*]} " != *" $local_name "* ]] || refuse "$local_name tagged twice"
 			tagged+=("$local_name")
 		else
@@ -192,30 +195,43 @@ $plan"
 	done <<<"$plan"
 	[ "${#pulled[@]}" -eq 2 ] || refuse "${#pulled[@]} pulls"
 	[ "${#tagged[@]}" -eq 2 ] || refuse "${#tagged[@]} tags"
+}
+if [ "$mode" = tag ]; then
+	plan=$("$bin/spool" images) || die "spool images failed: a release build names its images"
+	read_plan spool "$plan"
+	spool_pulled=("${pulled[@]}")
+	# The rulo binary's plan is read before either runs: the same digests,
+	# under the rulo-* packages a release pushes beside the spool-* ones
+	# (#1794), and nothing else.
+	# until 1.1 (ADR-0074)
+	rulo_plan=$("$work/$new/rulo" images) || die "rulo images failed: a release build names its images"
+	read_plan rulo "$rulo_plan"
+	for i in 0 1; do
+		want=${spool_pulled[$i]/\/spool-//rulo-}
+		[ "${pulled[$i]}" = "$want" ] ||
+			die "rulo images pulls ${pulled[$i]}, want $want: the spool images' digest under its rulo-* package"
+	done
+	rulo_pulled=("${pulled[@]}")
 	sh -e <<<"$plan" >/dev/null || die "spool images' commands failed"
-	for ref in "${pulled[@]}"; do
+	for ref in "${spool_pulled[@]}"; do
 		gh attestation verify "oci://$ref" --owner "${repo%%/*}" >/dev/null ||
 			die "attestation of $ref does not verify"
 	done
 	step "images pulled by digest, tagged and attested"
-	# The same digests under the new package names, pulled and attested
-	# the same way, so a rulo-* package left private turns the tag red
-	# (#1794). `spool images` names the old packages, because a v0.9
-	# upgrader accepts only those.
-	# until 1.1 (ADR-0074)
-	for ref in "${pulled[@]}"; do
-		new_ref=${ref/\/spool-//rulo-}
-		[ "$new_ref" != "$ref" ] || continue
-		docker pull "$new_ref" >/dev/null || die "pull of $new_ref failed: is its package public?"
-		gh attestation verify "oci://$new_ref" --owner "${repo%%/*}" >/dev/null ||
-			die "attestation of $new_ref does not verify"
+	# a rulo-* package left private turns the tag red here (#1794)
+	sh -e <<<"$rulo_plan" >/dev/null || die "rulo images' commands failed: is each rulo-* package public?"
+	for ref in "${rulo_pulled[@]}"; do
+		gh attestation verify "oci://$ref" --owner "${repo%%/*}" >/dev/null ||
+			die "attestation of $ref does not verify"
 	done
-	step "the same images pulled by digest under rulo-* and attested"
+	step "rulo images: the same digests pulled under rulo-*, tagged and attested"
 else
-	if out=$("$bin/spool" images 2>&1); then
-		die "a dry run's spool images named images: $out"
-	fi
-	step "spool images: a dry run names none, as it should"
+	for prog in "$bin/spool" "$work/$new/rulo"; do
+		if out=$("$prog" images 2>&1); then
+			die "a dry run's ${prog##*/} images named images: $out"
+		fi
+	done
+	step "spool images and rulo images: a dry run names none, as it should"
 fi
 for image in spool-workstation spool-egress; do
 	docker image inspect "$image" >/dev/null 2>&1 || die "image $image is not on this host"
