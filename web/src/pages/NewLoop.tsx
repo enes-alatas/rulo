@@ -377,7 +377,7 @@ export function NewLoopForm({
           <div className="hint">
             {pacing === 'self'
               ? 'The loop picks its own next-wake time each turn; the tick is only a fallback.'
-              : 'Spool wakes the loop on the tick; the loop may still adjust with a trailer.'}
+              : 'Rulo wakes the loop on the tick; the loop may still adjust with a trailer.'}
           </div>
         </div>
         <div className="field">
@@ -419,8 +419,8 @@ export function NewLoopForm({
           </div>
         )}
         <div className="hint">
-          A loop reaches only Spool's own MCP server, which carries the one tool it needs to send messages.
-          MCP servers and connectors on your Claude account are never passed to a loop (
+          A loop reaches only Rulo's own MCP server, which carries the one tool it needs to send messages. MCP
+          servers and connectors on your Claude account are never passed to a loop (
           <code>--strict-mcp-config</code>).
         </div>
       </div>

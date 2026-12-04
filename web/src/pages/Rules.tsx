@@ -195,7 +195,7 @@ export default function Rules() {
         <h1>Fleet rules</h1>
         <div className="form-error" role="alert">
           {missing
-            ? 'This orchestrator has no fleet-rules API. Update Spool to manage rules from here.'
+            ? 'This orchestrator has no fleet-rules API. Update Rulo to manage rules from here.'
             : `Could not load fleet rules: ${describeRuleError(loadError)}`}
         </div>
       </div>

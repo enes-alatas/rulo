@@ -177,7 +177,7 @@ export function runtimeFieldNote(
   if (chosen === 'cloud') return runtimeNote('cloud')
   if (!hub.bare_allowed) {
     return {
-      text: 'This hub runs loops in Docker. To offer uncontained bare loops, start spool with --allow-bare.',
+      text: 'This hub runs loops in Docker. To offer uncontained bare loops, start rulo with --allow-bare.',
       warn: false,
     }
   }

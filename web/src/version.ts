@@ -37,7 +37,7 @@ export interface BuildFact {
 // "Commit —" says the room is broken, when the truth is that the build never
 // recorded one.
 export function buildFacts(info?: VersionInfo, claudeVersion?: string): BuildFact[] {
-  const facts: BuildFact[] = [{ label: 'Spool', value: info?.version?.trim() || 'unknown' }]
+  const facts: BuildFact[] = [{ label: 'Rulo', value: info?.version?.trim() || 'unknown' }]
   if (info?.commit?.trim()) facts.push({ label: 'Commit', value: info.commit.trim() })
   if (info?.built_at?.trim()) facts.push({ label: 'Built', value: info.built_at.trim() })
   if (info?.go?.trim()) facts.push({ label: 'Toolchain', value: info.go.trim() })

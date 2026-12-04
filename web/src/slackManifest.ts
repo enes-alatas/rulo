@@ -86,7 +86,7 @@ export function slackManifest(loopName: string): SlackManifest {
   return {
     display_information: {
       name: loopName,
-      description: `The Spool loop ${loopName}.`,
+      description: `The Rulo loop ${loopName}.`,
     },
     features: {
       app_home: { messages_tab_enabled: true, messages_tab_read_only_enabled: false },

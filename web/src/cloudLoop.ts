@@ -131,7 +131,7 @@ export function killQuestion(loop: Pick<LoopView, 'name' | 'cloud_turn'>, now: n
   if (!turn || now >= turn.until) return undefined
   return (
     `Kill @${loop.name}? A turn may still be running in its session on claude.ai until ${turnUntil(turn)}, ` +
-    `and Spool can't stop it. Open the session on claude.ai to interrupt it.`
+    `and Rulo can't stop it. Open the session on claude.ai to interrupt it.`
   )
 }
 

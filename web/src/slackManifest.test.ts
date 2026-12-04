@@ -6,7 +6,7 @@ describe('slackManifest', () => {
   // changes what an operator's app can do.
   it('is a Socket Mode app named after the loop', () => {
     expect(slackManifest('aster')).toEqual({
-      display_information: { name: 'aster', description: 'The Spool loop aster.' },
+      display_information: { name: 'aster', description: 'The Rulo loop aster.' },
       features: {
         app_home: { messages_tab_enabled: true, messages_tab_read_only_enabled: false },
         bot_user: { display_name: 'aster', always_online: false },

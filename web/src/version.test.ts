@@ -11,7 +11,7 @@ const built = {
 describe('buildFacts', () => {
   it('lists the build a release-described binary reports', () => {
     expect(buildFacts(built, '2.1.0')).toEqual([
-      { label: 'Spool', value: 'v0.2.0-7-gabc1234' },
+      { label: 'Rulo', value: 'v0.2.0-7-gabc1234' },
       { label: 'Commit', value: 'abc1234' },
       { label: 'Built', value: '2026-09-20T18:00:00Z' },
       { label: 'Toolchain', value: 'go1.25.1' },
@@ -31,20 +31,20 @@ describe('buildFacts', () => {
   })
 
   it('shows a dev build as dev rather than dressing it up', () => {
-    expect(buildFacts({ ...built, version: 'dev' })[0]).toEqual({ label: 'Spool', value: 'dev' })
+    expect(buildFacts({ ...built, version: 'dev' })[0]).toEqual({ label: 'Rulo', value: 'dev' })
   })
 
   it('says the version is unknown while the request is in flight', () => {
-    expect(buildFacts(undefined)).toEqual([{ label: 'Spool', value: 'unknown' }])
+    expect(buildFacts(undefined)).toEqual([{ label: 'Rulo', value: 'unknown' }])
   })
 
   it('says the same when a server answers without a version', () => {
-    expect(buildFacts({ ...built, version: '' })[0]).toEqual({ label: 'Spool', value: 'unknown' })
+    expect(buildFacts({ ...built, version: '' })[0]).toEqual({ label: 'Rulo', value: 'unknown' })
   })
 
   it('leaves out what the build did not record', () => {
     expect(buildFacts({ ...built, commit: '', built_at: '' }).map((f) => f.label)).toEqual([
-      'Spool',
+      'Rulo',
       'Toolchain',
     ])
   })

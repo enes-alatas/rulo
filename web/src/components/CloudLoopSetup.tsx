@@ -49,7 +49,7 @@ export function CloudLoopSetupDialog({ loop, onClose }: { loop: LoopView; onClos
       <div className="form">
         <p className="step-dialog-lede">
           A cloud loop runs in an environment of its own on claude.ai, starting from its GitHub repo, or empty
-          if it names none. You make the environment by hand, since Spool can't, and the hub checks that a
+          if it names none. You make the environment by hand, since Rulo can't, and the hub checks that a
           session started there reaches it. Until the check passes, the loop takes no turn and its messages
           wait.
         </p>

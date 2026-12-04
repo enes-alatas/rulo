@@ -440,7 +440,7 @@ export default function Channels() {
         <h1>Channels</h1>
         <div className="form-error" role="alert">
           {missing
-            ? 'This orchestrator has no channels API. Update Spool to manage channels from here.'
+            ? 'This orchestrator has no channels API. Update Rulo to manage channels from here.'
             : `Could not load channels: ${errorText(channels.error)}`}
         </div>
       </div>
@@ -460,7 +460,7 @@ export default function Channels() {
         The loops in a channel read and post to it, and each is told the channels it is in. A channel's
         messages show on its page here and on its loops' pages, and a Telegram group or Slack channel can
         carry it too: under Surfaces on a loop's page, bind a room the loop's bot is in to one of its
-        channels, and that room carries the channel for that loop. A channel no room carries stays in Spool.
+        channels, and that room carries the channel for that loop. A channel no room carries stays in Rulo.
       </p>
       {channels.data.map((channel) => (
         <ChannelCard

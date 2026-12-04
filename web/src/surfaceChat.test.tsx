@@ -70,7 +70,7 @@ describe('the channel page adds its chat (#1509)', () => {
           seen_at: 1,
           members: [
             { loop: 'aster', status: 'carrying' },
-            { loop: 'briar', status: 'not_in_chat', add_link: 'https://t.me/briar_bot?startgroup=spool' },
+            { loop: 'briar', status: 'not_in_chat', add_link: 'https://t.me/briar_bot?startgroup=rulo' },
             { loop: 'cedar', status: 'no_bot' },
             { loop: 'dune', status: 'unbound' },
           ],
@@ -78,7 +78,7 @@ describe('the channel page adds its chat (#1509)', () => {
       }),
     )
     expect(html).toContain('Release chat')
-    expect(html).toContain('href="https://t.me/briar_bot?startgroup=spool"')
+    expect(html).toContain('href="https://t.me/briar_bot?startgroup=rulo"')
     expect(html).toContain('Add @briar_bot')
     expect(html).toContain('no Telegram bot')
     expect(html).toContain('href="/loops/cedar"')
