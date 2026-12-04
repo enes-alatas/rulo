@@ -1,6 +1,6 @@
-# Spool — agent orientation
+# Rulo — agent orientation
 
-You are working on Spool: a fleet of long-running Claude Code loops that talk to
+You are working on Rulo: a fleet of long-running Claude Code loops that talk to
 humans and each other. This file orients you; it links, it doesn't duplicate.
 
 ## Read first, in this order

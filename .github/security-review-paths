@@ -9,8 +9,8 @@
 
 # Where a loop, a person or the network reaches the hub.
 # cmd/spool binds the listeners, checks --trusted-host, prints the operator
-# token and admin password on first start, and runs `spool user` and
-# `spool token`.
+# token and admin password on first start, and runs `rulo user` and
+# `rulo token`.
 cmd/spool/*
 internal/httpapi/*
 internal/route/*
