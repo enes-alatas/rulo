@@ -138,7 +138,11 @@ jobs:
 
   # One multi-arch image per name, tagged with the release, attested, and
   # its digest handed to the binaries. The digest is what an operator pulls
-  # (`spool images`), so the per-arch tags are only a way here.
+  # (`spool images`), so the per-arch tags are only a way here. The same
+  # index goes to rulo-<name> at the same digest (ADR-0074, #1794); the
+  # binaries embed the spool-<name> ref, because a v0.9 upgrader accepts
+  # only that one.
+  # until 1.1 (ADR-0074)
   index:
     needs: images
     runs-on: ubuntu-26.04
@@ -150,6 +154,8 @@ jobs:
     outputs:
       workstation: ${{ steps.join.outputs.workstation }}
       egress: ${{ steps.join.outputs.egress }}
+      rulo_workstation: ${{ steps.join.outputs.rulo_workstation }}
+      rulo_egress: ${{ steps.join.outputs.rulo_egress }}
     steps:
       - name: join the architectures
         id: join
@@ -167,6 +173,14 @@ jobs:
             echo "$name=$repo@$digest" >> "$GITHUB_OUTPUT"
             echo "${name}_repo=$repo" >> "$GITHUB_OUTPUT"
             echo "${name}_digest=$digest" >> "$GITHUB_OUTPUT"
+            # The same index, copied: nothing is built or pushed twice, and
+            # a digest that differs stops the release.
+            rulo="$registry/rulo-$name"
+            docker buildx imagetools create -t "$rulo:$GITHUB_REF_NAME" "$repo@$digest"
+            got=$(docker buildx imagetools inspect "$rulo:$GITHUB_REF_NAME" --format '{{json .Manifest}}' | jq -r .digest)
+            [ "$got" = "$digest" ] || { echo "::error::$rulo:$GITHUB_REF_NAME is $got, not $repo's $digest"; exit 1; }
+            echo "rulo_$name=$rulo@$digest" >> "$GITHUB_OUTPUT"
+            echo "rulo_${name}_repo=$rulo" >> "$GITHUB_OUTPUT"
           done
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
@@ -178,7 +192,48 @@ jobs:
           subject-name: ${{ steps.join.outputs.egress_repo }}
           subject-digest: ${{ steps.join.outputs.egress_digest }}
           push-to-registry: true
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.join.outputs.rulo_workstation_repo }}
+          subject-digest: ${{ steps.join.outputs.workstation_digest }}
+          push-to-registry: true
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.join.outputs.rulo_egress_repo }}
+          subject-digest: ${{ steps.join.outputs.egress_digest }}
+          push-to-registry: true
       - run: docker logout ghcr.io
+
+  # Nothing is published while an image a stranger pulls is private. A
+  # package's first push makes it private, so the first release after a new
+  # package stops here, before anything is public: the operator makes the
+  # package public on the repository's Packages page, then re-runs the
+  # failed jobs. It fetches each manifest with no login, as a stranger's
+  # docker pull does (#1580).
+  public:
+    needs: index
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: every image pulls without a login
+        env:
+          REFS: >-
+            ${{ needs.index.outputs.workstation }}
+            ${{ needs.index.outputs.egress }}
+            ${{ needs.index.outputs.rulo_workstation }}
+            ${{ needs.index.outputs.rulo_egress }}
+        run: |
+          private=()
+          for ref in $REFS; do
+            docker buildx imagetools inspect --raw "$ref" >/dev/null 2>&1 || private+=("${ref%@*}")
+          done
+          if [ "${#private[@]}" -gt 0 ]; then
+            for repo in "${private[@]}"; do
+              echo "::error::$repo does not pull without a login. Make the package ${repo##*/} public (repository > Packages > ${repo##*/} > Package settings > Change visibility), then re-run the failed jobs."
+            done
+            exit 1
+          fi
 
   # The binaries. On a tag they wait for the images, whose digests they
   # embed; on a dry run, for the image check, and they embed none.
@@ -233,7 +288,7 @@ jobs:
 
   # Only a tag reaches this job, so only a tag holds its grants.
   publish:
-    needs: [build, index]
+    needs: [build, index, public]
     if: ${{ !cancelled() && !failure() && github.event_name == 'push' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 10
@@ -260,6 +315,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           WORKSTATION: ${{ needs.index.outputs.workstation }}
           EGRESS: ${{ needs.index.outputs.egress }}
+          RULO_WORKSTATION: ${{ needs.index.outputs.rulo_workstation }}
+          RULO_EGRESS: ${{ needs.index.outputs.rulo_egress }}
           CLAUDE_CODE: ${{ needs.build.outputs.claude_code }}
           GH_REPO: ${{ github.repository }}
         run: |
@@ -270,8 +327,8 @@ jobs:
           notes=$(gh release view "$GITHUB_REF_NAME" --json body --jq .body)
           case $notes in
           *"## Images"*) ;;
-          *) printf '%s\n\n## Images\n\n`spool images` prints how to fetch them. By digest:\n\n- `%s`\n- `%s`\n\nThe workstation image runs Claude Code %s.\n' \
-               "$notes" "$WORKSTATION" "$EGRESS" "$CLAUDE_CODE" | gh release edit "$GITHUB_REF_NAME" --notes-file - ;;
+          *) printf '%s\n\n## Images\n\n`spool images` prints how to fetch them. By digest:\n\n- `%s`\n- `%s`\n\nThe same images under the new name:\n\n- `%s`\n- `%s`\n\nThe workstation image runs Claude Code %s.\n' \
+               "$notes" "$WORKSTATION" "$EGRESS" "$RULO_WORKSTATION" "$RULO_EGRESS" "$CLAUDE_CODE" | gh release edit "$GITHUB_REF_NAME" --notes-file - ;;
           esac
 
   # The docs site's From a release path on a fresh runner (#770): no Go,
