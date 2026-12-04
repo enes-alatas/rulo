@@ -98,12 +98,16 @@ CLAUDE_CODE_CACHEBUST ?= $(shell date +%s)
 # version in docker/workstation/claude-code.version (#1223):
 # scripts/release-images.sh passes it, and so can a build of your own.
 CLAUDE_CODE_VERSION ?=
+# The images are named as the hub's --workstation-image and --egress-image
+# defaults are (ADR-0074): spool-* for the bin/spool this checkout builds,
+# and rulo-* when `rulo upgrade` builds for a hub run as rulo.
+IMAGE_NAME ?= spool
 
 image: egress hook
-	docker build -t spool-workstation -f docker/workstation/Dockerfile \
+	docker build -t $(IMAGE_NAME)-workstation -f docker/workstation/Dockerfile \
 	    --build-arg CLAUDE_CODE_CACHEBUST=$(CLAUDE_CODE_CACHEBUST) \
 	    --build-arg CLAUDE_CODE_VERSION=$(CLAUDE_CODE_VERSION) .
-	docker build -t spool-egress -f docker/egress/Dockerfile bin
+	docker build -t $(IMAGE_NAME)-egress -f docker/egress/Dockerfile bin
 
 image-multiarch:
 	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 $(GO) build -o bin/spool-egress-amd64 ./cmd/spool-egress
@@ -113,11 +117,11 @@ image-multiarch:
 	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 $(GO) build -o bin/spool-github-amd64 ./cmd/spool-github
 	CGO_ENABLED=0 GOOS=linux GOARCH=arm64 $(GO) build -o bin/spool-github-arm64 ./cmd/spool-github
 	docker buildx build --platform linux/amd64,linux/arm64 \
-	    -t spool-workstation -f docker/workstation/Dockerfile \
+	    -t $(IMAGE_NAME)-workstation -f docker/workstation/Dockerfile \
 	    --build-arg CLAUDE_CODE_CACHEBUST=$(CLAUDE_CODE_CACHEBUST) \
 	    --build-arg CLAUDE_CODE_VERSION=$(CLAUDE_CODE_VERSION) .
 	docker buildx build --platform linux/amd64,linux/arm64 \
-	    -t spool-egress -f docker/egress/Dockerfile bin
+	    -t $(IMAGE_NAME)-egress -f docker/egress/Dockerfile bin
 
 # gofmt (fails on diff) + vet + golangci-lint when installed (CI pins it)
 lint:

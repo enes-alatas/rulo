@@ -30,11 +30,16 @@ func nameOf(arg0 string) string {
 // v0.9 finds spool-hook and a fresh one rulo-hook (ADR-0074).
 func helperNames(bin, helper string) []string {
 	own := nameOf(bin)
-	other := newName
-	if own == newName {
-		other = oldName
+	return []string{own + "-" + helper, otherName(own) + "-" + helper}
+}
+
+// otherName is the product's name that name isn't: spool for rulo, and
+// rulo for spool.
+func otherName(name string) string {
+	if name == newName {
+		return oldName
 	}
-	return []string{own + "-" + helper, other + "-" + helper}
+	return newName
 }
 
 // besideBin is where helper sits beside bin: the first of helperNames that

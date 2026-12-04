@@ -116,6 +116,7 @@ var manualOrder = []string{
 	"lsof -t -- %data/spool.db",
 	"ps -o args= -p " + testHubPID,
 	"docker info --format {{.ID}}",
+	settleReads[0], settleReads[1],
 	"docker image inspect --format {{.Id}} spool-workstation",
 	"docker tag sha256:old-spool-workstation spool-workstation:spool-previous",
 	"docker image inspect --format {{.Id}} spool-egress",
@@ -311,6 +312,30 @@ func TestUpgradeWithNoUnitDryRunNamesTheOperatorsStart(t *testing.T) {
 		if !strings.Contains(term.String(), want) {
 			t.Errorf("the plan for a stopped hub doesn't say %q:\n%s", want, term)
 		}
+	}
+}
+
+// A hub with no unit, run as rulo on a host with only the rulo images,
+// runs those when its command line names none, so the plan keeps and tags
+// them (ADR-0074).
+func TestUpgradeWithNoUnitPlansTheImagesOfTheNameTheHubRunsAs(t *testing.T) {
+	env, up, host, term := newManualEnv(t)
+	manual := host.answer
+	host.answer = func(cmd hostCmd) (string, error, bool) {
+		if cmd.Name == "docker" && len(cmd.Args) > 1 && cmd.Args[0] == "image" && strings.HasPrefix(cmd.Args[len(cmd.Args)-1], "spool-") {
+			return "", errors.New("no such image"), true
+		}
+		return manual(cmd)
+	}
+	env.setServing("")
+	rulo := filepath.Join(filepath.Dir(env.bin), "rulo")
+	up.selfExe = func() (string, error) { return rulo, nil }
+	up.dryRun = true
+	if err := up.run(context.Background()); err != nil {
+		t.Fatalf("dry run: %v", err)
+	}
+	if want := "images      rulo-workstation, rulo-egress"; !strings.Contains(term.String(), want) {
+		t.Errorf("the plan doesn't say %q:\n%s", want, term)
 	}
 }
 

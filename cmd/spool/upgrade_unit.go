@@ -28,13 +28,19 @@ type hubUnit struct {
 	// Start is the command line the operator started a manual hub with,
 	// as ps reads it, for them to type again; nil when none was running.
 	Start []string
+
+	// runAs is the name the hub is run as, rulo or spool (nameOf), and
+	// workstationNamed and egressNamed say its command line names that
+	// image: settleDefaultImages picks the others.
+	runAs                         string
+	workstationNamed, egressNamed bool
 }
 
 // parseUnit reads `systemctl show <unit> -p ExecStart -p User` output.
 // ExecStart comes as `{ path=… ; argv[]=… ; … }`; a unit with more than
 // one ExecStart, or none, is refused rather than guessed at.
 func parseUnit(name, show string) (hubUnit, error) {
-	unit := hubUnit{Name: name, Listen: "127.0.0.1:8080", WorkstationImage: localWorkstationImage, EgressImage: localEgressImage}
+	unit := hubUnit{Name: name, Listen: "127.0.0.1:8080"}
 	var execStarts []string
 	for line := range strings.SplitSeq(show, "\n") {
 		key, value, ok := strings.Cut(strings.TrimSpace(line), "=")
@@ -54,6 +60,7 @@ func parseUnit(name, show string) (hubUnit, error) {
 		return hubUnit{}, fmt.Errorf("unit %s: %w", name, err)
 	}
 	unit.Bin = path
+	unit.defaultImages(argv[0])
 	if err := unit.readFlags(argv); err != nil {
 		return hubUnit{}, fmt.Errorf("unit %s: %w", name, err)
 	}
@@ -70,6 +77,46 @@ func parseUnit(name, show string) (hubUnit, error) {
 		unit.GitHubBin = besideBin(unit.Bin, "github")
 	}
 	return unit, nil
+}
+
+// defaultImages sets the images a hub run as arg0 runs when its command
+// line names none, before settleDefaultImages looks on the host.
+func (unit *hubUnit) defaultImages(arg0 string) {
+	unit.runAs = nameOf(arg0)
+	unit.WorkstationImage, unit.EgressImage = workstationImageFor(unit.runAs), egressImageFor(unit.runAs)
+}
+
+// settleDefaultImages picks each image the hub's command line doesn't name
+// as the hub picks it at its start (defaultImage), looking on this host, so
+// the upgrade keeps, tags and rolls back the images the hub runs.
+func (up *upgrader) settleDefaultImages(ctx context.Context, unit *hubUnit) {
+	if unit.runAs == "" {
+		return
+	}
+	onHost := func(image string) bool {
+		_, err := up.host.Run(ctx, hostCmd{Name: "docker", Args: []string{"image", "inspect", "--format", "{{.Id}}", image}})
+		return err == nil
+	}
+	other := otherName(unit.runAs)
+	if !unit.workstationNamed {
+		unit.WorkstationImage = defaultImage(workstationImageFor(unit.runAs), workstationImageFor(other), onHost)
+	}
+	if !unit.egressNamed {
+		unit.EgressImage = defaultEgressImage(unit.runAs, onHost)
+	}
+}
+
+// makeImage is the make line that builds the images a source upgrade
+// installs, under the name of the images the hub runs. A checkout from
+// before the rename ignores IMAGE_NAME and builds spool-*, and so does
+// every checkout for a hub whose image is a name of the operator's.
+func (unit hubUnit) makeImage() string {
+	for _, name := range []string{newName, oldName} {
+		if unit.WorkstationImage == workstationImageFor(name) {
+			return "make image IMAGE_NAME=" + name
+		}
+	}
+	return "make image"
 }
 
 // readFlags sets the paths and names the hub's command line gives, argv[0]
@@ -98,6 +145,12 @@ func (unit *hubUnit) readFlags(argv []string) error {
 			value = argv[i]
 		}
 		*target = value
+		switch flagName {
+		case "workstation-image":
+			unit.workstationNamed = true
+		case "egress-image":
+			unit.egressNamed = true
+		}
 	}
 	return nil
 }

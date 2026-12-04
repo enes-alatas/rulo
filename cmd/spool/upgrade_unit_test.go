@@ -11,6 +11,53 @@ import (
 
 const testUnitShow = "ExecStart={ path=/usr/local/bin/spool ; argv[]=/usr/local/bin/spool --data-dir /var/lib/spool --listen=127.0.0.1:9090 --egress-image spool-egress-x ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }\nUser=spool\n"
 
+// A v0.9 unit whose binary has a name of its own (spool-hub) is run as
+// rulo by nameOf, but its v0.9 upgrade tagged only spool-*: the upgrade
+// settles on the images the hub itself picks at its start, the spool ones,
+// and builds those (ADR-0074). An image a flag names is kept as it is.
+func TestUpgradeSettlesOnTheImagesTheHubRuns(t *testing.T) {
+	_, up, host, _ := newUpgradeEnv(t)
+	spoolImagesOnly := func(cmd hostCmd) (string, error, bool) {
+		if cmd.Name == "docker" && len(cmd.Args) > 1 && cmd.Args[0] == "image" && strings.HasPrefix(cmd.Args[len(cmd.Args)-1], "rulo-") {
+			return "", errors.New("no such image"), true
+		}
+		return "", nil, false
+	}
+	host.answer = spoolImagesOnly
+	hubNamed := strings.NewReplacer("/usr/local/bin/spool ", "/opt/spool/bin/spool-hub ", " --egress-image spool-egress-x", "").Replace(testUnitShow)
+	unit, err := parseUnit("spool", hubNamed)
+	if err != nil || unit.WorkstationImage != "rulo-workstation" {
+		t.Fatalf("before settling, run as spool-hub: %+v, %v", unit, err)
+	}
+	up.settleDefaultImages(context.Background(), &unit)
+	if unit.WorkstationImage != "spool-workstation" || unit.EgressImage != "spool-egress" || unit.makeImage() != "make image IMAGE_NAME=spool" {
+		t.Fatalf("settled, run as spool-hub: %+v, %s", unit, unit.makeImage())
+	}
+
+	// with both names' images there, the workstation is the run name's but
+	// the egress proxy stays spool-egress, so the wall's names don't move
+	// until #1808
+	host.answer = nil
+	unit, err = parseUnit("spool", hubNamed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	up.settleDefaultImages(context.Background(), &unit)
+	if unit.WorkstationImage != "rulo-workstation" || unit.EgressImage != "spool-egress" {
+		t.Fatalf("settled with both names' images there: %+v", unit)
+	}
+
+	host.answer = spoolImagesOnly
+	unit, err = parseUnit("spool", strings.Replace(hubNamed, "--listen", "--egress-image rulo-egress --listen", 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	up.settleDefaultImages(context.Background(), &unit)
+	if unit.WorkstationImage != "spool-workstation" || unit.EgressImage != "rulo-egress" {
+		t.Fatalf("settled, with --egress-image rulo-egress: %+v", unit)
+	}
+}
+
 // The upgrade reads its paths from the unit, either flag form, with each
 // default the hub itself would use (ADR-0057).
 func TestParseUnitReadsPathsFromExecStart(t *testing.T) {
@@ -23,9 +70,25 @@ func TestParseUnitReadsPathsFromExecStart(t *testing.T) {
 		GitHubBin: "/usr/local/bin/spool-github",
 		DataDir:   "/var/lib/spool", Listen: "127.0.0.1:9090",
 		WorkstationImage: "spool-workstation", EgressImage: "spool-egress-x", User: "spool",
+		runAs: "spool", egressNamed: true,
 	}
 	if !reflect.DeepEqual(unit, want) {
 		t.Fatalf("unit = %+v\nwant %+v", unit, want)
+	}
+
+	// a hub run as rulo defaults to the rulo images, as the hub itself
+	// does (ADR-0074); a flag naming an image is kept as it is
+	unit, err = parseUnit("rulo", strings.ReplaceAll(testUnitShow, "/usr/local/bin/spool ", "/usr/local/bin/rulo "))
+	if err != nil || unit.WorkstationImage != "rulo-workstation" || unit.EgressImage != "spool-egress-x" {
+		t.Fatalf("run as rulo: %+v, %v", unit, err)
+	}
+	// and a source upgrade builds it the rulo images, not spool's
+	if got := unit.makeImage(); got != "make image IMAGE_NAME=rulo" {
+		t.Errorf("run as rulo, the source build runs %q", got)
+	}
+	unit, err = parseUnit("rulo", strings.ReplaceAll(testUnitShow, "--egress-image spool-egress-x", "--workstation-image spool-workstation"))
+	if err != nil || unit.WorkstationImage != "spool-workstation" || unit.EgressImage != "spool-egress" {
+		t.Fatalf("run as spool, the old image named: %+v, %v", unit, err)
 	}
 
 	unit, err = parseUnit("spool", strings.Replace(testUnitShow, "--listen=127.0.0.1:9090", "--hook-bin=/opt/hook", 1))

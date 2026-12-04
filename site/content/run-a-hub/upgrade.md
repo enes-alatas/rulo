@@ -54,9 +54,12 @@ keep the hub down longer. So it isn't a full backup: keep the
 [scheduled one](../backup/) running for the volumes.
 
 Before it builds or pulls, the upgrade tags the images the hub runs as
-`spool-workstation:spool-previous` and `spool-egress:spool-previous`, and
+`rulo-workstation:spool-previous` and `rulo-egress:spool-previous`, and
 a rollback tags them back. They stay until the next upgrade moves them;
 `docker image rm` them to reclaim the space once the new hub is checked.
+A hub run as `spool` runs `spool-workstation` and `spool-egress` instead.
+Until 1.1, a hub whose own name's image isn't built runs the other name's
+where that one is, so a hub upgraded from v0.9 keeps the images it had.
 
 `main`, or a tag with `--from-source <checkout>`, is built in the
 checkout as its owner. A release from v0.6.0 on is downloaded; one
@@ -182,7 +185,7 @@ for s in spool-backup.sh spool-restore.sh; do   # refresh the installed scripts 
 done
 git checkout vX.Y.Z                         # the target tag
 make build                                  # web UI + bin/spool; the running hub is unaffected
-make image                                  # spool-workstation and spool-egress, rebuilt locally
+make image                                  # spool-workstation and spool-egress, rebuilt locally (IMAGE_NAME=rulo for a hub run as rulo)
 
 sudo systemctl stop spool
 sudo /usr/local/sbin/spool-backup.sh --data-dir "$DATA" --out /var/backups/spool
