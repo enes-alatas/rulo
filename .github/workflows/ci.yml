@@ -503,6 +503,11 @@ jobs:
       - name: the Pages trees build from a release and from main
         if: needs.changes.outputs.site == 'true'
         run: bash scripts/gate-annotate.sh site-pages-test -- bash scripts/site-pages-test.sh
+      # The stubs the owner's user site serves under /spool/, so links from
+      # before the site moved land on the same page (ADR-0074 D5).
+      - name: the redirect stubs send old links to the same page
+        if: needs.changes.outputs.site == 'true'
+        run: bash scripts/gate-annotate.sh site-stubs-test -- bash scripts/site-stubs-test.sh
 
       # The sentinel's step is inline YAML, so this harness extracts and runs
       # it; nothing else exercises it before it ships (#210).

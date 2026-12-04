@@ -346,7 +346,9 @@ but the skills gate, whose ~1 GB image only `ci.yml` pins, and, but for
 the Hugo `site/hugo.pin` names, checked by SHA-256, and
 `scripts/site-origins.sh` failing on any load from another origin in the
 output, then `scripts/site-pages-test.sh` building both trees Pages serves
-as `site.yml` builds them (ADR-0071).
+as `site.yml` builds them (ADR-0071), and `scripts/site-stubs-test.sh`
+checking the redirect stubs that send links from before the site moved to
+the same page (ADR-0074).
 
 `itest` is also skipped when the exact content it covers already passed it
 on the same PR (#314). A green run leaves an Actions cache marker keyed on
