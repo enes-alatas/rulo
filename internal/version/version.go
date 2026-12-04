@@ -20,6 +20,12 @@ const Dev = "dev"
 
 // Info is one build's identity, as the API serves it and --version prints it.
 type Info struct {
+	// Name is the name the binary answers to, rulo or spool (ADR-0074), so
+	// the control room prints a command that exists on this host. It is
+	// only ever one of those two words: never the binary's file name, which
+	// the operator chose and can carry a host or customer name, because
+	// /api/version answers without a sign-in.
+	Name    string `json:"name,omitempty"`
 	Version string `json:"version"`
 	Commit  string `json:"commit"`
 	BuiltAt string `json:"built_at"`

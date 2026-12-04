@@ -1,6 +1,6 @@
 # ADR-0074: Spool is renamed Rulo, and what it built keeps working until 1.1
 
-Date: 2026-12-03 · Status: accepted (the operator's decisions of 2026-12-03, recorded on epic #1785 and issue #1786) · Amended: 2026-12-03; 2026-12-04 (§3.4, the egress binary keeps its path until 1.1 and the aux home is renamed outright, #1793); 2026-12-04 (§3.4, a default image falls back to the other name's when only that one is on the host, #1817) · Relates to: ADR-0028, ADR-0048, ADR-0052, ADR-0056, ADR-0057, ADR-0061, ADR-0064, ADR-0073
+Date: 2026-12-03 · Status: accepted (the operator's decisions of 2026-12-03, recorded on epic #1785 and issue #1786) · Amended: 2026-12-03; 2026-12-04 (§3.4, the egress binary keeps its path until 1.1 and the aux home is renamed outright, #1793); 2026-12-04 (§3.4, a default image falls back to the other name's when only that one is on the host, #1817); 2026-12-04 (§2, `/api/version` names the run name, #1821) · Relates to: ADR-0028, ADR-0048, ADR-0052, ADR-0056, ADR-0057, ADR-0061, ADR-0064, ADR-0073
 
 ## Context
 
@@ -150,6 +150,15 @@ the first Rulo release must meet:
 
 The bridge release's run of a v0.9.0 upgrade (#1791) asserts the names of
 the backup it takes, beside the image pull and tag (check 6).
+
+**Amendment (2026-12-04, #1821):** `/api/version` also serves `name`, the
+name the binary answers to, so the control room prints host commands
+(`rulo token`, `spool images | sh`) that exist on that host. It is only
+ever `rulo` or `spool`, as `--version` prints it, and never the binary's
+file name: the endpoint answers without a sign-in, and a name the
+operator chose can carry a host or customer name. The field is added
+beside the others, so a v0.9 upgrader's probe for the tag reads it as
+before.
 
 ### 3. The inventory
 

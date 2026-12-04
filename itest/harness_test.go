@@ -125,6 +125,13 @@ func startServerHome(t *testing.T, home, dataDir string) *server {
 // --data-dir and runs with HOME=home.
 func startHub(t *testing.T, dataDir, mcpHost, home string, extraArgs ...string) *server {
 	t.Helper()
+	return startHubRunAs(t, "", dataDir, mcpHost, home, extraArgs...)
+}
+
+// startHubRunAs is startHub with argv[0] set to runAs, the name the binary
+// answers to (ADR-0074); "" keeps bin/spool's own path.
+func startHubRunAs(t *testing.T, runAs, dataDir, mcpHost, home string, extraArgs ...string) *server {
+	t.Helper()
 	root := repoRoot(t)
 	spoolBin := filepath.Join(root, "bin", "spool")
 	fakeBin := filepath.Join(root, "bin", "fakeclaude")
@@ -162,6 +169,9 @@ func startHub(t *testing.T, dataDir, mcpHost, home string, extraArgs ...string) 
 	)
 	args = append(args, extraArgs...)
 	cmd := exec.Command(spoolBin, args...)
+	if runAs != "" {
+		cmd.Args[0] = runAs
+	}
 	// Each hub gets its own file: a test that restarts its hub over the same
 	// data directory keeps the first hub's log for when it fails.
 	logFile, err := os.CreateTemp(dataDir, "spool-*.log")
