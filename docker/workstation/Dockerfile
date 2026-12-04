@@ -104,15 +104,21 @@ RUN useradd --create-home --shell /bin/bash loop \
 # it for the image's architecture into bin/ first. Owned by root and outside
 # the loop's volume, though the loop's sudo means it guards against slips, not
 # a loop set on getting past it.
+#
+# The helpers' names from before the rename are links to them, which a hub
+# from before it runs, and a hub after it too, so that it can drive an image
+# from before it (ADR-0074; until 1.1).
 ARG TARGETARCH
-COPY bin/spool-hook-${TARGETARCH} /usr/local/bin/spool-hook
+COPY bin/spool-hook-${TARGETARCH} /usr/local/bin/rulo-hook
 
-# spool-github (#1054): git's credential helper for github.com, and, as the gh
+# rulo-github (#1054): git's credential helper for github.com, and, as the gh
 # link in /usr/local/bin ahead of /usr/bin/gh, the gh that sets GH_TOKEN. Both
 # ask the hub for a fresh token of the github-app the loop holds; for a loop
 # holding none the hub hands no route, and gh passes straight through.
-COPY bin/spool-github-${TARGETARCH} /usr/local/bin/spool-github
-RUN ln -s spool-github /usr/local/bin/gh
+COPY bin/spool-github-${TARGETARCH} /usr/local/bin/rulo-github
+RUN ln -s rulo-github /usr/local/bin/gh \
+    && ln -s rulo-hook /usr/local/bin/spool-hook \
+    && ln -s rulo-github /usr/local/bin/spool-github
 
 # Turn off all non-essential network traffic — telemetry, error reporting, and
 # update checks. Spool sends no telemetry.
