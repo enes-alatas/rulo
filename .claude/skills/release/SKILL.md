@@ -47,9 +47,13 @@ line, and the stream-json check on the new build in
 when the first three disagree. The weekly `claude-code-watch` workflow
 files the chore issue that asks for the bump when Anthropic's apt repo
 serves a newer CLI than the pin, with these and a `models.go` row per new
-model as its checklist (#1454). The first release that pushes images creates
-the two packages: check on the repository's Packages page that both are
-public, or an operator's `docker pull` is refused. The workflow creates
+model as its checklist (#1454). Each image is pushed as
+`spool-<name>` and, at the same digest, `rulo-<name>` (ADR-0074, until
+1.1). A package's first push makes it private, so the first release
+after a new package stops at the `public` job, before anything is
+published: the operator makes each package it names public (Packages,
+then Package settings, then Change visibility), then re-runs the failed
+jobs. The old `spool-*` packages are never deleted or made private. The workflow creates
 the release, with generated notes, when a bare `git push` of the tag left
 none. Check the run in the Actions tab after tagging: a red one also lands
 on the ci-health issue. To see what a tag would build first, dispatch

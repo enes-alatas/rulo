@@ -26,7 +26,8 @@ export STUB=$work/stub
 mkdir -p "$work/bin" "$STUB"
 
 # docker: STUB_BUSY puts a hub's container on the daemon, STUB_NO_IMAGES
-# leaves the images off it, STUB_PULL_FAILS fails a pull.
+# leaves the images off it, STUB_PULL_FAILS fails a pull of a reference
+# holding it.
 cat >"$work/bin/docker" <<'EOF'
 #!/usr/bin/env bash
 echo "$*" >>"$STUB/docker.log"
@@ -34,7 +35,7 @@ case $1 in
 info) ;;
 ps) [ -n "${STUB_BUSY:-}" ] && echo 0123abcd; true ;;
 image) [ -z "${STUB_NO_IMAGES:-}" ] ;;
-pull) [ -z "${STUB_PULL_FAILS:-}" ] ;;
+pull) case $2 in *${STUB_PULL_FAILS:-NONE}*) exit 1 ;; esac ;;
 tag) ;;
 rm | network) ;;
 *) exit 1 ;;
@@ -159,14 +160,23 @@ release "$STUB/release" v9.9.9 "$plan"
 export STUB_VERSION=v9.9.9
 FAKE_LOG="time=x level=INFO msg=\"workstation image is this release's\"" \
 	run "a tag installs, pulls by digest, attests and starts" pass "" v9.9.9
-[ "$(grep -c '^attestation verify' "$STUB/gh.log")" -eq 4 ] && pass "a tag attests both archives and both images" ||
-	fail "a tag attests both archives and both images"
+[ "$(grep -c '^attestation verify' "$STUB/gh.log")" -eq 6 ] &&
+	pass "a tag attests both archives, both images, and both under rulo-*" ||
+	fail "a tag attests both archives, both images, and both under rulo-*"
+rws=ghcr.io/enes-alatas/rulo-workstation@$digest
+reg=ghcr.io/enes-alatas/rulo-egress@$digest
+grep -q "^pull $rws\$" "$STUB/docker.log" && grep -q "^pull $reg\$" "$STUB/docker.log" &&
+	pass "a tag pulls the same digests under rulo-*" || fail "a tag pulls the same digests under rulo-*"
+grep -q '^tag .*rulo-' "$STUB/docker.log" && fail "nothing tags a rulo-* pull: spool images' names stay the local ones" ||
+	pass "nothing tags a rulo-* pull: spool images' names stay the local ones"
 grep -q "^pull $ws\$" "$STUB/docker.log" && grep -q "^tag $ws spool-workstation\$" "$STUB/docker.log" &&
 	pass "a tag pulls by digest and tags the local name" || fail "a tag pulls by digest and tags the local name"
 run "a tag whose hub runs another workstation image stops" fail "did not find its release's workstation image" v9.9.9
 STUB_ATTEST_FAILS=.tar.gz run "an archive that does not attest stops" fail "attestation of spool_v9.9.9" v9.9.9
 STUB_ATTEST_FAILS=spool-egress run "an image that does not attest stops" fail "attestation of $eg" v9.9.9
-STUB_PULL_FAILS=1 run "a failed pull stops" fail "spool images' commands failed" v9.9.9
+STUB_PULL_FAILS=spool-egress run "a failed pull stops" fail "spool images' commands failed" v9.9.9
+STUB_PULL_FAILS=rulo-egress run "a rulo-* package that does not pull stops" fail "pull of $reg failed" v9.9.9
+STUB_ATTEST_FAILS=rulo-workstation run "a rulo-* image that does not attest stops" fail "attestation of $rws" v9.9.9
 run "a tag that was never published stops" fail "download of spool_v9.9.8" v9.9.8
 
 # The rulo archive (ADR-0074): checked like the spool one, and the same

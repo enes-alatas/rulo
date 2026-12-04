@@ -197,6 +197,19 @@ $plan"
 			die "attestation of $ref does not verify"
 	done
 	step "images pulled by digest, tagged and attested"
+	# The same digests under the new package names, pulled and attested
+	# the same way, so a rulo-* package left private turns the tag red
+	# (#1794). `spool images` names the old packages, because a v0.9
+	# upgrader accepts only those.
+	# until 1.1 (ADR-0074)
+	for ref in "${pulled[@]}"; do
+		new_ref=${ref/\/spool-//rulo-}
+		[ "$new_ref" != "$ref" ] || continue
+		docker pull "$new_ref" >/dev/null || die "pull of $new_ref failed: is its package public?"
+		gh attestation verify "oci://$new_ref" --owner "${repo%%/*}" >/dev/null ||
+			die "attestation of $new_ref does not verify"
+	done
+	step "the same images pulled by digest under rulo-* and attested"
 else
 	if out=$("$bin/spool" images 2>&1); then
 		die "a dry run's spool images named images: $out"
