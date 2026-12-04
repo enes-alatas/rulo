@@ -132,6 +132,7 @@ var manualOrder = []string{
 	"backup",
 	"docker tag " + testWSRef + " spool-workstation",
 	"docker tag " + testEgRef + " spool-egress",
+	langfuseRead,
 }
 
 func expand(env *upgradeEnv, order []string) []string {
@@ -241,7 +242,8 @@ func TestUpgradeWithNoUnitRollsBackAFailedStart(t *testing.T) {
 	}
 	data := filepath.Join(up.backupDir, "rulo-data-20261016T000000Z.tar.gz")
 	keys := filepath.Join(up.backupDir, "rulo-keys-20261016T000000Z.tar")
-	want := append(expand(env, manualOrder),
+	// a rollback never reaches the Langfuse step
+	want := append(expand(env, manualOrder[:len(manualOrder)-1]),
 		"lsof -t -- "+env.dataDir+"/spool.db",
 		"kill -TERM "+testHubPID,
 		"lsof -t -- "+env.dataDir+"/spool.db",

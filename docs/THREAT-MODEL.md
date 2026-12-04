@@ -1264,6 +1264,15 @@ ADR-0045 is the whole record. In short:
   unit can't, since root owns its binary. The no-unit upgrade checks a
   release the same way, but asks the new build its version as that user
   rather than as `nobody`. That user runs it next anyway.
+- **The upgrade edits Langfuse's env file on a container's word.** Under a
+  unit it runs as root. It finds the operator's `langfuse.env` and compose
+  file through the `langfuse-web` container's compose labels, rewrites the
+  wall line in that file, and runs `docker compose up` from them (#1829).
+  Anyone who can set those labels can already run containers, which is
+  root on this host, so the labels give nobody anything new. Even so, the
+  upgrade opens only a regular file named `langfuse.env` that has no
+  other name and isn't a symlink, and changes only a line that names the
+  old wall.
 
 ### Runner
 
