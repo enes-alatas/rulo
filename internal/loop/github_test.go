@@ -28,6 +28,9 @@ func TestGitHubEnvHandsALoopHoldingAnAppItsHelper(t *testing.T) {
 	docker := map[string]string{}
 	actor.githubEnv(docker, store.RuntimeDocker, app)
 	want := map[string]string{
+		"RULO_GITHUB_TOKEN_URL": "http://host.docker.internal:7777/github/token",
+		"RULO_HUB_TOKEN":        "spool_fixtureHUB",
+		// for the helper in an image from before the rename (ADR-0074)
 		"SPOOL_GITHUB_TOKEN_URL": "http://host.docker.internal:7777/github/token",
 		"SPOOL_HUB_TOKEN":        "spool_fixtureHUB",
 		"GIT_CONFIG_COUNT":       "2",

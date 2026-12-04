@@ -50,6 +50,10 @@ func TestCredentialAnswersGitForGitHub(t *testing.T) {
 		{"plain http", "get", "protocol=http\nhost=github.com\n\n", held, ""},
 		{"store", "store", "protocol=https\nhost=github.com\nusername=x\npassword=y\n\n", held, ""},
 		{"no app", "get", "protocol=https\nhost=github.com\n\n", envOf(nil), ""},
+		// a hub from before the rename sets only the old names (ADR-0074)
+		{"old names", "get", "protocol=https\nhost=github.com\n\n",
+			envOf(map[string]string{LegacyEnvTokenURL: hub.URL + "/github/token", LegacyEnvHubToken: "spool_fixtureHUB"}),
+			"username=x-access-token\npassword=ghs_fixtureTOKEN\n"},
 	} {
 		var out strings.Builder
 		if err := Credential(row.operation, strings.NewReader(row.input), &out, row.getenv); err != nil {

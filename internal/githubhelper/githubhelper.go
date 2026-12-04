@@ -22,8 +22,18 @@ import (
 // The env the hub hands a loop holding a github-app: the token route as its
 // workstation reaches it, and the loop's own hub token to ask it with.
 const (
-	EnvTokenURL = "SPOOL_GITHUB_TOKEN_URL"
-	EnvHubToken = "SPOOL_HUB_TOKEN"
+	EnvTokenURL = "RULO_GITHUB_TOKEN_URL"
+	EnvHubToken = "RULO_HUB_TOKEN"
+)
+
+// The same env under the names from before the rename. The hub sets both,
+// so the helper in an image from before it still authenticates, and the
+// helper reads them when the new ones are unset (ADR-0074).
+//
+// until 1.1 (ADR-0074)
+const (
+	LegacyEnvTokenURL = "SPOOL_GITHUB_TOKEN_URL"
+	LegacyEnvHubToken = "SPOOL_HUB_TOKEN"
 )
 
 // Host is the one host the helper answers git for.
@@ -47,6 +57,9 @@ var client = &http.Client{
 // loop was handed no route, a loop that holds no app.
 func Token(getenv func(string) string) (token string, ok bool, err error) {
 	url, hubToken := getenv(EnvTokenURL), getenv(EnvHubToken)
+	if url == "" || hubToken == "" {
+		url, hubToken = getenv(LegacyEnvTokenURL), getenv(LegacyEnvHubToken) // until 1.1 (ADR-0074)
+	}
 	if url == "" || hubToken == "" {
 		return "", false, nil
 	}
