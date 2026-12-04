@@ -501,11 +501,14 @@ func TestALoopsGitAndGHGetItsGitHubAppToken(t *testing.T) {
 		t.Fatalf("the loop's gh ran as %q; want the real gh with the current token as GH_TOKEN", answer)
 	}
 	environment := run("aster", "env")
-	if !strings.Contains(environment, "SPOOL_HUB_TOKEN=<redacted:hub_mcp_token>") || !strings.Contains(environment, "GIT_CONFIG_COUNT=2") {
+	// under both names until 1.1, for an image's helper from before the
+	// rename (ADR-0074)
+	if !strings.Contains(environment, "RULO_HUB_TOKEN=<redacted:hub_mcp_token>") || !strings.Contains(environment, "SPOOL_HUB_TOKEN=<redacted:hub_mcp_token>") ||
+		!strings.Contains(environment, "GIT_CONFIG_COUNT=2") {
 		t.Fatalf("the loop's env: %s; want its hub token, redacted, and git's helper", environment)
 	}
 
-	if answer := run("basil", "env | grep -c '^SPOOL_GITHUB\\|^SPOOL_HUB\\|^GIT_CONFIG' || true"); answer != "0" {
+	if answer := run("basil", "env | grep -c '^RULO_GITHUB\\|^RULO_HUB\\|^SPOOL_GITHUB\\|^SPOOL_HUB\\|^GIT_CONFIG' || true"); answer != "0" {
 		t.Fatalf("a loop holding no app has %s of the github env, want none", answer)
 	}
 	link := filepath.Join(hub.dataDir, "github-bin", "gh")

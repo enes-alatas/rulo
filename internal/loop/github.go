@@ -41,6 +41,9 @@ func (actor *Actor) githubEnv(system map[string]string, kind string, connections
 	}
 	system[githubhelper.EnvTokenURL] = url
 	system[githubhelper.EnvHubToken] = actor.loop.HubMCPToken
+	// for the helper in an image from before the rename; until 1.1 (ADR-0074)
+	system[githubhelper.LegacyEnvTokenURL] = url
+	system[githubhelper.LegacyEnvHubToken] = actor.loop.HubMCPToken
 	key := "credential.https://" + githubhelper.Host + ".helper"
 	system["GIT_CONFIG_COUNT"] = "2"
 	system["GIT_CONFIG_KEY_0"], system["GIT_CONFIG_VALUE_0"] = key, ""
@@ -59,7 +62,8 @@ func (actor *Actor) githubEnv(system map[string]string, kind string, connections
 // would leave git or gh unauthenticated with nothing pointing at why.
 func ShadowsGitHubEnv(name string) bool {
 	switch name {
-	case githubhelper.EnvTokenURL, githubhelper.EnvHubToken, "GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS", "PATH":
+	case githubhelper.EnvTokenURL, githubhelper.EnvHubToken, "GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS", "PATH",
+		githubhelper.LegacyEnvTokenURL, githubhelper.LegacyEnvHubToken: // until 1.1 (ADR-0074)
 		return true
 	}
 	for _, prefix := range []string{"GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_"} {
