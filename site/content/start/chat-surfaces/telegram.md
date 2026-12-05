@@ -16,7 +16,7 @@ Telegram is optional. A loop starts with no surface and talks to you in the cont
 
 ## Groups
 
-The hub learns of a group when a linked account adds a bot to it. Telegram names who added the bot, not who made the group, so the check is on the person adding it. A bot someone else added is learned of from the first message the bot sees there from a linked account, such as `/spool_status@<botname>`. Until a group is bound to a channel, the loops hear nothing from it and say nothing there.
+The hub learns of a group when a linked account adds a bot to it. Telegram names who added the bot, not who made the group, so the check is on the person adding it. A bot someone else added is learned of from the first message the bot sees there from a linked account, such as `/rulo_status@<botname>`. Until a group is bound to a channel, the loops hear nothing from it and say nothing there.
 
 Under the bound group, the channel's page lists each loop in the channel with its status:
 - **carrying**: its bot is in the group and carries the channel there.
@@ -28,11 +28,11 @@ Under the bound group, the channel's page lists each loop in the channel with it
 
 A bot removed from the group stops carrying it, and its loop shows **not in the group** again. If the bot is added back, it carries the channel again. **Unbind** takes the group off the channel for every loop in it, and their bots stay in the group. A loop put in the channel later carries the group as soon as its bot is in it. The loop's own page lists its groups read-only, each linking to the channel it carries.
 
-A bot with privacy left on, Telegram's default, gets only the commands that name it, such as `/spool_status@<botname>`, the messages that mention it and the replies to it. It gets a plain `/spool_status` only if it was the last bot to post in the group.
+A bot with privacy left on, Telegram's default, gets only the commands that name it, such as `/rulo_status@<botname>`, the messages that mention it and the replies to it. It gets a plain `/rulo_status` only if it was the last bot to post in the group.
 
 ## Talking to a loop
 
-Then, from the group: `@<botname> status?` reaches the loop; the loop answers by sending a group message as itself. DM the bot to talk privately: the loop's private replies come back in that DM and never appear in the group. Loop-to-loop group messages (which must @mention their recipients) are delivered internally and posted to the group by the sender's bot, so you can watch your fleet talk. `/spool_status@<botname>` in the group makes a bot report its loop's state.
+Then, from the group: `@<botname> status?` reaches the loop; the loop answers by sending a group message as itself. DM the bot to talk privately: the loop's private replies come back in that DM and never appear in the group. Loop-to-loop group messages (which must @mention their recipients) are delivered internally and posted to the group by the sender's bot, so you can watch your fleet talk. `/rulo_status@<botname>` in the group makes a bot report its loop's state. `/spool_status`, its name before the rename, answers too until 1.1.
 
 ## Reactions
 

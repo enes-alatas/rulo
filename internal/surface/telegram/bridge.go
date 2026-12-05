@@ -448,7 +448,7 @@ func (br *Bridge) handleMessage(ctx context.Context, bot *poller, message *tgMsg
 
 	// Access gate: only allowlisted senders reach loops or affect state.
 	// A stranger may link by code and is answered with nothing else; they
-	// can't bind groups, trigger /spool_status, or message loops.
+	// can't bind groups, trigger /rulo_status, or message loops.
 	if !br.senderAllowed(ctx, bot, message, author, text) {
 		return
 	}
@@ -458,9 +458,9 @@ func (br *Bridge) handleMessage(ctx context.Context, bot *poller, message *tgMsg
 		channel = br.roomChannel(ctx, bot, message.Chat)
 	}
 
-	// /spool_status works even with bot privacy mode on, and records an unknown
+	// /rulo_status works even with bot privacy mode on, and records an unknown
 	// group unbound, as any group message does
-	if strings.HasPrefix(text, "/spool_status") {
+	if statusCommand(text) {
 		br.replyStatus(ctx, bot, message.Chat.ID)
 		return
 	}
@@ -1336,6 +1336,14 @@ func (br *Bridge) capturePrivateChat(ctx context.Context, bot *poller, person st
 	}
 }
 
+// statusCommand is whether text asks a bot for its loop's state:
+// /rulo_status, or /spool_status, which people typed before the rename and
+// is answered until 1.1 (ADR-0074). Either may name the bot, as
+// /rulo_status@<bot> does in a group.
+func statusCommand(text string) bool {
+	return strings.HasPrefix(text, "/rulo_status") || strings.HasPrefix(text, "/spool_status")
+}
+
 func (br *Bridge) replyStatus(ctx context.Context, bot *poller, chatID int64) {
 	loopRecord, err := br.store.Loops().Get(ctx, bot.loopID)
 	if err != nil {
@@ -1345,7 +1353,7 @@ func (br *Bridge) replyStatus(ctx context.Context, bot *poller, chatID int64) {
 	if entry, err := br.store.Schedule().Get(ctx, loopRecord.ID); err == nil && entry.NextTickAt > 0 {
 		next = time.UnixMilli(entry.NextTickAt).UTC().Format("15:04 UTC")
 	}
-	bot.enqueueSend(chatID, fmt.Sprintf("spool: loop %q is %s · next tick %s", loopRecord.Name, loopRecord.Status, next))
+	bot.enqueueSend(chatID, fmt.Sprintf("Rulo: loop %q is %s · next tick %s", loopRecord.Name, loopRecord.Status, next))
 }
 
 // --- outbound: per-bot paced sender ---
