@@ -137,7 +137,7 @@ func parsePage(body []byte) (ObservationPage, error) {
 		metadata := flatten(raw.Metadata)
 		observation := Observation{
 			ID: raw.ID, TraceID: raw.TraceID, ParentID: raw.ParentObservationID, Type: raw.Type, Name: raw.Name, Start: raw.StartTime,
-			LoopID:     metadata["resourceAttributes.spool.loop.id"],
+			LoopID:     stampedLoop(metadata),
 			SessionID:  metadata["attributes.session.id"],
 			ErrorClass: metadata["attributes.error_class"],
 			Failed:     raw.Level == "ERROR" || metadata["attributes.success"] == "false",
@@ -159,6 +159,27 @@ func parsePage(body []byte) (ObservationPage, error) {
 	return out, nil
 }
 
+// stampedLoop is the loop an observation's resource stamp names, under
+// rulo.loop.id or, on a trace from before the rename to Rulo,
+// spool.loop.id (ADR-0074). An honest trace holds one of the two: a relay
+// since the rename writes only the new key and strips both from what a
+// loop sends, and an older relay wrote only the old one. Where both are
+// there and disagree, one was forged, by a loop behind an older relay or
+// by a route into the metadata nobody has found, and the observation
+// counts for no loop rather than for whichever key a rule prefers.
+func stampedLoop(metadata map[string]string) string {
+	current, hasCurrent := metadata["resourceAttributes.rulo.loop.id"]
+	legacy, hasLegacy := metadata["resourceAttributes.spool.loop.id"]
+	switch {
+	case hasCurrent && hasLegacy && current != legacy:
+		return ""
+	case hasCurrent:
+		return current
+	default:
+		return legacy
+	}
+}
+
 // usage is Langfuse's usage under key, or else the span's attribute
 // under attribute, 0 for neither.
 func usage(details map[string]float64, metadata map[string]string, key, attribute string) int64 {
@@ -170,8 +191,8 @@ func usage(details map[string]float64, metadata map[string]string, key, attribut
 }
 
 // flatten reads metadata as dotted keys to string values, whether
-// Langfuse stored the attributes flattened ("resourceAttributes.spool.loop.id")
-// or nested ({"resourceAttributes": {"spool.loop.id": …}}). Metadata that
+// Langfuse stored the attributes flattened ("resourceAttributes.rulo.loop.id")
+// or nested ({"resourceAttributes": {"rulo.loop.id": …}}). Metadata that
 // isn't an object reads as none.
 func flatten(raw json.RawMessage) map[string]string {
 	out := map[string]string{}

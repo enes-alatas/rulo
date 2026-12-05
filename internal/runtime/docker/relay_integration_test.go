@@ -45,6 +45,7 @@ func TestTheRelayStampsEachWorkstationsTraces(t *testing.T) {
 	// The first workstation claims to be the second, on its resource and
 	// its span, and sends an Authorization of its own.
 	forged := `{"resourceSpans":[{"resource":{"attributes":[` +
+		`{"key":"rulo.loop.id","value":{"stringValue":"` + second.LoopID + `"}},` +
 		`{"key":"spool.loop.id","value":{"stringValue":"` + second.LoopID + `"}}]},` +
 		`"scopeSpans":[{"spans":[{"name":"interaction","attributes":[` +
 		`{"key":"spool.loop.name","value":{"stringValue":"second"}}]}]}]}]}`
@@ -83,7 +84,7 @@ func TestTheRelayStampsEachWorkstationsTraces(t *testing.T) {
 		for _, attribute := range body.ResourceSpans[0].Resource.Attributes {
 			stamp[attribute.Key] = attribute.Value.StringValue
 		}
-		if stamp["spool.loop.id"] != spec.id || stamp["spool.loop.name"] != spec.name {
+		if stamp["rulo.loop.id"] != spec.id || stamp["rulo.loop.name"] != spec.name || stamp["spool.loop.id"] != "" {
 			t.Errorf("trace %d stamped %v, want %s/%s", index, stamp, spec.id, spec.name)
 		}
 		if index == 0 && (strings.Contains(request["body"], `"second"`) || strings.Contains(request["body"], second.LoopID)) {

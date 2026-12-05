@@ -38,7 +38,12 @@ const (
 	relayHeaderTimeout  = 10 * time.Second
 	relayReadTimeout    = 30 * time.Second
 	relayUpstreamDrain  = 64 << 10
-	relayIdentityPrefix = "spool.loop."
+	relayIdentityPrefix = "rulo.loop."
+
+	// legacyRelayIdentityPrefix is the stamp's prefix before the rename
+	// to Rulo. The relay never writes it and strips it for good, or a
+	// loop could stamp a trace as another loop under it (ADR-0074).
+	legacyRelayIdentityPrefix = "spool.loop."
 )
 
 // Relay is the egress proxy's trace relay (ADR-0064): a loop's Claude Code

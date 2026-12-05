@@ -69,7 +69,7 @@ func fakeLangfuse(t *testing.T, of *atomic.Pointer[langfuseTurn], down *atomic.B
 		}
 		turn := of.Load()
 		stamp := func(more string) string {
-			return fmt.Sprintf(`{"resourceAttributes.spool.loop.id": %q, "attributes.session.id": %q%s}`, turn.loopID, turn.sessionID, more)
+			return fmt.Sprintf(`{"resourceAttributes.rulo.loop.id": %q, "attributes.session.id": %q%s}`, turn.loopID, turn.sessionID, more)
 		}
 		at := func(offset time.Duration) string { return turn.start.Add(offset).UTC().Format(time.RFC3339Nano) }
 		fmt.Fprintf(w, `{"data": [
@@ -179,5 +179,44 @@ func TestFiguresReadBackFromLangfuse(t *testing.T) {
 	hub.mustJSON("GET", "/api/loops/gauge/figures", nil, &view)
 	if view.Figures == nil || view.Figures.Turns != 1 || view.Figures.CostTurns != ended+1 || view.Figures.CostUSD <= spent {
 		t.Errorf("stale figures after another turn = %+v, want 1 trace and the hub's %d turns, spend past %v", view.Figures, ended+1, spent)
+	}
+}
+
+// Traces stamped before the rename to Rulo keep spool.loop.id, and the
+// figures count them for their loop beside the ones stamped rulo.loop.id
+// since (ADR-0074). A stand-in Langfuse holds one turn's trace under each
+// key, an hour apart.
+func TestFiguresCountTracesStampedBeforeTheRename(t *testing.T) {
+	t.Parallel()
+	hub := startServerArgs(t, t.TempDir(), "--runtime", "bare", "--figures-refresh-sec", "1")
+	hub.createLoop("gauge", map[string]any{"fleet": false})
+	var gauge loopView
+	hub.mustJSON("GET", "/api/loops/gauge", nil, &gauge)
+	want := "Basic " + base64.StdEncoding.EncodeToString([]byte(syntheticReadKey))
+	now := time.Now()
+	lf := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/public/v2/observations" || r.Header.Get("Authorization") != want {
+			http.Error(w, "no", http.StatusUnauthorized)
+			return
+		}
+		at := func(offset time.Duration) string { return now.Add(offset).UTC().Format(time.RFC3339Nano) }
+		fmt.Fprintf(w, `{"data": [
+		  {"id": "a2", "traceId": "t2", "type": "AGENT", "name": "claude_code.interaction", "startTime": %q, "endTime": %q,
+		   "metadata": {"resourceAttributes.rulo.loop.id": %q, "attributes.session.id": "s2"}},
+		  {"id": "a1", "traceId": "t1", "type": "AGENT", "name": "claude_code.interaction", "startTime": %q, "endTime": %q,
+		   "metadata": {"resourceAttributes.spool.loop.id": %q, "attributes.session.id": "s1"}}
+		], "meta": {}}`, at(-time.Minute), at(-50*time.Second), gauge.ID, at(-time.Hour), at(-time.Hour+10*time.Second), gauge.ID)
+	}))
+	t.Cleanup(lf.Close)
+
+	hub.mustJSON("PUT", "/api/settings/langfuse", map[string]any{"read_address": lf.URL, "read_key": syntheticReadKey}, nil)
+	var view figuresJSON
+	deadline := time.Now().Add(15 * time.Second)
+	for (view.Langfuse != "ok" || view.Figures == nil) && time.Now().Before(deadline) {
+		time.Sleep(200 * time.Millisecond)
+		hub.mustJSON("GET", "/api/loops/gauge/figures", nil, &view)
+	}
+	if view.Langfuse != "ok" || view.Figures == nil || view.Figures.Turns != 2 {
+		t.Fatalf("figures = %+v, want ok: two turns, one under each stamp", view)
 	}
 }

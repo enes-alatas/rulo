@@ -10,10 +10,12 @@ import (
 )
 
 // StampTraces rewrites an OTLP/JSON traces request so every resource names
-// the loop it came from (ADR-0064): spool.loop.id and spool.loop.name are
+// the loop it came from (ADR-0064): rulo.loop.id and rulo.loop.name are
 // set on each resource, overwriting whatever the loop sent, and any
-// spool.loop.* attribute is removed from scopes, spans, and spans' events
-// and links, which Langfuse may show beside the resource's. A trace
+// rulo.loop.* or spool.loop.* attribute is removed from scopes, spans, and
+// spans' events and links, which Langfuse may show beside the resource's.
+// The old prefix is stripped for good, since figures still read it from
+// traces stamped before the rename (ADR-0074). A trace
 // naming another loop is rewritten, not refused, so a misbehaving loop
 // shows up under its own name.
 //
@@ -93,7 +95,7 @@ func stampResource(resourceSpan map[string]any, loop RelayLoop) error {
 	return nil
 }
 
-// stripSpan removes every spool.loop.* attribute from span and from its
+// stripSpan removes every identity attribute from span and from its
 // events and links, so no part of a span carries a stamp the relay
 // didn't write.
 func stripSpan(span map[string]any) error {
@@ -114,7 +116,7 @@ func stripSpan(span map[string]any) error {
 	return nil
 }
 
-// stripIdentity removes every spool.loop.* attribute from holder.
+// stripIdentity removes every identity attribute from holder.
 func stripIdentity(holder map[string]any) error {
 	attributes, err := withoutIdentity(holder)
 	if err != nil {
@@ -126,9 +128,9 @@ func stripIdentity(holder map[string]any) error {
 	return nil
 }
 
-// withoutIdentity is holder's attributes with every spool.loop.* one left
-// out. The key is compared as written: OTLP keys are case-sensitive, so
-// Spool.Loop.Id is another attribute, and not the stamp.
+// withoutIdentity is holder's attributes with every rulo.loop.* and
+// spool.loop.* one left out. The key is compared as written: OTLP keys are
+// case-sensitive, so Rulo.Loop.Id is another attribute, and not the stamp.
 func withoutIdentity(holder map[string]any) ([]any, error) {
 	raw, present := holder["attributes"]
 	if !present || raw == nil {
@@ -148,7 +150,7 @@ func withoutIdentity(holder map[string]any) ([]any, error) {
 		if !ok {
 			return nil, errors.New("an attribute has no key")
 		}
-		if strings.HasPrefix(key, relayIdentityPrefix) {
+		if strings.HasPrefix(key, relayIdentityPrefix) || strings.HasPrefix(key, legacyRelayIdentityPrefix) {
 			continue
 		}
 		kept = append(kept, attribute)

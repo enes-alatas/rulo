@@ -75,7 +75,7 @@ func TestBareTraceEnv(t *testing.T) {
 	want := map[string]string{
 		"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": "http://127.0.0.1:3000/api/public/otel/v1/traces",
 		"OTEL_EXPORTER_OTLP_TRACES_HEADERS":  "Authorization=Basic " + base64.StdEncoding.EncodeToString([]byte(key)),
-		"OTEL_RESOURCE_ATTRIBUTES":           "spool.loop.id=lp_1,spool.loop.name=tern",
+		"OTEL_RESOURCE_ATTRIBUTES":           "rulo.loop.id=lp_1,rulo.loop.name=tern",
 	}
 	if !maps.Equal(got, want) {
 		t.Errorf("env = %v\nwant %v", got, want)
@@ -83,7 +83,7 @@ func TestBareTraceEnv(t *testing.T) {
 
 	odd := bareTraceEnv(store.Langfuse{ReadAddress: "https://langfuse.example/lf", IngestKey: key}, &store.Loop{ID: "lp_2", Name: "a,b=c d%"})
 	if odd["OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"] != "https://langfuse.example/lf/api/public/otel/v1/traces" ||
-		odd["OTEL_RESOURCE_ATTRIBUTES"] != "spool.loop.id=lp_2,spool.loop.name=a%2Cb%3Dc%20d%25" {
+		odd["OTEL_RESOURCE_ATTRIBUTES"] != "rulo.loop.id=lp_2,rulo.loop.name=a%2Cb%3Dc%20d%25" {
 		t.Errorf("a path prefix or a name needing escapes: %v", odd)
 	}
 
