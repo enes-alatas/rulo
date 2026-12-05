@@ -47,7 +47,7 @@ export default function Settings() {
       <ClaudeLoginSection settings={settings} />
       {/* The rest is the hub's own configuration, which only an admin
           changes (#679): a member's Settings is who they are, their Claude
-          logins and which Spool this is. */}
+          logins and which Rulo this is. */}
       {may('manage') && (
         <>
           <CustomModels />
@@ -110,7 +110,7 @@ function AccountSection() {
   )
 }
 
-// Which Spool this room is talking to, and which `claude` it runs (#224).
+// Which Rulo this room is talking to, and which `claude` it runs (#224).
 // Settings is the page a question about the installation is already asked on,
 // and it is the only page that shows this: a version on every screen is
 // reference detail competing with the work.

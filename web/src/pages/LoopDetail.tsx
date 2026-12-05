@@ -689,7 +689,7 @@ function missionKey(name: string): string {
 }
 
 // ContextFill is the occupancy of the model's own window — the glanceable
-// number. Only rendered when Spool knows the window and the server reported a
+// number. Only rendered when Rulo knows the window and the server reported a
 // fill; an unknown limit gets absolute tokens rather than a percentage against
 // a guess, and an unreported fill would draw a bar of `width: undefined%`.
 function ContextFill({
@@ -712,7 +712,7 @@ function ContextFill({
 }
 
 // ContextRows is how full the model's window is, under the model it belongs
-// to (#849): the tokens the last turn carried and, when Spool knows the
+// to (#849): the tokens the last turn carried and, when Rulo knows the
 // window, the fill against it. Nothing before a turn has finished.
 function ContextRows({ loop, turns, thresholds }: { loop: LoopView; turns: Turn[]; thresholds?: Settings }) {
   const latest = turns.find((turn) => turn.ended_at > 0)
@@ -750,7 +750,7 @@ const VERB_PROGRESS: Record<string, string> = {
 }
 
 // A cloud turn the loop was cut off from (ADR-0059): a stop, a kill or a
-// rotation leaves it running in its session, where Spool can't reach it, so
+// rotation leaves it running in its session, where Rulo can't reach it, so
 // the line says until when it may run and links that session to interrupt it.
 function CloudTurnNote({ loop }: { loop: LoopView }) {
   const turn = cutOffTurn(loop, useMinuteClock())

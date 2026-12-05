@@ -153,7 +153,7 @@ export function toEntries(events: LoopEvent[], hole?: { from: number; to: number
           if (e.subtype === 'proc_spawn') {
             opensAtZero = JSON.parse(e.payload).resume ? null : e.id
           }
-          const note = spoolNote(e)
+          const note = ruloNote(e)
           if (note) out.push({ kind: 'note', id: e.id, ts: e.ts, ...note })
           break
         }
@@ -196,14 +196,14 @@ interface Note {
   seam: boolean
 }
 
-// spoolNote is the room's copy for the engine's own events. Every subtype
+// ruloNote is the room's copy for the engine's own events. Every subtype
 // `storeSpoolEvent` emits belongs here: the default is to render nothing, so
 // an unlisted subtype is not terse, it is invisible.
 //
 // The copy says what the event cost the loop rather than what the engine did,
 // because that is the part a reader cannot reconstruct from the thread — the
 // mechanism is in the logs and the payload, the consequence is not.
-function spoolNote(e: LoopEvent): Note | null {
+function ruloNote(e: LoopEvent): Note | null {
   try {
     const p = JSON.parse(e.payload)
     switch (e.subtype) {

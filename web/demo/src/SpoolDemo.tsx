@@ -11,7 +11,7 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from 'remotion'
-import { SpoolGlyph } from '../../src/components/Spool'
+import { RuloGlyph } from '../../src/components/Rulo'
 // Clip-relative seconds of each recorded moment, written by record.mjs.
 import marks from '../public/marks.json'
 
@@ -277,7 +277,7 @@ export function Wordmark({ size = 23 }: { size?: number }) {
       }}
     >
       <div style={{ display: 'flex' }}>
-        <SpoolGlyph size={size * 1.13} />
+        <RuloGlyph size={size * 1.13} />
       </div>
       <span style={{ display: 'inline-block', transform: 'translateY(-0.065em)' }}>spool</span>
     </div>

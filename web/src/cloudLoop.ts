@@ -106,7 +106,7 @@ export function turnUntil(turn: CloudTurn): string {
   return new Date(turn.until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 }
 
-// A turn Spool can no longer hear, cut off by a stop, a kill or a rotation,
+// A turn Rulo can no longer hear, cut off by a stop, a kill or a rotation,
 // that may still run until its bound: the page says so, and where to
 // interrupt it. A turn past its bound, or one the loop still hears, isn't.
 export function cutOffTurn(loop: Pick<LoopView, 'cloud_turn'>, now: number): CloudTurn | undefined {

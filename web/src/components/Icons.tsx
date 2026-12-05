@@ -173,7 +173,7 @@ export function SurfaceIcon({ size }: { size?: number }) {
   )
 }
 
-// Loops: the spool itself, in this family's stroke.
+// Loops: the glyph itself, in this family's stroke.
 export function LoopsIcon({ size }: { size?: number }) {
   return (
     <Icon size={size}>
