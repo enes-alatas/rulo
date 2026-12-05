@@ -299,6 +299,50 @@ func TestAMissingOrWrongKeyIsRefused(t *testing.T) {
 // it. Connections are revoked and detached, bots unbound, the setup-token
 // cleared, and every loop gets a new hub MCP token, all sealed under the
 // key now beside it. With the right key it forgets nothing.
+// TestTheKeyCheckIsRulosAndTheOldOneStillOpens: a database Rulo seals
+// checks "rulo hub key", and one sealed before the rename, which checks
+// "spool hub key", opens with its secrets and keeps its check (ADR-0074).
+func TestTheKeyCheckIsRulosAndTheOldOneStillOpens(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "spool.db")
+	db, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seedSecrets(t, db)
+	if check := openedKeyCheck(t, db); check != "rulo hub key" {
+		t.Fatalf("a new database's key check = %q, want %q", check, "rulo hub key")
+	}
+
+	if _, err := db.db.Exec(`UPDATE settings SET value = ? WHERE key = ?`,
+		db.sealer.seal("spool hub key"), keyCheckSetting); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	db, err = Open(path)
+	if err != nil {
+		t.Fatalf("opening a database sealed before the rename: %v", err)
+	}
+	defer db.Close()
+	assertSecretsRead(t, db)
+	if check := openedKeyCheck(t, db); check != "spool hub key" {
+		t.Fatalf("an old database's key check = %q after opening, want it kept as %q", check, "spool hub key")
+	}
+}
+
+// openedKeyCheck is the database's key check, opened under its key.
+func openedKeyCheck(t *testing.T, db *DB) string {
+	t.Helper()
+	var sealed string
+	if err := db.db.QueryRow(`SELECT value FROM settings WHERE key = ?`, keyCheckSetting).Scan(&sealed); err != nil {
+		t.Fatal(err)
+	}
+	check, err := db.sealer.open(sealed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return check
+}
+
 func TestALostKeyIsForgottenOnRequest(t *testing.T) {
 	ctx := context.Background()
 	for _, lost := range []string{"missing", "wrong", "damaged"} {
