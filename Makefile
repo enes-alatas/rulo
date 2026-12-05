@@ -247,6 +247,7 @@ workflow-lint:
 	bash scripts/spool-backup-test.sh
 	bash scripts/langfuse-setup-test.sh
 	bash scripts/release-smoke-test.sh
+	bash scripts/bridge-measure-test.sh
 	bash scripts/gh-body-guard-test.sh
 	bash scripts/fleet-mention-test.sh
 	bash scripts/issue-rewrite-test.sh
