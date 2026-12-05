@@ -90,7 +90,7 @@ func (proxy *Proxy) connect(w http.ResponseWriter, r *http.Request) {
 	upstream, err := proxy.dialer()("tcp", net.JoinHostPort(host, port))
 	if err != nil {
 		proxy.log.Warn("egress dial failed", "host", host, "err", err)
-		http.Error(w, "spool-egress: cannot reach "+host, http.StatusBadGateway)
+		http.Error(w, "rulo-egress: cannot reach "+host, http.StatusBadGateway)
 		return
 	}
 	defer func() { _ = upstream.Close() }()
@@ -98,13 +98,13 @@ func (proxy *Proxy) connect(w http.ResponseWriter, r *http.Request) {
 	hj, ok := w.(http.Hijacker)
 	if !ok {
 		proxy.log.Error("egress hijack unsupported", "host", host)
-		http.Error(w, "spool-egress: tunnel unsupported", http.StatusInternalServerError)
+		http.Error(w, "rulo-egress: tunnel unsupported", http.StatusInternalServerError)
 		return
 	}
 	client, buffered, err := hj.Hijack()
 	if err != nil {
 		proxy.log.Error("egress hijack failed", "host", host, "err", err)
-		http.Error(w, "spool-egress: tunnel unsupported", http.StatusInternalServerError)
+		http.Error(w, "rulo-egress: tunnel unsupported", http.StatusInternalServerError)
 		return
 	}
 	defer func() { _ = client.Close() }()
@@ -135,7 +135,7 @@ func (proxy *Proxy) connect(w http.ResponseWriter, r *http.Request) {
 // (`GET http://host/path`) when it is talking to a proxy.
 func (proxy *Proxy) forward(w http.ResponseWriter, r *http.Request) {
 	if !r.URL.IsAbs() || r.URL.Host == "" {
-		http.Error(w, "spool-egress: this is a proxy; use an absolute URL or CONNECT", http.StatusBadRequest)
+		http.Error(w, "rulo-egress: this is a proxy; use an absolute URL or CONNECT", http.StatusBadRequest)
 		return
 	}
 	host, port, err := splitHostPort(r.URL.Host, "80")
@@ -151,7 +151,7 @@ func (proxy *Proxy) forward(w http.ResponseWriter, r *http.Request) {
 	resp, err := proxy.transport().RoundTrip(outbound)
 	if err != nil {
 		proxy.log.Warn("egress request failed", "host", host, "err", err)
-		http.Error(w, "spool-egress: cannot reach "+host, http.StatusBadGateway)
+		http.Error(w, "rulo-egress: cannot reach "+host, http.StatusBadGateway)
 		return
 	}
 	defer resp.Body.Close()
@@ -172,12 +172,12 @@ func (proxy *Proxy) forward(w http.ResponseWriter, r *http.Request) {
 // up (ADR-0028).
 func (proxy *Proxy) refuse(w http.ResponseWriter, r *http.Request, host, port string, parseErr error) {
 	if parseErr != nil {
-		http.Error(w, "spool-egress: unreadable target", http.StatusBadRequest)
+		http.Error(w, "rulo-egress: unreadable target", http.StatusBadRequest)
 		return
 	}
 	proxy.log.Warn("egress refused", "host", host, "port", port, "method", r.Method)
 	http.Error(w, fmt.Sprintf(
-		"spool-egress: %s:%s is not on this workstation's egress allowlist, so the request was refused "+
+		"rulo-egress: %s:%s is not on this workstation's egress allowlist, so the request was refused "+
 			"(ADR-0028). The allowlist names hosts and ports, so an allowed host on another port is refused too. "+
 			"Ask the operator to add it if the work needs it.", host, port),
 		http.StatusForbidden)

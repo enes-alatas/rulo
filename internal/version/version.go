@@ -10,6 +10,7 @@
 package version
 
 import (
+	"path/filepath"
 	"runtime"
 	"runtime/debug"
 	"strings"
@@ -83,6 +84,26 @@ func resolve(version, commit, builtAt string, bi *debug.BuildInfo, ok bool) Info
 
 // String is the --version line under the product's name, rulo.
 func (info Info) String() string { return info.Line("rulo") }
+
+// Command is the name a message tells the operator to type: Name, or rulo
+// for a build that was never told how it was run.
+func (info Info) Command() string {
+	if info.Name == "" {
+		return "rulo"
+	}
+	return info.Name
+}
+
+// HelperName is the name a helper binary run as arg0 answers to in its own
+// messages: spool-<helper> when that is its file name, so a host upgraded
+// from v0.9 names the file it has, and rulo-<helper> for any other name
+// (ADR-0074). Like Name, it is never the file name itself.
+func HelperName(arg0, helper string) string {
+	if filepath.Base(arg0) == "spool-"+helper {
+		return "spool-" + helper // until 1.1 (ADR-0074)
+	}
+	return "rulo-" + helper
+}
 
 // Line is the --version line for a binary run as name: everything on one
 // line, in the order a human reads it — which build, from what, when, with

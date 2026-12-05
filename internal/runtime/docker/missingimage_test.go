@@ -31,22 +31,29 @@ func missingImageDocker(t *testing.T, missing string) string {
 // A wake whose workstation or egress image is not on the host says which
 // image and how to put it there, not Docker's bare "No such image": the
 // hub never pulls one (ADR-0052, #766). Spool's own images come from
-// `spool images` or `make image`; a loop's own image (ADR-0017) comes from
-// neither, so its message must not send the operator there.
+// `rulo images` or `make image`, under the name the hub was run as, so a
+// host upgraded from v0.9 is told `spool images`, the command it has; a
+// loop's own image (ADR-0017) comes from neither, so its message must not
+// send the operator there.
 func TestEnsureNamesTheRemedyForAMissingImage(t *testing.T) {
-	spoolImage := []string{"never pulls", "spool images", "make image"}
+	ruloImage := []string{"never pulls", "`rulo images`", "make image"}
+	spoolImage := []string{"never pulls", "`spool images`", "make image"}
 	for _, tc := range []struct {
 		name, missing string
 		options       Options
 		spec          runtime.Spec
 		says, refuses []string
 	}{
-		{"workstation", "spool-workstation", Options{DefaultImage: "spool-workstation"}, runtime.Spec{},
-			spoolImage, nil},
-		{"egress", "spool-egress", Options{DefaultImage: "spool-workstation", EgressImage: "spool-egress"}, runtime.Spec{},
-			spoolImage, nil},
-		{"loop's own image", "my-workstation", Options{DefaultImage: "spool-workstation"}, runtime.Spec{Image: "my-workstation"},
-			loopsOwnImage, []string{"spool images", "make image"}},
+		{"workstation", "rulo-workstation", Options{DefaultImage: "rulo-workstation"}, runtime.Spec{},
+			ruloImage, []string{"spool images"}},
+		{"egress", "rulo-egress", Options{DefaultImage: "rulo-workstation", EgressImage: "rulo-egress"}, runtime.Spec{},
+			ruloImage, []string{"spool images"}},
+		{"workstation run as spool", "spool-workstation", Options{DefaultImage: "spool-workstation", RunName: "spool"}, runtime.Spec{},
+			spoolImage, []string{"rulo images"}},
+		{"egress run as spool", "spool-egress", Options{DefaultImage: "spool-workstation", EgressImage: "spool-egress", RunName: "spool"}, runtime.Spec{},
+			spoolImage, []string{"rulo images"}},
+		{"loop's own image", "my-workstation", Options{DefaultImage: "rulo-workstation"}, runtime.Spec{Image: "my-workstation"},
+			loopsOwnImage, []string{"rulo images", "spool images", "make image"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			tc.options.Bin = missingImageDocker(t, tc.missing)
@@ -81,7 +88,7 @@ func assertRemedy(t *testing.T, err error, image string, says, refuses []string)
 
 func TestWithImageRemedyPassesOtherErrorsThrough(t *testing.T) {
 	other := &cliError{subcommand: "run", exitCode: 125, stderr: "docker: Error response from daemon: network spool-egress not found."}
-	if err := withImageRemedy(other, "spool-workstation", false); err != other {
+	if err := withImageRemedy(other, "spool-workstation", false, "rulo"); err != other {
 		t.Fatalf("withImageRemedy rewrote %v into %v", other, err)
 	}
 }

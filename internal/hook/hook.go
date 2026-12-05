@@ -29,11 +29,13 @@ const Refused = 2
 // Run reads one call from stdin and returns the exit status for it, writing
 // the reason for a refusal to stderr. Input it cannot read is let through:
 // a hook that blocked every call it misread would stop the loop over a
-// format change, and the rules are a guard, not the gate.
-func Run(stdin io.Reader, stderr io.Writer) int {
+// format change, and the rules are a guard, not the gate. name is what the
+// hook calls itself on stderr: the name it was run as, rulo-hook or
+// spool-hook (version.HelperName).
+func Run(name string, stdin io.Reader, stderr io.Writer) int {
 	var call Call
 	if err := json.NewDecoder(stdin).Decode(&call); err != nil {
-		fmt.Fprintf(stderr, "spool-hook: unreadable call, let through: %v\n", err)
+		fmt.Fprintf(stderr, "%s: unreadable call, let through: %v\n", name, err)
 		return 0
 	}
 	reason := Check(call)

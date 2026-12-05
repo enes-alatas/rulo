@@ -1050,7 +1050,7 @@ func TestUpgradeBacksUpTheDataAloneAndSaysEachStep(t *testing.T) {
 		}
 		last = at
 	}
-	if !strings.Contains(out.String(), "spool upgrade [0s]: ") {
+	if !strings.Contains(out.String(), "rulo upgrade [0s]: ") {
 		t.Errorf("the steps carry no elapsed time:\n%s", out)
 	}
 }

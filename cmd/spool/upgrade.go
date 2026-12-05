@@ -241,7 +241,7 @@ func httpsOnly(req *http.Request, via []*http.Request) error {
 func upgradeCommand(args []string, stdout, stderr io.Writer) int {
 	up := newUpgrader(stdout)
 	up.attention = colourTerminal(stdout)
-	fs := flag.NewFlagSet("spool upgrade", flag.ContinueOnError)
+	fs := flag.NewFlagSet(runName()+" upgrade", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.StringVar(&up.unitName, "unit", "", "the systemd unit that runs the hub (default rulo, or spool when only it is installed)")
 	fs.StringVar(&up.fromSource, "from-source", "", "build the target in this checkout, as its owner, rather than download a release")
@@ -252,7 +252,7 @@ func upgradeCommand(args []string, stdout, stderr io.Writer) int {
 	fs.StringVar(&up.dataDir, "data-dir", up.dataDir, "with --no-unit: the hub's data directory")
 	fs.StringVar(&up.listen, "listen", up.listen, "with --no-unit: the hub's address, when it isn't running to say")
 	fs.Usage = func() {
-		fmt.Fprintln(stderr, "usage: sudo spool upgrade [vX.Y.Z | main] [flags]\n       spool upgrade --no-unit [--data-dir DIR] [vX.Y.Z | main] [flags]\n\nUpgrades the hub the unit runs, or with --no-unit one started by hand: no target is the latest release (ADR-0057).")
+		fmt.Fprintf(stderr, "usage: sudo %[1]s upgrade [vX.Y.Z | main] [flags]\n       %[1]s upgrade --no-unit [--data-dir DIR] [vX.Y.Z | main] [flags]\n\nUpgrades the hub the unit runs, or with --no-unit one started by hand: no target is the latest release (ADR-0057).\n", runName())
 		fs.PrintDefaults()
 	}
 	// the target may come before the flags or after them
@@ -268,7 +268,7 @@ func upgradeCommand(args []string, stdout, stderr io.Writer) int {
 		args = fs.Args()[1:]
 	}
 	if len(positional) > 1 {
-		fmt.Fprintf(stderr, "spool upgrade: one target at most, got %q\n", positional)
+		fmt.Fprintf(stderr, "%s upgrade: one target at most, got %q\n", runName(), positional)
 		return 2
 	}
 	if len(positional) == 1 {
@@ -282,16 +282,16 @@ func upgradeCommand(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	if up.noUnit && set["unit"] {
-		fmt.Fprintln(stderr, "spool upgrade: --unit names a systemd unit, and --no-unit has none")
+		fmt.Fprintln(stderr, runName()+" upgrade: --unit names a systemd unit, and --no-unit has none")
 		return 2
 	}
 	if !up.noUnit && (set["data-dir"] || set["listen"]) {
-		fmt.Fprintln(stderr, "spool upgrade: --data-dir and --listen are for --no-unit; a unit's own are read from it")
+		fmt.Fprintln(stderr, runName()+" upgrade: --data-dir and --listen are for --no-unit; a unit's own are read from it")
 		return 2
 	}
 	up.backupDirSet = set["backup-dir"]
 	if err := up.run(context.Background()); err != nil {
-		fmt.Fprintf(stderr, "spool upgrade: %v\n", err)
+		fmt.Fprintf(stderr, "%s upgrade: %v\n", runName(), err)
 		return 1
 	}
 	return 0
@@ -329,13 +329,13 @@ func (up *upgrader) step(format string, args ...any) {
 	if !up.began.IsZero() {
 		elapsed = time.Since(up.began).Round(time.Second)
 	}
-	up.printf("spool upgrade [%s]: "+format, append([]any{elapsed}, args...)...)
+	up.printf("%s upgrade [%s]: "+format, append([]any{runName(), elapsed}, args...)...)
 }
 
 func (up *upgrader) run(ctx context.Context) error {
 	up.began = time.Now()
 	if up.euid() != 0 && !up.dryRun && !up.noUnit {
-		return errors.New("run it as root (sudo spool upgrade): it stops the unit, installs the binary and runs the backup")
+		return fmt.Errorf("run it as root (sudo %s upgrade): it stops the unit, installs the binary and runs the backup", runName())
 	}
 	p, err := up.resolve(ctx)
 	if err != nil {
@@ -501,10 +501,10 @@ func (up *upgrader) printPlan(p plan) {
 		if len(u.Start) > 0 {
 			running = "running: " + u.startCommand()
 		}
-		up.printf("spool upgrade: plan for the hub with no unit on %s (dry run; nothing changes)", u.DataDir)
+		up.printf("%s upgrade: plan for the hub with no unit on %s (dry run; nothing changes)", runName(), u.DataDir)
 		up.printf("  hub         %s", running)
 	} else {
-		up.printf("spool upgrade: plan for unit %s (dry run; nothing changes)", u.Name)
+		up.printf("%s upgrade: plan for unit %s (dry run; nothing changes)", runName(), u.Name)
 	}
 	up.printf("  binary      %s  (hook %s, github helper %s)", u.Bin, u.HookBin, u.GitHubBin)
 	up.printf("  data        %s", u.DataDir)
@@ -557,7 +557,7 @@ func (up *upgrader) printPlan(p plan) {
 	steps = append(steps,
 		up.backupPath+" --data-dir "+u.DataDir+" --out "+up.backupDir+" --no-volumes (the upgrade changes no workstation volume)"+up.scriptsAs(u),
 		"keep "+u.Bin+", "+u.HookBin+" and "+u.GitHubBin+" as *.previous, those there are",
-		"install the new build there"+map[bool]string{true: " (the build is the install: " + map[bool]string{true: "the hub", false: "the unit"}[u.Manual] + " runs the checkout's bin/spool)", false: ""}[p.buildIsInstall],
+		"install the new build there"+map[bool]string{true: " (the build is the install: " + map[bool]string{true: "the hub", false: "the unit"}[u.Manual] + " runs the checkout's bin/" + checkoutBuild(p.checkout) + ")", false: ""}[p.buildIsInstall],
 		u.startWhat(),
 		"wait up to "+wait.String()+" for /api/health and /api/version at the target; else roll back the binary, the images and the data directory",
 	)
@@ -769,7 +769,7 @@ func (up *upgrader) runSteps(steps []rollbackStep) error {
 		up.step("rollback: %s", step.what)
 		if err := step.do(); err != nil {
 			up.step("rollback stopped at %q: %v", step.what, err)
-			up.printf("spool upgrade: left to do by hand, in order (%s):", docsRollingBack)
+			up.printf("%s upgrade: left to do by hand, in order (%s):", runName(), docsRollingBack)
 			for _, left := range steps[i:] {
 				up.printf("  - %s", left.what)
 			}
@@ -1160,7 +1160,7 @@ func (up *upgrader) check(ctx context.Context, p plan, cand candidate) error {
 
 	listed, err := ask("migrations")
 	if err != nil {
-		return fmt.Errorf("the new build lists no migrations, so it predates spool upgrade; upgrade to it by hand (%s): %w", docsByHand, err)
+		return fmt.Errorf("the new build lists no migrations, so it predates %s upgrade; upgrade to it by hand (%s): %w", runName(), docsByHand, err)
 	}
 	carries, err := parseMigrations(listed)
 	if err != nil {

@@ -170,7 +170,7 @@ func TestRunExitsTwoWithTheReason(t *testing.T) {
 		"tool_name": "Bash", "tool_input": map[string]string{"command": "git stash pop"},
 	})
 	var stderr bytes.Buffer
-	if code := Run(bytes.NewReader(payload), &stderr); code != Refused {
+	if code := Run("rulo-hook", bytes.NewReader(payload), &stderr); code != Refused {
 		t.Fatalf("exit %d, want %d", code, Refused)
 	}
 	reason := stderr.String()
@@ -180,7 +180,7 @@ func TestRunExitsTwoWithTheReason(t *testing.T) {
 
 	stderr.Reset()
 	allowed, _ := json.Marshal(map[string]any{"tool_name": "Bash", "tool_input": map[string]string{"command": "git status"}})
-	if code := Run(bytes.NewReader(allowed), &stderr); code != 0 || stderr.Len() != 0 {
+	if code := Run("rulo-hook", bytes.NewReader(allowed), &stderr); code != 0 || stderr.Len() != 0 {
 		t.Fatalf("an allowed call: exit %d, stderr %q", code, stderr.String())
 	}
 }
@@ -189,7 +189,10 @@ func TestRunExitsTwoWithTheReason(t *testing.T) {
 // tool call a loop makes.
 func TestUnreadableInputIsLetThrough(t *testing.T) {
 	var stderr bytes.Buffer
-	if code := Run(strings.NewReader("not json"), &stderr); code != 0 {
+	if code := Run("spool-hook", strings.NewReader("not json"), &stderr); code != 0 {
 		t.Fatalf("exit %d for unreadable input, want 0", code)
+	}
+	if !strings.HasPrefix(stderr.String(), "spool-hook: unreadable call") {
+		t.Errorf("stderr = %q, want it to name the hook as it was run", stderr.String())
 	}
 }

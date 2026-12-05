@@ -178,7 +178,7 @@ func TestEnsureNamesTheRemedyForAMissingImageOnARealDaemon(t *testing.T) {
 	if err == nil {
 		t.Fatal("Ensure succeeded without the image")
 	}
-	assertRemedy(t, err, spec.Image, loopsOwnImage, []string{"spool images", "make image"})
+	assertRemedy(t, err, spec.Image, loopsOwnImage, []string{"rulo images", "spool images", "make image"})
 }
 
 func TestEnsureIdempotentAndRestartsStopped(t *testing.T) {

@@ -48,7 +48,7 @@ func (up *upgrader) download(ctx context.Context, p plan) (candidate, error) {
 	for _, try := range []string{newName, oldName} {
 		prog, name = try, try+"_"+tag+"_"+up.platform
 		archive = filepath.Join(dir, name+".tar.gz")
-		up.printf("spool upgrade: downloading %s", base+name+".tar.gz")
+		up.printf("%s upgrade: downloading %s", runName(), base+name+".tar.gz")
 		err = up.fetch(ctx, base+name+".tar.gz", archive, maxArchive)
 		if !errors.Is(err, errNoAsset) {
 			break
@@ -177,7 +177,7 @@ func (up *upgrader) attest(ctx context.Context, archive string) error {
 		if up.requireAttestation {
 			return fmt.Errorf("the release's attestation can't be checked (%s), and --require-attestation asks for it. Fix: %s", why, fix)
 		}
-		up.printf("spool upgrade: warning: the release's attestation is unchecked (%s). The checksum catches a broken download, not a swapped release. Fix: %s", why, fix)
+		up.printf("%s upgrade: warning: the release's attestation is unchecked (%s). The checksum catches a broken download, not a swapped release. Fix: %s", runName(), why, fix)
 		return nil
 	}
 	gh, err := up.lookGh()
@@ -194,7 +194,7 @@ func (up *upgrader) attest(ctx context.Context, archive string) error {
 	if !up.asSelf() {
 		operator := up.getenv("SUDO_USER")
 		if operator == "" || operator == "root" {
-			return unchecked("no SUDO_USER to run gh as", "run it as `sudo spool upgrade` from your own account")
+			return unchecked("no SUDO_USER to run gh as", "run it as `sudo "+runName()+" upgrade` from your own account")
 		}
 		account, err := user.Lookup(operator)
 		if err != nil {
@@ -236,7 +236,7 @@ func (up *upgrader) attest(ctx context.Context, archive string) error {
 	if err != nil {
 		return fmt.Errorf("refusing the release: its attestation doesn't verify as %s: %w", strings.Join(attestedRepos, " or "), err)
 	}
-	up.printf("spool upgrade: the release's attestation verifies")
+	up.printf("%s upgrade: the release's attestation verifies", runName())
 	return nil
 }
 

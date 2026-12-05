@@ -93,6 +93,13 @@ func main() {
 		os.Exit(migrationsCommand(os.Args[2:], os.Stdout, os.Stderr))
 	}
 
+	// --help names the command as it was run, never the file: the flag
+	// package's own header prints os.Args[0] whatever the set is called.
+	flag.CommandLine.Init(runName(), flag.ExitOnError)
+	flag.Usage = func() {
+		fmt.Fprintf(flag.CommandLine.Output(), "Usage of %s:\n", runName())
+		flag.PrintDefaults()
+	}
 	listen := flag.String("listen", "127.0.0.1:8080", "address to serve the operator's API/UI on; never reachable from a workstation")
 	mcpListen := flag.String("mcp-listen", "", "address to serve the loop-facing /mcp endpoint on; the one port of this machine a workstation may reach (#238). Unset: the docker bridge's gateway when it is an address of this machine, else loopback, on --mcp-port (#475)")
 	mcpPortFlag := flag.String("mcp-port", "8081", "port of the loop listener when --mcp-listen is unset")
@@ -101,9 +108,9 @@ func main() {
 	defaultDir, defaultDirNote := datadir.Default()
 	dataDir := flag.String("data-dir", defaultDir, "directory for the database, loop homes and worktrees; unset: ~/.rulo, or ~/.spool when only that one exists")
 	claudeBin := flag.String("claude-bin", "claude", "path to the claude binary (bare runtime)")
-	hookBin := flag.String("hook-bin", "", "path to spool-hook, the PreToolUse hook bare loops run (ADR-0042); unset: spool-hook next to this binary")
+	hookBin := flag.String("hook-bin", "", "path to "+runName()+"-hook, the PreToolUse hook bare loops run (ADR-0042); unset: the hook next to this binary, under either name")
 	langfuseEnv := flag.String("langfuse-env", "", "the hub's Langfuse file, which scripts/langfuse-setup.sh writes: read at start, it turns traces on with its keys, and its absence turns traces it set off (ADR-0064, #1388); unset: docker/langfuse/hub.env in the checkout this binary's bin/ is in")
-	githubBin := flag.String("github-bin", "", "path to spool-github, the helper that hands a bare loop's git and gh its github-app token (#1054); unset: spool-github next to this binary")
+	githubBin := flag.String("github-bin", "", "path to "+runName()+"-github, the helper that hands a bare loop's git and gh its github-app token (#1054); unset: the helper next to this binary, under either name")
 	runtimeChoice := flag.String("runtime", "auto", "default runtime for new loops: auto (docker when the daemon is reachable), docker, or bare")
 	allowBare := flag.Bool("allow-bare", false, "let the control room create uncontained bare loops on a hub whose default is docker; implied by --runtime bare (ADR-0017)")
 	workstationImage := flag.String("workstation-image", workstationImageFor(runName()), "default image for docker workstations; unset: the one named for the name the hub is run as, or the other name's where only that one is built")
@@ -140,7 +147,7 @@ func main() {
 	// fix for the class, and it has to be here — ahead of every line that
 	// opens a directory, binds a port or mints a credential.
 	if flag.NArg() > 0 {
-		usageError("unknown argument %q — spool takes flags, not subcommands", flag.Arg(0))
+		usageError("unknown argument %q — %s takes flags, not subcommands", flag.Arg(0), runName())
 	}
 	cloudAPI, err := claudeAPIBase(*cloudAPIFlag)
 	if err != nil {
@@ -258,6 +265,7 @@ func main() {
 		EgressImage:  *egressImage,
 		MCPPort:      mcpPort,
 		Hook:         docker.WorkstationHook,
+		RunName:      runAs,
 		HealthTTL:    healthCacheTTL(healthInterval),
 	})
 	hostRuntime := bare.New(*claudeBin)
@@ -265,13 +273,13 @@ func main() {
 	if hook := companionBin(*hookBin, "hook"); hook != "" {
 		hostRuntime.PinHook(hook)
 	} else {
-		log.Warn("spool-hook not found: bare loops run without the fleet-rule hook (ADR-0042)", "hook_bin", *hookBin)
+		log.Warn(runAs+"-hook not found: bare loops run without the fleet-rule hook (ADR-0042)", "hook_bin", *hookBin)
 	}
 	githubHelpers := map[string]loop.GitHubHelper{store.RuntimeDocker: {Path: docker.WorkstationGitHub}}
 	if helper := companionBin(*githubBin, "github"); helper == "" {
-		log.Warn("spool-github not found: a bare loop holding a github-app gets no token in its git and gh (#1054)", "github_bin", *githubBin)
+		log.Warn(runAs+"-github not found: a bare loop holding a github-app gets no token in its git and gh (#1054)", "github_bin", *githubBin)
 	} else if ghDir, err := githubLinkDir(*dataDir, helper); err != nil {
-		log.Warn("spool-github: a bare loop holding a github-app gets no token in its gh (#1054)", "err", err)
+		log.Warn(runAs+"-github: a bare loop holding a github-app gets no token in its gh (#1054)", "err", err)
 		githubHelpers[store.RuntimeBare] = loop.GitHubHelper{Path: helper}
 	} else {
 		githubHelpers[store.RuntimeBare] = loop.GitHubHelper{Path: helper, PATH: ghDir + string(os.PathListSeparator) + os.Getenv("PATH")}
@@ -284,7 +292,7 @@ func main() {
 	defaultRuntime, ver := selectDefaultRuntime(log, *runtimeChoice, runtimes)
 	switch {
 	case ver == "":
-		log.Warn("claude version unknown until the workstation image exists — run `make image`, or what `spool images` prints (#14)",
+		log.Warn("claude version unknown until the workstation image exists — run `make image`, or what `"+runAs+" images` prints (#14)",
 			"image", *workstationImage)
 	case !containsVersion(ver, claude.TestedVersion):
 		log.Warn("claude version differs from the one Rulo was verified against",
@@ -328,8 +336,8 @@ func main() {
 		// redaction and into files an operator shares; this is the one place
 		// the value is meant to be read by a person.
 		fmt.Printf("\nOperator token (this is the only time it is shown):\n\n    %s\n\n"+
-			"It is for scripts and the API; the control room signs in with a username and password.\n`spool token --data-dir %s` prints it again.\n\n",
-			operatorToken, *dataDir)
+			"It is for scripts and the API; the control room signs in with a username and password.\n`%s token --data-dir %s` prints it again.\n\n",
+			operatorToken, runName(), *dataDir)
 	}
 
 	dbPath := datadir.DBPath(*dataDir)
@@ -374,8 +382,8 @@ func main() {
 		os.Exit(1)
 	} else if password != "" {
 		fmt.Printf("\nUser %q, one-time password (this is the only time it is shown):\n\n    %s\n\n"+
-			"It must be changed at first sign-in. `spool user reset %s --data-dir %s` prints a new one.\n\n",
-			users.AdminName, password, users.AdminName, *dataDir)
+			"It must be changed at first sign-in. `%s user reset %s --data-dir %s` prints a new one.\n\n",
+			users.AdminName, password, runName(), users.AdminName, *dataDir)
 	}
 
 	// The operator's extra egress hosts (#542): --egress-allow seeds the
@@ -866,7 +874,7 @@ func serve(ctx context.Context, log *slog.Logger, listeners ...served) error {
 // needs it back, and a data directory with no token yet has had no first run
 // to print it.
 func printToken(args []string) {
-	fs := flag.NewFlagSet("token", flag.ExitOnError)
+	fs := flag.NewFlagSet(runName()+" token", flag.ExitOnError)
 	dataDir := fs.String("data-dir", defaultDataDir(), "directory holding the fleet whose token to print")
 	_ = fs.Parse(args)
 	// `spool token ~/.spool` reads as the obvious thing to type and means
@@ -1052,8 +1060,8 @@ func loopListenerReachable(ctx context.Context, dockerRuntime *docker.Runtime, b
 	if err != nil || !isLocalAddress(gateway) || bound.Equal(net.ParseIP(gateway)) {
 		return nil
 	}
-	return fmt.Errorf("docker workstations reach the loop listener over the docker bridge at %s, and --mcp-listen is bound to %s; start spool with --mcp-listen %s",
-		gateway, bound, net.JoinHostPort(gateway, mcpPort))
+	return fmt.Errorf("docker workstations reach the loop listener over the docker bridge at %s, and --mcp-listen is bound to %s; start %s with --mcp-listen %s",
+		gateway, bound, runName(), net.JoinHostPort(gateway, mcpPort))
 }
 
 // isLocalAddress reports whether an IP is one of this machine's interface
@@ -1390,13 +1398,14 @@ func healthCacheTTL(interval time.Duration) time.Duration {
 // the flag list lives, because someone who typed a subcommand is exactly who
 // does not know either.
 func usageError(format string, args ...any) {
-	fmt.Fprintf(os.Stderr, "spool: "+format+"\n\n", args...)
-	fmt.Fprint(os.Stderr, "usage: spool [flags]\n"+
-		"  or:  spool token [--data-dir dir]\n"+
-		"  or:  spool images\n"+
-		"  or:  spool user add|reset|list|remove [name] [--role role] [--data-dir dir]\n"+
-		"  or:  sudo spool upgrade [vX.Y.Z | main] [--dry-run] [--from-source checkout]\n\n"+
-		"`spool --help` lists the flags.\n")
+	name := runName()
+	fmt.Fprintf(os.Stderr, "%s: %s\n\n", name, fmt.Sprintf(format, args...))
+	fmt.Fprintf(os.Stderr, "usage: %[1]s [flags]\n"+
+		"  or:  %[1]s token [--data-dir dir]\n"+
+		"  or:  %[1]s images\n"+
+		"  or:  %[1]s user add|reset|list|remove [name] [--role role] [--data-dir dir]\n"+
+		"  or:  sudo %[1]s upgrade [vX.Y.Z | main] [--dry-run] [--from-source checkout]\n\n"+
+		"`%[1]s --help` lists the flags.\n", name)
 	os.Exit(2)
 }
 
