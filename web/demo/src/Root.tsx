@@ -1,13 +1,13 @@
 import { Composition } from 'remotion'
-import { SpoolDemo, DURATION, FPS, W, H } from './SpoolDemo'
+import { RuloDemo, DURATION, FPS, W, H } from './RuloDemo'
 import { CloudDemo, CLOUD_DURATION } from './CloudDemo'
 import { ImportDemo, IMPORT_DURATION } from './ImportDemo'
 
 export const Root = () => (
   <>
     <Composition
-      id="SpoolDemo"
-      component={SpoolDemo}
+      id="RuloDemo"
+      component={RuloDemo}
       durationInFrames={DURATION}
       fps={FPS}
       width={W}

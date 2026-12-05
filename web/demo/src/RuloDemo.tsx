@@ -18,7 +18,7 @@ import marks from '../public/marks.json'
 const { times } = marks
 
 // The control room's own tokens (web/src/styles.css), so the frame around
-// the footage reads as Spool rather than as a template. The faces are the
+// the footage reads as Rulo rather than as a template. The faces are the
 // ones fonts.ts loads and record.mjs pins in the footage.
 export const T = {
   canvas: '#050505',
@@ -261,25 +261,30 @@ export function Caption({
 }
 
 // The control room's wordmark (App.tsx .wordmark), drawn at any size: the
-// glyph, then "spool" in Nunito, lifted so the glyph's centre runs through the
-// middle of the lowercase letters.
+// glyph, then "rulo" in Nunito, in the topbar's proportions (styles.css
+// .wordmark, #1787). There the word is 20px beside a 30px glyph with a 6px
+// gap, on a 34px line lifted 0.03em; each scales with size here.
 export function Wordmark({ size = 23 }: { size?: number }) {
   return (
     <div
       style={{
         display: 'flex',
         alignItems: 'center',
-        gap: size * 0.43,
+        gap: size * 0.3,
         fontFamily: "'Nunito', sans-serif",
         fontSize: size,
-        letterSpacing: '0.01em',
+        letterSpacing: 0,
         color: T.text,
       }}
     >
       <div style={{ display: 'flex' }}>
-        <RuloGlyph size={size * 1.13} />
+        <RuloGlyph size={size * 1.5} />
       </div>
-      <span style={{ display: 'inline-block', transform: 'translateY(-0.065em)' }}>spool</span>
+      <span
+        style={{ display: 'inline-block', lineHeight: `${size * 1.7}px`, transform: 'translateY(-0.03em)' }}
+      >
+        rulo
+      </span>
     </div>
   )
 }
@@ -651,13 +656,13 @@ function Link() {
           {
             at: atLink(LK.sent + 0.8),
             who: '',
-            text: "Spool: this links your Telegram account to admin in the control room. admin will read your private conversations with this hub's loops, and you can message every one of them. Reply YES within 5 minutes to link, or ignore this to leave it unlinked.",
+            text: "Rulo: this links your Telegram account to admin in the control room. admin will read your private conversations with this hub's loops, and you can message every one of them. Reply YES within 5 minutes to link, or ignore this to leave it unlinked.",
           },
           { at: atLink(LK.yes - 0.6), who: 'you', me: true, text: 'YES' },
           {
             at: atLink(LK.yes + 0.2),
             who: '',
-            text: 'Spool: this account is now linked to admin in the control room, and can message every loop here.',
+            text: 'Rulo: this account is now linked to admin in the control room, and can message every loop here.',
           },
           { at: atLink(LK.again), who: 'you', me: true, text: 'hi scout' },
         ]}
@@ -820,7 +825,7 @@ function EndCard() {
           ))}
         </div>
         <div style={{ ...up(64), marginTop: 56, fontFamily: T.mono, fontSize: 22, color: T.ready }}>
-          github.com/enes-alatas/spool
+          rulo.sh
         </div>
       </AbsoluteFill>
     </Stage>
@@ -851,7 +856,7 @@ function FadeWrap({ len, children }: { len: number; children: ReactNode }) {
 
 const BEATS = [Pitch, Create, Link, TeamUp, TeamChannel, Report, EndCard]
 
-export const SpoolDemo = () => (
+export const RuloDemo = () => (
   <AbsoluteFill style={{ background: T.canvas }}>
     {BEATS.map((B, i) => (
       <Beat key={i} span={SPANS[i]}>
