@@ -1,4 +1,4 @@
-# Langfuse beside a Spool hub, as the optional `langfuse` profile (ADR-0064
+# Langfuse beside a Rulo hub, as the optional `langfuse` profile (ADR-0064
 # item 5, #1299). Every service is under the profile, so this file starts
 # nothing without it, and the hub runs unchanged with or without it.
 #
@@ -24,7 +24,12 @@
 #   - Sign-up is off; the org, the project, its key pair and the admin
 #     come from LANGFUSE_INIT_*.
 #   - Images are pinned by digest.
-name: spool-langfuse
+#   - The project, the org and the project in Langfuse are named by the env
+#     file: `rulo` since the rename. A file written before names none of
+#     them, so the defaults are the `spool` names its volumes and its
+#     traces already live under: renaming an install is an empty Langfuse,
+#     and a new org splits its keys from its traces (ADR-0074).
+name: ${LANGFUSE_COMPOSE_PROJECT:-spool-langfuse}
 
 x-langfuse-env: &langfuse-env
   NEXTAUTH_URL: ${LANGFUSE_URL:-http://localhost:3000}
@@ -98,8 +103,8 @@ services:
       # Next.js binds to, and that is its first network's address alone
       HOSTNAME: 0.0.0.0
       AUTH_DISABLE_SIGNUP: "true"
-      LANGFUSE_INIT_ORG_ID: spool
-      LANGFUSE_INIT_ORG_NAME: Spool
+      LANGFUSE_INIT_ORG_ID: ${LANGFUSE_INIT_ORG_ID:-spool}
+      LANGFUSE_INIT_ORG_NAME: ${LANGFUSE_INIT_ORG_NAME:-Spool}
       LANGFUSE_INIT_PROJECT_ID: ${LANGFUSE_INIT_PROJECT_ID:-spool}
       LANGFUSE_INIT_PROJECT_NAME: ${LANGFUSE_INIT_PROJECT_ID:-spool}
       LANGFUSE_INIT_PROJECT_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:?}
