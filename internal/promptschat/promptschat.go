@@ -159,7 +159,7 @@ func onPromptsChat(raw, what string) (*url.URL, error) {
 		return nil, refuse("That isn't a URL. Paste a %s's address on %s.", what, Host)
 	}
 	if !strings.EqualFold(parsed.Hostname(), Host) || parsed.Port() != "" || parsed.User != nil {
-		return nil, refuse("Spool reads %ss from %s only, not from %s.", what, Host, parsed.Host)
+		return nil, refuse("Rulo reads %ss from %s only, not from %s.", what, Host, parsed.Host)
 	}
 	if parsed.Scheme != "https" && parsed.Scheme != "http" {
 		return nil, refuse("Paste the %s's https address on %s.", what, Host)

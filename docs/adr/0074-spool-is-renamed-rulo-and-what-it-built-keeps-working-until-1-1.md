@@ -1,6 +1,6 @@
 # ADR-0074: Spool is renamed Rulo, and what it built keeps working until 1.1
 
-Date: 2026-12-03 · Status: accepted (the operator's decisions of 2026-12-03, recorded on epic #1785 and issue #1786) · Amended: 2026-12-03; 2026-12-04 (§3.4, the egress binary keeps its path until 1.1 and the aux home is renamed outright, #1793); 2026-12-04 (§3.4, a default image falls back to the other name's when only that one is on the host, #1817); 2026-12-04 (§2, `/api/version` names the run name, #1821); 2026-12-04 (§3.4 and D3, how the wall is named and a home is moved, #1808); 2026-12-04 (D3, when the hub joins Langfuse to the new wall, #1809); 2026-12-04 (D3, what the upgrade removes of a moved loop's old state, #1831) · Relates to: ADR-0028, ADR-0048, ADR-0052, ADR-0056, ADR-0057, ADR-0061, ADR-0064, ADR-0073
+Date: 2026-12-03 · Status: accepted (the operator's decisions of 2026-12-03, recorded on epic #1785 and issue #1786) · Amended: 2026-12-03; 2026-12-04 (§3.4, the egress binary keeps its path until 1.1 and the aux home is renamed outright, #1793); 2026-12-04 (§3.4, a default image falls back to the other name's when only that one is on the host, #1817); 2026-12-04 (§2, `/api/version` names the run name, #1821); 2026-12-04 (§3.4 and D3, how the wall is named and a home is moved, #1808); 2026-12-04 (D3, when the hub joins Langfuse to the new wall, #1809); 2026-12-04 (D3, what the upgrade removes of a moved loop's old state, #1831); 2026-12-05 (§3.5, the hub's other messages that name the product, #1840) · Relates to: ADR-0028, ADR-0048, ADR-0052, ADR-0056, ADR-0057, ADR-0061, ADR-0064, ADR-0073
 
 ## Context
 
@@ -343,6 +343,22 @@ for.
 | Prompt and envelope text ("managed by Spool", "the Spool web UI", "You run on Spool %s", `CloudCheckMessage`) | `internal/loop/prompt.go` | loop history | **N**: a `feat` that updates the tier-2 fixtures (CONVENTIONS). |
 | Event type `spool` in `events` | `actor.go`, `health.go`, `route/router.go`, `surface/outbound`; read by `web/src/timeline.ts` | db (history) | **R, for good** (D6): new events are written `rulo`, and the timeline and every reader accept both, because stored history keeps `spool`. It is not shown as a word. |
 | OTEL resource attributes `spool.loop.id`, `spool.loop.name` | `internal/loop/langfuse.go`, `internal/egress/stamp.go`, `relay.go`; read by `internal/figures/langfuse.go` | external (every stored trace), egress image | **R**: stamp the new keys. Figures read either key, because past traces keep the old one. **The relay strips a loop-supplied attribute under both prefixes for good**, or a loop could stamp a trace as another loop under the old prefix (ADR-0064). |
+
+**Amendment (2026-12-05, #1840):** the inventory missed the hub's other
+messages that name the product to a loop, an operator or a chat. Each is
+**N**: it says Rulo from the change on, and nothing matches on its words
+but tests, which move with it.
+
+| Name | Where | Held by | Fate |
+|---|---|---|---|
+| A hook's refusal, "Refused by Spool: <reason>" | `internal/hook/hook.go` | loop history | **N**: "Refused by Rulo: <reason>". |
+| The `send_message` destination description ("the Spool web UI") | `internal/httpapi/mcp.go` | loop (the tool list a session reads) | **N**: the prompt's own sentence, changed with it (#1795). |
+| A turn's failed-hub-server detail, "its Spool MCP server" | `internal/loop/actor.go`; mirrored in `web/src/workstation.test.ts` | db (the loop's last detail) | **N**. |
+| Settings → Egress's gateway reason, "reach Spool on this one port" | `internal/httpapi/egress.go` | hub | **N**. |
+| prompts.chat refusals ("Spool reads …", "Spool imports a team of at most …") | `internal/promptschat` | hub | **N**. |
+| The ignore file an imported skill gets, "installed by Spool" | `internal/httpapi/skills.go` | loop workspaces | **N**: new installs; a file already written keeps its comment, which nothing reads. |
+| Cloud sign-in's Keychain error, "which Spool doesn't read or remove" | `cmd/spool/cloudsignin.go` | host | **N**. |
+| The version warning, "the one Spool was verified against" | `cmd/spool/main.go` | host log | **N**. |
 
 #### 3.6 A cloud loop
 

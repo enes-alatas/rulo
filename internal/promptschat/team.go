@@ -103,7 +103,7 @@ func ImportTeam(ctx context.Context, fetcher Fetcher, raw string, loopTaken, cha
 		return Team{}, refuse("That page on %s isn't a team: it has no members.", Host)
 	}
 	if len(read.Members) > maxMembers {
-		return Team{}, refuse("That team has %d bots; Spool imports a team of at most %d.", len(read.Members), maxMembers)
+		return Team{}, refuse("That team has %d bots; Rulo imports a team of at most %d.", len(read.Members), maxMembers)
 	}
 
 	made := Team{

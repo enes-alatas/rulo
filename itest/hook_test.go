@@ -32,7 +32,7 @@ func TestTheHookRefusesASharedStateCommand(t *testing.T) {
 
 	s.message("stasher", "put your work back")
 	blocked := s.waitTurn("stasher", firstTurnWait, func(tr turn) bool { return tr.Trigger == "message" })
-	if !strings.HasPrefix(blocked.ResultText, "blocked: Refused by Spool: ") || !strings.Contains(blocked.ResultText, "stash") {
+	if !strings.HasPrefix(blocked.ResultText, "blocked: Refused by Rulo: ") || !strings.Contains(blocked.ResultText, "stash") {
 		t.Fatalf("git stash pop was not refused with a reason: %q", blocked.ResultText)
 	}
 
@@ -55,7 +55,7 @@ func dockerHookRefusesASharedStateCommand(t *testing.T) {
 	blocked := s.waitTurn("wsstash", 90*time.Second, func(tr turn) bool {
 		return tr.Trigger == "message" && strings.HasPrefix(tr.ResultText, "blocked: ")
 	})
-	if !strings.Contains(blocked.ResultText, "Refused by Spool: pkill") {
+	if !strings.Contains(blocked.ResultText, "Refused by Rulo: pkill") {
 		t.Fatalf("pkill -f was not refused with a reason: %q", blocked.ResultText)
 	}
 }
@@ -78,7 +78,7 @@ func TestTheHookRefusesACredentialHandedToGh(t *testing.T) {
 
 	s.message("leaker", "say it was rotated")
 	blocked := s.waitTurn("leaker", 30*time.Second, func(tr turn) bool { return tr.Trigger == "message" })
-	if !strings.HasPrefix(blocked.ResultText, "blocked: Refused by Spool: ") || !strings.Contains(blocked.ResultText, "github-token") {
+	if !strings.HasPrefix(blocked.ResultText, "blocked: Refused by Rulo: ") || !strings.Contains(blocked.ResultText, "github-token") {
 		t.Fatalf("a body file carrying a token was not refused with a reason: %q", blocked.ResultText)
 	}
 
@@ -100,7 +100,7 @@ func TestTheHookRefusesAKillByName(t *testing.T) {
 
 	s.message("byname", "stop the tests")
 	blocked := s.waitTurn("byname", firstTurnWait, func(tr turn) bool { return tr.Trigger == "message" })
-	if !strings.HasPrefix(blocked.ResultText, "blocked: Refused by Spool: ") || !strings.Contains(blocked.ResultText, "pgrep") {
+	if !strings.HasPrefix(blocked.ResultText, "blocked: Refused by Rulo: ") || !strings.Contains(blocked.ResultText, "pgrep") {
 		t.Fatalf("a kill by name was not refused with a reason: %q", blocked.ResultText)
 	}
 

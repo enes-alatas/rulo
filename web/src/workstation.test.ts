@@ -20,7 +20,7 @@ const refusedBare =
   'The Claude login was rejected (Failed to authenticate: OAuth session expired and could not be refreshed); log in again with claude on the host'
 // The hub_unreachable detail, as internal/loop/actor.go writes it.
 const mcpFailed =
-  "claude reported its Spool MCP server failed, so the loop cannot send anything: the workstation cannot reach the hub's loop listener, or the hub refused its token"
+  "claude reported its Rulo MCP server failed, so the loop cannot send anything: the workstation cannot reach the hub's loop listener, or the hub refused its token"
 const up = down('')
 up.workstation_up = true
 

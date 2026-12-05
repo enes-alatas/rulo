@@ -518,5 +518,5 @@ func keychainHint(err error, configDir string) error {
 	if hostOS != "darwin" || !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	return fmt.Errorf("%w; this claude may have stored the login in your login Keychain instead, as %q, which Spool doesn't read or remove", err, claude.KeychainItem(configDir))
+	return fmt.Errorf("%w; this claude may have stored the login in your login Keychain instead, as %q, which Rulo doesn't read or remove", err, claude.KeychainItem(configDir))
 }

@@ -137,5 +137,5 @@ func writeSkills(stage string, skills []promptschat.Skill) error {
 // folder, to keep the skill out of the git repo a loop works in (#1364).
 const (
 	skillIgnoreFile = ".gitignore"
-	skillIgnore     = "# installed by Spool from a prompts.chat import; kept out of git\n*\n"
+	skillIgnore     = "# installed by Rulo from a prompts.chat import; kept out of git\n*\n"
 )

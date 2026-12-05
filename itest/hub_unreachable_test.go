@@ -34,7 +34,7 @@ func TestALoopThatCannotReachTheHubIsDownAndItsWorkWaits(t *testing.T) {
 	if v.DownReason != "hub_unreachable" {
 		t.Fatalf("down_reason = %q, want hub_unreachable", v.DownReason)
 	}
-	for _, want := range []string{"Spool MCP server failed", "loop listener"} {
+	for _, want := range []string{"Rulo MCP server failed", "loop listener"} {
 		if !strings.Contains(v.WorkstationDetail, want) {
 			t.Fatalf("workstation_detail = %q, want it to carry %q", v.WorkstationDetail, want)
 		}
@@ -59,7 +59,7 @@ func TestALoopThatCannotReachTheHubIsDownAndItsWorkWaits(t *testing.T) {
 	}
 	for _, tn := range s.turns("aster") {
 		// the turn is held, saying why, rather than run (#1096)
-		if !tn.IsError || !strings.Contains(tn.ResultText, "Spool MCP server") {
+		if !tn.IsError || !strings.Contains(tn.ResultText, "Rulo MCP server") {
 			t.Fatalf("a turn ran without the hub's tools: %+v", tn)
 		}
 	}
@@ -127,7 +127,7 @@ func TestAHeldFirstSpawnBeginsAnotherSessionRatherThanResumingIt(t *testing.T) {
 		}
 	}
 	for _, tn := range hub.turns("aster") {
-		if !tn.IsError || !strings.Contains(tn.ResultText, "Spool MCP server") {
+		if !tn.IsError || !strings.Contains(tn.ResultText, "Rulo MCP server") {
 			t.Fatalf("a turn did not say it was held: %+v", tn)
 		}
 	}

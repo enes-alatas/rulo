@@ -40,7 +40,7 @@ func Run(stdin io.Reader, stderr io.Writer) int {
 	if reason == "" {
 		return 0
 	}
-	fmt.Fprintln(stderr, "Refused by Spool: "+reason)
+	fmt.Fprintln(stderr, "Refused by Rulo: "+reason)
 	return Refused
 }
 
