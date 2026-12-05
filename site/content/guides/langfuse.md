@@ -44,6 +44,16 @@ docker compose -f docker/langfuse/compose.yml \
     it from the hub's user: every bare loop runs as that user.
   - `docker/langfuse/hub.env`, the key pair alone, which the hub reads.
     Anyone with the key pair can read every trace.
+- **Names:** the compose project is `rulo-langfuse`, and the org and the
+  project in Langfuse are `rulo`. The env file names all three.
+  - **A Langfuse set up before the rename** keeps `spool-langfuse` and
+    `spool`, for good. Its env file names none of them, so compose falls
+    back to the old names. Renaming it would bring up an empty Langfuse,
+    since the volumes go by the project's name, and a new org would split
+    its keys from its traces.
+  - **Leave those lines alone:** don't add the new names to an old env
+    file. The hub reads figures from whichever project the key pair in
+    `hub.env` belongs to.
 - **A hub with a non-default proxy image:** its egress network is
   `rulo-egress-<image name>`, or `rulo-egress-<suffix>` for an image named
   `rulo-egress-<suffix>`. Pass it with `RULO_EGRESS_NETWORK=<name>` to the

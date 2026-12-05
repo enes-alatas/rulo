@@ -30,13 +30,15 @@ rm -f "$work/no-net.env"
 setup --out "$work/a.env" --hub-out "$work/a.hub" --admin-email ops@example.org 2>/dev/null
 check "writes the file 0600" '[ "$(stat -c %a "$work/a.env" 2>/dev/null || stat -f %Lp "$work/a.env")" = 600 ]'
 check "names the wall rulo-egress under the new variable" 'grep -qx "RULO_EGRESS_NETWORK=rulo-egress" "$work/a.env" && ! grep -q "^SPOOL_EGRESS_NETWORK=" "$work/a.env"'
-keys="RULO_EGRESS_NETWORK POSTGRES_PASSWORD CLICKHOUSE_PASSWORD MINIO_ROOT_PASSWORD REDIS_AUTH SALT ENCRYPTION_KEY NEXTAUTH_SECRET LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY LANGFUSE_ADMIN_EMAIL LANGFUSE_ADMIN_PASSWORD LANGFUSE_INIT_PROJECT_ID"
+keys="RULO_EGRESS_NETWORK POSTGRES_PASSWORD CLICKHOUSE_PASSWORD MINIO_ROOT_PASSWORD REDIS_AUTH SALT ENCRYPTION_KEY NEXTAUTH_SECRET LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY LANGFUSE_ADMIN_EMAIL LANGFUSE_ADMIN_PASSWORD LANGFUSE_COMPOSE_PROJECT LANGFUSE_INIT_ORG_ID LANGFUSE_INIT_ORG_NAME LANGFUSE_INIT_PROJECT_ID"
 check "sets every variable compose requires, none empty" \
 	'for k in $keys; do grep -Eq "^$k=.+" "$work/a.env" || exit 1; done'
 check "every \${VAR:?} in the compose file is set by the env file" \
 	'for k in $(grep -o "\${[A-Z_]*:?}" docker/langfuse/compose.yml | tr -d "\${}:?" | sort -u); do grep -q "^$k=" "$work/a.env" || { echo "missing $k"; exit 1; }; done'
 check "the key pair has Langfuse's prefixes" \
 	'grep -Eq "^LANGFUSE_PUBLIC_KEY=pk-lf-[0-9a-f]{32}$" "$work/a.env" && grep -Eq "^LANGFUSE_SECRET_KEY=sk-lf-[0-9a-f]{48}$" "$work/a.env"'
+check "names a new install for Rulo: the compose project, the org and the project (ADR-0074)" \
+	'grep -qx "LANGFUSE_COMPOSE_PROJECT=rulo-langfuse" "$work/a.env" && grep -qx "LANGFUSE_INIT_ORG_ID=rulo" "$work/a.env" && grep -qx "LANGFUSE_INIT_ORG_NAME=Rulo" "$work/a.env" && grep -qx "LANGFUSE_INIT_PROJECT_ID=rulo" "$work/a.env"'
 check "takes the admin email" 'grep -qx "LANGFUSE_ADMIN_EMAIL=ops@example.org" "$work/a.env"'
 check "writes the hub's file 0600" '[ "$(stat -c %a "$work/a.hub" 2>/dev/null || stat -f %Lp "$work/a.hub")" = 600 ]'
 check "the hub's file holds the key pair alone, the env file's" \
@@ -76,6 +78,11 @@ check "the datastores and the worker are on the internal langfuse network alone"
 	'[ "$(grep -c "^    networks: \[langfuse\]$" "$compose")" = 5 ] && sed -n "/^networks:/,\$p" "$compose" | grep -A1 "^  langfuse:" | grep -q "internal: true"'
 check "the egress network is external, named by the new variable, then the old, then rulo-egress" \
 	'sed -n "/^networks:/,\$p" "$compose" | grep -A3 "^  egress:" | grep -q "external: true" && grep -qF "name: \${RULO_EGRESS_NETWORK:-\${SPOOL_EGRESS_NETWORK:-rulo-egress}}" "$compose"'
+# An env file from before the rename names none of these, so compose's
+# defaults are the names its volumes and its traces live under, for good
+# (ADR-0074).
+check "a file without the names keeps an install's old ones" \
+	'grep -qxF "name: \${LANGFUSE_COMPOSE_PROJECT:-spool-langfuse}" "$compose" && grep -qF "LANGFUSE_INIT_ORG_ID: \${LANGFUSE_INIT_ORG_ID:-spool}" "$compose" && grep -qF "LANGFUSE_INIT_ORG_NAME: \${LANGFUSE_INIT_ORG_NAME:-Spool}" "$compose" && grep -qF "LANGFUSE_INIT_PROJECT_ID: \${LANGFUSE_INIT_PROJECT_ID:-spool}" "$compose"'
 check "no service names a loop network" '! grep -q "spool-egress-loop" "$compose"'
 
 if [ "$failures" -gt 0 ]; then

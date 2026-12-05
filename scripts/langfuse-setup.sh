@@ -70,7 +70,10 @@ LANGFUSE_PUBLIC_KEY=$public_key
 LANGFUSE_SECRET_KEY=$secret_key
 LANGFUSE_ADMIN_EMAIL=$email
 LANGFUSE_ADMIN_PASSWORD=$(hex 16)
-LANGFUSE_INIT_PROJECT_ID=spool
+LANGFUSE_COMPOSE_PROJECT=rulo-langfuse
+LANGFUSE_INIT_ORG_ID=rulo
+LANGFUSE_INIT_ORG_NAME=Rulo
+LANGFUSE_INIT_PROJECT_ID=rulo
 ENV
 cat >"$hub_tmp" <<ENV
 # Written by scripts/langfuse-setup.sh: what the hub reads at start
