@@ -88,9 +88,15 @@ else
 fi
 # No call path: the trace's Rulo frames stay in the run log.
 if grep -q 'internal/surface' "$work/bodies"; then
-	fail "a body names Spool's call path"
+	fail "a body names Rulo's call path"
 else
-	pass "no body names Spool's call path"
+	pass "no body names Rulo's call path"
+fi
+if [ "$(grep -cF 'Whether this makes Rulo exploitable' "$work/bodies")" = 4 ] &&
+	grep -qF 'govulncheck finds Rulo calling' "$work/bodies" && ! grep -q Spool "$work/bodies"; then
+	pass "every body names the product Rulo"
+else
+	fail "every body names the product Rulo: $(grep -n 'Spool\|exploitable\|finds .* calling' "$work/bodies")"
 fi
 
 # One issue as GitHub lists it: state, the advisory its marker names, who

@@ -163,8 +163,9 @@ step "a closed epic relabelled, with a feature's headings, nothing" "$(closed $n
 step "a closed epic still labelled a feature, nothing" "$(closed $new "$feat" epic "new feature")" 0 0 ""
 step "typed now, the flag comes off" "$(issue $new "$chore" chore needs-type)" 0 0 "$remove"
 step "a bug with no severity is flagged and told" "$(issue $new "$bug" bug)" 0 0 "$tell"
-if ! grep -qxF '<!-- spool:needs-headings -->' "$stub/note" || ! grep -qF -- '- label: severity:*' "$stub/note"; then
-	echo "FAIL the comment carries its marker and what is missing"
+if ! grep -qxF '<!-- spool:needs-headings -->' "$stub/note" || ! grep -qF -- '- label: severity:*' "$stub/note" ||
+	! grep -qxF '— Rulo maintainers' "$stub/note"; then
+	echo "FAIL the comment carries its marker, what is missing and the signature"
 	fails=$((fails + 1))
 elif grep -qF 'Observed behavior' "$stub/note"; then
 	echo "FAIL the comment names a heading that is there"

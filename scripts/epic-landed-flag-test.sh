@@ -60,8 +60,9 @@ unflag() { echo "issue edit $1 -R o/r --remove-label needs-closing"; }
 
 states 7 "closed${nl}closed"
 step "an epic whose children are all closed is flagged and told" "7 false" "" 0 0 "$(tell 7)"
-if ! grep -qxF '<!-- spool:needs-closing -->' "$stub/note" || ! grep -qF 'where the work landed' "$stub/note"; then
-	echo "FAIL the comment carries its marker and asks for the note"
+if ! grep -qxF '<!-- spool:needs-closing -->' "$stub/note" || ! grep -qF 'where the work landed' "$stub/note" ||
+	! grep -qxF '— Rulo maintainers' "$stub/note"; then
+	echo "FAIL the comment carries its marker, asks for the note and signs it"
 	fails=$((fails + 1))
 else
 	echo "ok   the comment says what to do"
