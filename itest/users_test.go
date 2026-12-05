@@ -74,9 +74,9 @@ func (s *server) signIn(name, password string) (string, meJSON) {
 	return "", meJSON{}
 }
 
-// spoolUser runs `spool user` against this hub's data directory while the
+// ruloUser runs `spool user` against this hub's data directory while the
 // hub runs, as an operator at the terminal would.
-func (s *server) spoolUser(args ...string) string {
+func (s *server) ruloUser(args ...string) string {
 	s.t.Helper()
 	out, err := exec.Command(filepath.Join(repoRoot(s.t), "bin", "rulo"),
 		append(append([]string{"user"}, args...), "--data-dir", s.dataDir)...).CombinedOutput()
@@ -145,7 +145,7 @@ func TestTheFirstStartsOneTimePasswordSignsIn(t *testing.T) {
 // the lock, and adds a user who can sign in and whose wrong current
 // passwords lock their name too. Removing them ends their session
 // (ADR-0048).
-func TestSignInThrottlesAndSpoolUserManagesUsers(t *testing.T) {
+func TestSignInThrottlesAndRuloUserManagesUsers(t *testing.T) {
 	t.Parallel()
 	srv := startServer(t, t.TempDir())
 	// A name nobody has locks exactly as admin does, so the lock does not
@@ -163,12 +163,12 @@ func TestSignInThrottlesAndSpoolUserManagesUsers(t *testing.T) {
 		}
 	}
 
-	reset := oneTimePassword(t, srv.spoolUser("reset", "admin"))
+	reset := oneTimePassword(t, srv.ruloUser("reset", "admin"))
 	if _, me := srv.signIn("admin", reset); !me.MustChangePassword {
 		t.Fatalf("after a reset admin reads %+v; want a change due", me)
 	}
 
-	added := oneTimePassword(t, srv.spoolUser("add", "dana", "--role", "admin"))
+	added := oneTimePassword(t, srv.ruloUser("add", "dana", "--role", "admin"))
 	session, me := srv.signIn("dana", added)
 	if me.Role != "admin" {
 		t.Fatalf("dana = %+v; want the admin role", me)
@@ -187,10 +187,10 @@ func TestSignInThrottlesAndSpoolUserManagesUsers(t *testing.T) {
 	if resp, body := srv.asCookie("POST", "/api/me/password", session, wrongCurrent); resp.StatusCode != http.StatusTooManyRequests {
 		t.Fatalf("the sixth wrong current password = %d %s; want 429", resp.StatusCode, body)
 	}
-	if list := srv.spoolUser("list"); !strings.Contains(list, "dana") || !strings.Contains(list, "admin") {
+	if list := srv.ruloUser("list"); !strings.Contains(list, "dana") || !strings.Contains(list, "admin") {
 		t.Fatalf("spool user list =\n%s", list)
 	}
-	srv.spoolUser("remove", "dana")
+	srv.ruloUser("remove", "dana")
 	if resp, _ := srv.asCookie("GET", "/api/me", session, nil); resp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("a removed user's session = %d; want 401", resp.StatusCode)
 	}

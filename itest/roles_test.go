@@ -18,7 +18,7 @@ import (
 // sets their own password, and returns the session cookie.
 func (s *server) signedInAs(name, role string) string {
 	s.t.Helper()
-	oneTime := oneTimePassword(s.t, s.spoolUser("add", name, "--role", role))
+	oneTime := oneTimePassword(s.t, s.ruloUser("add", name, "--role", role))
 	session, _ := s.signIn(name, oneTime)
 	if resp, body := s.asCookie("POST", "/api/me/password", session,
 		map[string]string{"new_password": name + "'s own password"}); resp.StatusCode != http.StatusOK {

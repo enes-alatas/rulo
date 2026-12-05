@@ -14,7 +14,7 @@
 # Refuses a checkout with uncommitted changes, since its version would say
 # -dirty and its archives would not be the commit's. NPM and GO name the
 # tools when they are not on PATH as npm and go.
-# SPOOL_RELEASE_WORKSTATION_IMAGE and SPOOL_RELEASE_EGRESS_IMAGE, both or
+# RULO_RELEASE_WORKSTATION_IMAGE and RULO_RELEASE_EGRESS_IMAGE, both or
 # neither, embed the images the release was built with.
 set -euo pipefail
 
@@ -38,8 +38,8 @@ built_at=$(date -u -d "@$epoch" +%Y-%m-%dT%H:%M:%SZ)
 ldflags="-X main.buildVersion=$version -X main.buildCommit=$commit -X main.buildTime=$built_at"
 # The images a release was built with, by digest (ADR-0052): the workflow
 # sets them on a tag, and `spool images` prints how to fetch them.
-if [ -n "${SPOOL_RELEASE_WORKSTATION_IMAGE:-}" ] || [ -n "${SPOOL_RELEASE_EGRESS_IMAGE:-}" ]; then
-	for ref in "${SPOOL_RELEASE_WORKSTATION_IMAGE:-}" "${SPOOL_RELEASE_EGRESS_IMAGE:-}"; do
+if [ -n "${RULO_RELEASE_WORKSTATION_IMAGE:-}" ] || [ -n "${RULO_RELEASE_EGRESS_IMAGE:-}" ]; then
+	for ref in "${RULO_RELEASE_WORKSTATION_IMAGE:-}" "${RULO_RELEASE_EGRESS_IMAGE:-}"; do
 		case $ref in
 		*@sha256:*) ;;
 		*)
@@ -48,7 +48,7 @@ if [ -n "${SPOOL_RELEASE_WORKSTATION_IMAGE:-}" ] || [ -n "${SPOOL_RELEASE_EGRESS
 			;;
 		esac
 	done
-	ldflags="$ldflags -X main.releaseWorkstationImage=$SPOOL_RELEASE_WORKSTATION_IMAGE -X main.releaseEgressImage=$SPOOL_RELEASE_EGRESS_IMAGE"
+	ldflags="$ldflags -X main.releaseWorkstationImage=$RULO_RELEASE_WORKSTATION_IMAGE -X main.releaseEgressImage=$RULO_RELEASE_EGRESS_IMAGE"
 fi
 
 # The control room is embedded from web/dist; without a build there the

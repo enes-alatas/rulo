@@ -26,7 +26,7 @@
 # Exits 1 at the first check that fails, naming it.
 set -euo pipefail
 
-repo=${SPOOL_REPO:-enes-alatas/spool}
+repo=${RULO_REPO:-enes-alatas/spool}
 port=${SMOKE_PORT:-18080}
 mcp_port=${SMOKE_MCP_PORT:-18081}
 wait_sec=${SMOKE_WAIT_SEC:-60}

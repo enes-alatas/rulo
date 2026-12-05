@@ -18,7 +18,7 @@ import (
 // hundred workstations, which takes minutes and a daemon whose address pools
 // hold a hundred networks, so it runs from `make perf-docker` and the `perf`
 // workflow, not on every `make itest` (#445).
-const perfDockerEnv = "SPOOL_PERF_DOCKER"
+const perfDockerEnv = "RULO_PERF_DOCKER"
 
 // TestPerfSmokeOnDockerWorkstations is the perf smoke on docker loops: the
 // same envelope and the same four baselines, with every loop in a

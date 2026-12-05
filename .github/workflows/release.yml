@@ -265,10 +265,10 @@ jobs:
 
       - name: build
         env:
-          SPOOL_RELEASE_WORKSTATION_IMAGE: ${{ needs.index.outputs.workstation }}
-          SPOOL_RELEASE_EGRESS_IMAGE: ${{ needs.index.outputs.egress }}
+          RULO_RELEASE_WORKSTATION_IMAGE: ${{ needs.index.outputs.workstation }}
+          RULO_RELEASE_EGRESS_IMAGE: ${{ needs.index.outputs.egress }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = push ] && [ -z "$SPOOL_RELEASE_WORKSTATION_IMAGE" ]; then
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ -z "$RULO_RELEASE_WORKSTATION_IMAGE" ]; then
             echo "::error::a release's binaries embed its images, and none were published"
             exit 1
           fi
@@ -385,6 +385,6 @@ jobs:
       - name: smoke the published release
         env:
           GH_TOKEN: ${{ github.token }}
-          SPOOL_REPO: ${{ github.repository }}
+          RULO_REPO: ${{ github.repository }}
         run: |
           scripts/release-smoke.sh "$GITHUB_REF_NAME"

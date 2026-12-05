@@ -29,10 +29,10 @@
 import { chromium } from 'playwright'
 import { readFileSync } from 'node:fs'
 
-const base = process.env.SPOOL_URL ?? 'http://127.0.0.1:5261'
-const dataDir = process.env.SPOOL_DATA_DIR
+const base = process.env.RULO_URL ?? 'http://127.0.0.1:5261'
+const dataDir = process.env.RULO_DATA_DIR
 if (!dataDir) {
-  console.error('measure-alignment: SPOOL_DATA_DIR is required (the fixture hub’s data directory)')
+  console.error('measure-alignment: RULO_DATA_DIR is required (the fixture hub’s data directory)')
   process.exit(2)
 }
 // Read, never printed: the password the fixture gave its users (#674).

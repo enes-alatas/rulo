@@ -45,14 +45,14 @@ log() { echo "[ctx] $*"; }
 fail() { echo "[ctx] FAIL: $*" >&2; exit 1; }
 
 cleanup() {
-  [[ -n "${SPOOL_PID:-}" ]] && kill "$SPOOL_PID" 2>/dev/null || true
+  [[ -n "${RULO_PID:-}" ]] && kill "$RULO_PID" 2>/dev/null || true
   wait 2>/dev/null || true
 }
 trap cleanup EXIT
 
 start_spool() {
   "$BIN" --listen "127.0.0.1:$PORT" --mcp-listen "0.0.0.0:$MCP_PORT" --data-dir "$DATA" --runtime bare &
-  SPOOL_PID=$!
+  RULO_PID=$!
   for _ in $(seq 1 50); do
     curl -sf "$BASE/api/health" >/dev/null 2>&1 && return 0
     sleep 0.2

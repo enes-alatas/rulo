@@ -22,14 +22,14 @@ log() { echo "[m2] $*"; }
 fail() { echo "[m2] FAIL: $*" >&2; exit 1; }
 
 cleanup() {
-  [[ -n "${SPOOL_PID:-}" ]] && kill "$SPOOL_PID" 2>/dev/null || true
+  [[ -n "${RULO_PID:-}" ]] && kill "$RULO_PID" 2>/dev/null || true
   wait 2>/dev/null || true
 }
 trap cleanup EXIT
 
 start_spool() {
   "$BIN" --listen "127.0.0.1:$PORT" --mcp-listen "0.0.0.0:$MCP_PORT" --data-dir "$DATA" &
-  SPOOL_PID=$!
+  RULO_PID=$!
   for _ in $(seq 1 50); do
     curl -sf "$BASE/api/health" >/dev/null 2>&1 && return 0
     sleep 0.2
@@ -108,7 +108,7 @@ SESSION2=$(api "$BASE/api/loops/ticker" | jget '["current_session_id"]')
 log "kill + wake resumed same session OK"
 
 log "restart with overdue tick: stopping orchestrator for 70s"
-kill "$SPOOL_PID"; wait "$SPOOL_PID" 2>/dev/null || true
+kill "$RULO_PID"; wait "$RULO_PID" 2>/dev/null || true
 sleep 70
 BASE_TURNS_FILE=$(python3 -c "
 import sqlite3
