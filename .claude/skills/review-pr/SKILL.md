@@ -4,7 +4,7 @@ description: >-
   Use when reviewing a pull request — a first read, a re-check after the
   author pushes, or deciding whether it is ready to merge.
 metadata:
-  author: Spool maintainers
+  author: Rulo maintainers
 ---
 
 # /review-pr — reviewing a pull request

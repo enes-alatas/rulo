@@ -1,10 +1,10 @@
 ---
 name: release
 description: >-
-  Use when tagging a Spool release, writing its notes, or working out which
+  Use when tagging a Rulo release, writing its notes, or working out which
   build a binary or a bug report names.
 metadata:
-  author: Spool maintainers
+  author: Rulo maintainers
 ---
 
 # /release — tags, release notes and a build's name
@@ -121,10 +121,10 @@ the notes must keep naming what they named. The steps, in order:
    from `main` would ship the features too. Its green `smoke` job ends the
    incident, and the broken release's banner then names the next release.
 
-**A build says which Spool it is** (#223): `git describe --tags --always
+**A build says which Rulo it is** (#223): `git describe --tags --always
 --dirty` is baked in by the Makefile, so a tagged build reports the tag, a
 build between tags reports its distance from one, and a build from a
-modified checkout says `-dirty`. Read it with `spool --version`, `GET
+modified checkout says `-dirty`. Read it with `rulo --version`, `GET
 /api/version`, or the `runtime ready` startup log. A build that did not go
 through the Makefile answers from what Go recorded in the binary, and only
 a build from outside a checkout entirely reports `dev` — so "dev" in a bug

@@ -6,14 +6,14 @@ description: >-
   or changes what a loop, an admin or a copy of the data directory can reach.
   Also for a re-check after the author pushes.
 metadata:
-  author: Spool maintainers
+  author: Rulo maintainers
 ---
 
-# /security-review — Spool's security pass on a pull request
+# /security-review — Rulo's security pass on a pull request
 
 `security-and-hardening` is the general checklist: inputs, auth, secrets,
 dependencies, the OWASP lists. Read it for anything it covers. This skill is
-the Spool layer on top: which boundaries to test, where the record lives,
+the Rulo layer on top: which boundaries to test, where the record lives,
 what a pass must say, and where a finding goes. Quality review is
 `review-pr`'s; this pass answers only "what does this open, and does it
 hold?"
@@ -52,7 +52,7 @@ time (`Control`), no redirects, a timeout and a rate.
   in Notes / Risks (CONVENTIONS, #742). Check that it says what the change
   opens and why that holds, not just "none".
 
-## 3. Secrets, the Spool way
+## 3. Secrets, the Rulo way
 
 - The redactor must know every new secret: the value, its secret half where
   it has one, and its base64 if it travels as a header. A secret that is

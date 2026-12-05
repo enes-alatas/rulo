@@ -19,7 +19,7 @@ unchanged. Other upstream skills they name in passing
 `observability-and-instrumentation`, `debugging-and-error-recovery`) are not
 vendored.
 
-Nothing in these files is edited: Spool's own rules go in the process skills
+Nothing in these files is edited: Rulo's own rules go in the process skills
 that build on them, never into the copies. To update, copy the five files
 from a newer upstream commit, change the pin above, and read the upstream
 diff in the PR.

@@ -5,7 +5,7 @@ description: >-
   options, before opening the PR, and again after each fold that touches
   anything rendered.
 metadata:
-  author: Spool maintainers
+  author: Rulo maintainers
 ---
 
 # /visual-pr-shots — screenshots for a visual change
