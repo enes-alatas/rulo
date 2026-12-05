@@ -13,7 +13,7 @@ import {
   T,
   Wordmark,
   type Focus,
-} from './SpoolDemo'
+} from './RuloDemo'
 
 // The prompts.chat import video (#1326), on the docs site's Your first loop
 // page beside the cloud one: the README demo's frame, short. A title,

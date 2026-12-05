@@ -298,7 +298,7 @@ await login.close()
 
 // take records one clip. The clock starts when fn is called; mark(label)
 // notes the clip-relative second of a moment, and every mark lands in
-// public/marks.json, which SpoolDemo.tsx cuts and pans on.
+// public/marks.json, which RuloDemo.tsx cuts and pans on.
 // times holds the clock a message shows in the room, by clip and mark, so
 // the chat pane beside it stamps its bubble with the same minute.
 // DEMO_TAKES, a comma-separated list such as "cloud", records only those
@@ -355,7 +355,7 @@ async function take(name, fn, viewport = size) {
   // arrives: the concat demuxer's per-file durations give a variable-rate
   // stream that ffmpeg resamples to a constant FPS.
   const shown = frames.filter((f) => f.t >= t0)
-  const dir = mkdtempSync(join(tmpdir(), `spool-demo-${name}-`))
+  const dir = mkdtempSync(join(tmpdir(), `rulo-demo-${name}-`))
   let list = ''
   shown.forEach((f, i) => {
     const file = join(dir, `${String(i).padStart(5, '0')}.jpg`)
@@ -744,7 +744,7 @@ await take(
       payload: JSON.stringify(payload),
     })
     const assistant = (content) => ({ message: { content } })
-    const send = (id, input) => ({ type: 'tool_use', name: 'mcp__spool__send_message', id, input })
+    const send = (id, input) => ({ type: 'tool_use', name: 'mcp__rulo__send_message', id, input })
     const result = (ms, cost, inTok, outTok) => ({
       total_cost_usd: cost,
       duration_ms: ms,
@@ -843,13 +843,13 @@ const CLOUD = {
 // green, with synthetic values throughout.
 const cloudSettings = (now) => ({
   listener: { on: true, addr: '127.0.0.1:8392', from_flag: false },
-  address: 'https://spool.example.com',
+  address: 'https://rulo.example.com',
   check: { state: 'ok', checked_at: now - 36e5 },
   account: { set: true, cli: true, check: { state: 'ok', checked_at: now - 36e5 } },
   environment: {
     id: 'env_01demo',
-    name: 'spool-loops',
-    allowlist: 'spool.example.com\ngithub.com',
+    name: 'rulo-loops',
+    allowlist: 'rulo.example.com\ngithub.com',
     not_applied: [],
     digest: 'demo',
     confirmed: true,
@@ -915,7 +915,7 @@ await take('cloud', async (page, mark) => {
           },
           {
             type: 'tool_use',
-            name: 'mcp__spool__send_message',
+            name: 'mcp__rulo__send_message',
             id: 'toolu_demo_cloud',
             input: { destination: 'control_room', text: `${CLOUD.answer}…` },
           },

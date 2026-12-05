@@ -15,7 +15,7 @@ import {
   TALK_PAGE,
   Wordmark,
   type Focus,
-} from './SpoolDemo'
+} from './RuloDemo'
 
 // The cloud loop video (#1126), on the docs site's Your first loop page: the
 // README demo's frame, shorter. A title, New loop on the cloud runtime, the
