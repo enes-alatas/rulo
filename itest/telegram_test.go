@@ -1322,3 +1322,30 @@ func (srv *server) bindGroup(names ...string) {
 		srv.bindRoom(name, "telegram", groupID, fleetChannel)
 	}
 }
+
+// /rulo_status asks a bot for its loop's state, and /spool_status, which
+// people typed before the rename, still does until 1.1. Both answer in
+// Rulo's name (ADR-0074).
+func TestStatusAnswersUnderEitherName(t *testing.T) {
+	t.Parallel()
+	operator := user{ID: 8330, First: "Operator", Username: "operator"}
+	srv, tg := startTelegramFleet(t, operator)
+	for _, command := range []string{"/rulo_status", "/spool_status"} {
+		answered := len(tg.sentTo(operator.ID))
+		tg.dm("alpha", operator, command)
+		deadline := time.Now().Add(10 * time.Second)
+		for len(tg.sentTo(operator.ID)) == answered {
+			if time.Now().After(deadline) {
+				t.Fatalf("%s got no answer", command)
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		sent := tg.sentTo(operator.ID)
+		if reply := sent[len(sent)-1].Text; !strings.HasPrefix(reply, `Rulo: loop "alpha" is `) {
+			t.Fatalf("%s was answered %q, want Rulo's status line", command, reply)
+		}
+		if got := srv.activityWith(command); len(got) != 0 {
+			t.Fatalf("%s reached the loop: %s", command, dump(got))
+		}
+	}
+}
