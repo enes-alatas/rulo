@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { ScriptOutdated } from './components/CloudLoopSetup'
 
-const script = 'curl -fsS https://spool.example.com/cloud/setup.sh | sh'
+const script = 'curl -fsS https://rulo.example.com/cloud/setup.sh | sh'
 
 describe('ScriptOutdated', () => {
   it('offers the new script to copy and says the loop keeps working', () => {
@@ -10,7 +10,7 @@ describe('ScriptOutdated', () => {
     expect(html).toContain('The environment runs an older setup script. The loop keeps working')
     expect(html).toContain('href="https://claude.ai/code"')
     expect(html).toContain('the new setup script')
-    expect(html).toContain('spool.example.com/cloud/setup.sh')
+    expect(html).toContain('rulo.example.com/cloud/setup.sh')
   })
 
   // A pasted script reaches a running loop only through a passing check,

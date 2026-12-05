@@ -1345,10 +1345,10 @@ await page.route('**/api/loops/gardener/cloud/setup', (route) =>
       steps: [],
       script: '#!/bin/sh\n',
       script_state: 'current',
-      secret_host: 'spool.example.com',
+      secret_host: 'rulo.example.com',
       token: { set: true },
       allowlist: {
-        text: 'spool.example.com',
+        text: 'rulo.example.com',
         not_applied: [],
         digest: 'd',
         confirmed: true,
