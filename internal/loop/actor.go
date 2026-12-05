@@ -3252,12 +3252,30 @@ func (actor *Actor) recentReplies() []string {
 	return out
 }
 
+// hubEventTypes are the types of the events the hub writes itself: what a
+// loop was told, and the engine's own notes from before the rename and
+// after it (ADR-0074). The control room shows them as a person's message
+// and as the hub speaking.
+var hubEventTypes = map[string]bool{"envelope": true, "spool": true, "rulo": true}
+
+// streamEventType is the type a line of the CLI's stdout is stored under.
+// The line names its own type, and anything in the workstation that can
+// write to that stdout can write the line, so one that claims a type of
+// the hub's own is stored as unparsed: it can't pass for what the loop was
+// told, or for the hub's note.
+func streamEventType(typ string) string {
+	if hubEventTypes[typ] {
+		return "unparsed"
+	}
+	return typ
+}
+
 func (actor *Actor) storeClaudeEvent(ev claude.Event) {
 	event := &store.Event{
 		LoopID:    actor.loop.ID,
 		SessionID: actor.loop.CurrentSessionID,
 		TS:        now(),
-		Type:      ev.Type,
+		Type:      streamEventType(ev.Type),
 		Subtype:   ev.Subtype,
 		Payload:   string(ev.Raw),
 	}
