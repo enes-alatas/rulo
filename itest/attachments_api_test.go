@@ -213,7 +213,7 @@ func TestTheUploadRouteRefusals(t *testing.T) {
 func (s *server) uploadAs(session, name string, body []byte) attachmentView {
 	s.t.Helper()
 	resp, raw := s.raw("POST", "/api/attachments?name="+name, bytes.NewReader(body), map[string]string{
-		"Content-Type": "application/octet-stream", "Cookie": "spool_operator=" + session})
+		"Content-Type": "application/octet-stream", "Cookie": "rulo_operator=" + session})
 	var kept attachmentView
 	if resp.StatusCode != http.StatusCreated || json.Unmarshal(raw, &kept) != nil || kept.ID == 0 {
 		s.t.Fatalf("upload %s: %d %s", name, resp.StatusCode, raw)

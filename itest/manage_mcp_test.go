@@ -247,7 +247,7 @@ func TestTheManagementMCPTakesOnlyALiveManagementToken(t *testing.T) {
 		"no token":             {},
 		"the operator token":   bearer(hub.operatorToken),
 		"a loop's token":       bearer(hubMCPToken(t, hub, "gamma")),
-		"a signed-in session":  {"Cookie": "spool_operator=" + admin},
+		"a signed-in session":  {"Cookie": "rulo_operator=" + admin},
 		"a token's shape only": bearer("spool_manage_" + strings.Repeat("A", 43)),
 	} {
 		for _, listener := range []string{hub.baseURL, hub.cloudURL} {

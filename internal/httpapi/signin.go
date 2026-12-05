@@ -105,7 +105,13 @@ func writeThrottled(w http.ResponseWriter, throttled users.ThrottledError) {
 // session, and refusing to let someone sign out because they are not signed
 // in helps nobody.
 func (server *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
-	if cookie, err := r.Cookie(SessionCookie); err == nil {
+	// a browser carrying both names has both sessions ended, so neither
+	// signs it in again
+	for _, name := range []string{SessionCookie, LegacySessionCookie} {
+		cookie, err := r.Cookie(name)
+		if err != nil {
+			continue
+		}
 		userID, err := server.Users.EndSession(r.Context(), cookie.Value)
 		if err != nil {
 			server.jsonErr(w, http.StatusInternalServerError, "%v", err)
@@ -123,17 +129,18 @@ func (server *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 // it with a negative maxAge. A sign-in keeps it as long as an unused
 // session lives: a cookie with no Max-Age dies with the browser, which a
 // phone closes whenever it likes (#799). HttpOnly, SameSite=Strict, and
-// Secure when the request arrived over TLS (ADR-0030).
+// Secure when the request arrived over TLS (ADR-0030). A request that
+// carries LegacySessionCookie has it dropped too, so the browser is left
+// with one name.
 func setSessionCookie(w http.ResponseWriter, r *http.Request, value string, maxAge int) {
-	http.SetCookie(w, &http.Cookie{
-		Name:     SessionCookie,
-		Value:    value,
-		Path:     "/",
-		MaxAge:   maxAge,
-		HttpOnly: true,
-		Secure:   overTLS(r),
-		SameSite: http.SameSiteStrictMode,
-	})
+	cookies := []*http.Cookie{{Name: SessionCookie, Value: value, MaxAge: maxAge}}
+	if _, err := r.Cookie(LegacySessionCookie); err == nil {
+		cookies = append(cookies, &http.Cookie{Name: LegacySessionCookie, MaxAge: -1})
+	}
+	for _, cookie := range cookies {
+		cookie.Path, cookie.HttpOnly, cookie.Secure, cookie.SameSite = "/", true, overTLS(r), http.SameSiteStrictMode
+		http.SetCookie(w, cookie)
+	}
 }
 
 func (server *Server) handleMe(w http.ResponseWriter, r *http.Request) {
