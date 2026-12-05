@@ -675,7 +675,7 @@ func TestWritesToAGoneLoopAreNotFound(t *testing.T) {
 }
 
 // A cloud loop is stored as any other (ADR-0056), and the runtime column
-// still refuses a kind no Spool runs: migration 0058 widened its CHECK in
+// still refuses a kind no Rulo runs: migration 0058 widened its CHECK in
 // place rather than dropping it.
 func TestLoopRuntimeCloud(t *testing.T) {
 	db, err := Open(filepath.Join(t.TempDir(), "test.db"))

@@ -10,7 +10,7 @@ import (
 	"github.com/enes-alatas/rulo/internal/store/sqlite"
 )
 
-// spool user remove signs out the logins the removed user owned and no
+// rulo user remove signs out the logins the removed user owned and no
 // one else's, keeping each, and names them for the operator to revoke.
 func TestRemovingAUserSignsOutTheirLogins(t *testing.T) {
 	ctx := context.Background()

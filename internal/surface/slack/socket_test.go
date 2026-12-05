@@ -124,7 +124,7 @@ func lastError(running *link) string {
 	return running.lastError
 }
 
-// Slack tells Spool when an app's Socket Mode is switched off, and nothing
+// Slack tells Rulo when an app's Socket Mode is switched off, and nothing
 // when it is switched back on. So a disabled link keeps checking, slowly,
 // and turning Socket Mode back on is all the operator has to do.
 func TestDisabledLinkComesBackWhenReenabled(t *testing.T) {

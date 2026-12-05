@@ -7,8 +7,8 @@ import (
 	"github.com/enes-alatas/rulo/internal/store/sqlite"
 )
 
-// migrationsCommand is the hidden `spool migrations`: the migrations this
-// build carries, one name a line. `spool upgrade` asks a candidate build
+// migrationsCommand is the hidden `rulo migrations`: the migrations this
+// build carries, one name a line. `rulo upgrade` asks a candidate build
 // for them, to refuse a downgrade onto a database that has applied one the
 // candidate doesn't know (ADR-0057). It isn't in the usage, being an
 // answer for another build rather than a command for the operator.

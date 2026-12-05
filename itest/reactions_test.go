@@ -261,7 +261,7 @@ func TestAReactionRidesWithTheNextTurn(t *testing.T) {
 		return tn.EndedAt >= at && strings.Contains(tn.ResultText, "anything new")
 	})
 	// Ahead of the turn's envelope, as news about what the loop already
-	// said. Only Spool's own notes may come before it.
+	// said. Only Rulo's own notes may come before it.
 	lead := strings.Index(next.ResultText, "[reactions to your messages")
 	if lead < 0 || lead > strings.Index(next.ResultText, "[message from") {
 		t.Fatalf("the reaction does not lead the turn's envelopes:\n%s", next.ResultText)

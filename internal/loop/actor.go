@@ -72,7 +72,7 @@ const (
 	DownReasonUnauthenticated = "unauthenticated"
 	// DownReasonUnreachable: it should be running and isn't. The alert.
 	DownReasonUnreachable = "unreachable"
-	// DownReasonHubUnreachable: claude runs, but its Spool MCP server did
+	// DownReasonHubUnreachable: claude runs, but its Rulo MCP server did
 	// not connect, so the loop cannot send anything (#476). The workstation
 	// cannot reach the hub's loop listener, or the hub refused its token.
 	DownReasonHubUnreachable = "hub_unreachable"
@@ -217,7 +217,7 @@ func (deps *Deps) log() *slog.Logger {
 
 // runtimeFor picks the runtime a loop runs on. Unknown kinds return nil —
 // callers surface that as a workstation problem rather than crashing the
-// server (a DB written by a newer Spool could name a kind this build lacks).
+// server (a DB written by a newer Rulo could name a kind this build lacks).
 func (deps *Deps) runtimeFor(kind string) runtime.Runtime {
 	if kind == "" {
 		kind = store.RuntimeBare
@@ -361,7 +361,7 @@ type Actor struct {
 	loginRejected bool
 	// hubUnreachable holds the hub_unreachable alert the same way: the
 	// machine is up, its claude cannot reach the hub, and only a spawn whose
-	// Spool MCP server connects says it can again.
+	// Rulo MCP server connects says it can again.
 	hubUnreachable bool
 	// turnRefusal is the CLI's sentence when the API refused the running
 	// turn's login, empty otherwise.
@@ -1202,11 +1202,11 @@ const (
 
 // decidePrompt is the whole comparison, kept separate from the wake so its
 // three cases can be pinned. The one that is not obvious is the empty known
-// hash: a session created before Spool recorded hashes at all — which is
+// hash: a session created before Rulo recorded hashes at all — which is
 // every loop in a running fleet the day the column ships. What that session
 // was created with is unknowable, so the honest move is to adopt this wake's
 // prompt as its baseline and say nothing, rather than announce a change
-// Spool could not describe. Returning promptUnchanged instead would be the
+// Rulo could not describe. Returning promptUnchanged instead would be the
 // trap: the loop would never start being tracked, and the first rule saved
 // after the migration would go unannounced exactly as #162 describes.
 func decidePrompt(fresh bool, known, rendered string) promptOutcome {
@@ -1221,7 +1221,7 @@ func decidePrompt(fresh bool, known, rendered string) promptOutcome {
 }
 
 // reconcilePrompt decides what this wake owes a session whose system prompt
-// may no longer be the one Spool would write today.
+// may no longer be the one Rulo would write today.
 //
 // A fresh session is spawned with the rendered prompt, so recording its hash
 // is the whole job. A resumed one keeps the prompt it was created with
@@ -1789,7 +1789,7 @@ func (actor *Actor) handleEvent(ev claude.Event) {
 			}
 			if actor.hubUnreachable {
 				actor.hubUnreachable = false
-				actor.log().Info("spool MCP server connected again")
+				actor.log().Info("hub MCP server connected again")
 				actor.setWorkstationUp()
 			}
 		}
@@ -2395,7 +2395,7 @@ func (actor *Actor) refuseModel(sentence string) {
 
 // rejectLogin holds the loop on a login the API refused (#405). Every turn
 // would fail the same way, free and fast, until the operator logs in again,
-// and that happens outside Spool, so nothing here can wait for it: the loop
+// and that happens outside Rulo, so nothing here can wait for it: the loop
 // raises the unauthenticated alert and climbs the crash ladder, each rung a
 // free probe of whether the login is back. The refused batch never reached
 // the model, so it goes back to the front of the queue, and the notes the
@@ -2418,7 +2418,7 @@ func (actor *Actor) rejectLogin(sentence string) {
 	actor.drainRefusedProcess()
 }
 
-// holdWithoutHub holds the loop on a claude whose Spool MCP server did not
+// holdWithoutHub holds the loop on a claude whose Rulo MCP server did not
 // connect (#476). Its turns would run without the hub's tools, so nothing
 // the loop said would reach anyone, and the fleet would show it healthy.
 // The CLI reports this at init, before the turn's first API call, so the

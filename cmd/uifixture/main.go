@@ -1,4 +1,4 @@
-// Command uifixture writes a synthetic Spool data directory for screenshots.
+// Command uifixture writes a synthetic Rulo data directory for screenshots.
 //
 // A control-room screenshot in a PR is driven against fixture data, never the
 // live fleet (CONVENTIONS.md): the timeline renders raw assistant text and

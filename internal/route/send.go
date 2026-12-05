@@ -369,7 +369,7 @@ func (router *Router) Send(ctx context.Context, req SendRequest) (*store.Message
 	}})
 
 	// A teammate gets the text as it was stored, not as the sender wrote
-	// it: the store's redaction has replaced every secret Spool holds, in
+	// it: the store's redaction has replaced every secret Rulo holds, in
 	// msg itself, so a loop cannot hand another loop a credential it was
 	// never given (#30).
 	for _, target := range delivering {

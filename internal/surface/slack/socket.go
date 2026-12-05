@@ -51,7 +51,7 @@ const (
 
 // disconnectLinkDisabled is the disconnect reason Slack gives when the app's
 // Socket Mode was switched off. No reconnect can work until the operator
-// turns it back on in Slack, which Spool is not told of, so the link checks
+// turns it back on in Slack, which Rulo is not told of, so the link checks
 // at the longest backoff instead of stopping. The other reasons are asks to
 // reconnect: refresh_requested (Slack recycles every connection after a few
 // hours) and warning (this one closes in about ten seconds).

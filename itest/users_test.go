@@ -22,7 +22,7 @@ type meJSON struct {
 
 var oneTimePasswordRe = regexp.MustCompile(`one-time password \(this is the only time it is shown\):\s+(\S+)`)
 
-// oneTimePassword reads the one-time password a hub or a spool user
+// oneTimePassword reads the one-time password a hub or a rulo user
 // command printed, failing if there is none.
 func oneTimePassword(t *testing.T, output string) string {
 	t.Helper()
@@ -74,7 +74,7 @@ func (s *server) signIn(name, password string) (string, meJSON) {
 	return "", meJSON{}
 }
 
-// ruloUser runs `spool user` against this hub's data directory while the
+// ruloUser runs `rulo user` against this hub's data directory while the
 // hub runs, as an operator at the terminal would.
 func (s *server) ruloUser(args ...string) string {
 	s.t.Helper()
@@ -140,7 +140,7 @@ func TestTheFirstStartsOneTimePasswordSignsIn(t *testing.T) {
 }
 
 // Five wrong passwords lock the name, whether or not a user has it, and
-// the sixth try is refused with how long to wait. `spool user`, run while
+// the sixth try is refused with how long to wait. `rulo user`, run while
 // the hub is up, resets admin to a new one-time password, which also lifts
 // the lock, and adds a user who can sign in and whose wrong current
 // passwords lock their name too. Removing them ends their session

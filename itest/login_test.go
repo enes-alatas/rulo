@@ -14,7 +14,7 @@ import (
 // one was an ordinary errored turn: the loop looked alive, did nothing, and
 // dropped what it was told. Now the loop is down for a named reason, the one
 // fix the operator has is in the alert, and what it was told waits for the
-// login to come back. Logging in again happens outside Spool, so the loop
+// login to come back. Logging in again happens outside Rulo, so the loop
 // finds out by retrying, and the alert clears on the first turn that runs.
 func TestARejectedLoginIsNamedAndTheLoopsWorkWaitsForIt(t *testing.T) {
 	t.Parallel()

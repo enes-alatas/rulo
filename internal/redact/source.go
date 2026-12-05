@@ -10,7 +10,7 @@ import (
 	"github.com/enes-alatas/rulo/internal/store"
 )
 
-// StoreSource reads every secret Spool holds out of the store: the
+// StoreSource reads every secret Rulo holds out of the store: the
 // operator's Claude token, and per loop its surface credentials (a Telegram
 // bot token, or a Slack app's two tokens) and its hub MCP token; every
 // connection's secret, the loops' tool secrets among them; and every value

@@ -86,7 +86,7 @@ if grep -q 'go1.26.9; fixed in go1.26.10' "$work/bodies" && grep -q 'toolchain l
 else
 	fail "a stdlib advisory asks for the toolchain bump"
 fi
-# No call path: the trace's Spool frames stay in the run log.
+# No call path: the trace's Rulo frames stay in the run log.
 if grep -q 'internal/surface' "$work/bodies"; then
 	fail "a body names Spool's call path"
 else

@@ -6,7 +6,7 @@ import (
 )
 
 // Event is one decoded stdout line from a claude subprocess. Raw always holds
-// the original line; typed fields are populated for the event kinds Spool
+// the original line; typed fields are populated for the event kinds Rulo
 // acts on. Unknown types/subtypes pass through untouched (hooks and future
 // CLI versions emit system subtypes we must tolerate).
 type Event struct {

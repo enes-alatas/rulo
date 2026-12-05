@@ -30,7 +30,7 @@ func missingImageDocker(t *testing.T, missing string) string {
 
 // A wake whose workstation or egress image is not on the host says which
 // image and how to put it there, not Docker's bare "No such image": the
-// hub never pulls one (ADR-0052, #766). Spool's own images come from
+// hub never pulls one (ADR-0052, #766). Rulo's own images come from
 // `rulo images` or `make image`, under the name the hub was run as, so a
 // host upgraded from v0.9 is told `spool images`, the command it has; a
 // loop's own image (ADR-0017) comes from neither, so its message must not

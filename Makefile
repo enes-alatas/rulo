@@ -1,7 +1,7 @@
 GO ?= go
 export PATH := /usr/local/go/bin:$(PATH)
 
-# Which Spool a build is (#223). The git tag is the source of truth, so a
+# Which Rulo a build is (#223). The git tag is the source of truth, so a
 # tagged build reports the tag and a build between tags reports how far past
 # it is; --dirty marks a build from a checkout with uncommitted changes, which
 # is most of them during development and should never be mistaken for a
@@ -142,7 +142,7 @@ lint:
 	@$(MAKE) -s vet-darwin
 
 # macOS is a supported platform, and CI builds on Linux only: type-check
-# every package, tier 2's included, as darwin sees it (#497). Spool is pure
+# every package, tier 2's included, as darwin sees it (#497). Rulo is pure
 # Go, so this is the build a Mac does, short of linking.
 vet-darwin:
 	GOOS=darwin GOARCH=arm64 $(GO) vet ./...

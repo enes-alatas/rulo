@@ -1,5 +1,5 @@
 // Package operator owns the credential that distinguishes the human running
-// Spool from everything else that can reach the hub's API.
+// Rulo from everything else that can reach the hub's API.
 //
 // Binding the API to localhost is not a boundary: every other process and
 // every other account on the machine reaches it, and so does a page in the
@@ -7,7 +7,7 @@
 // 127.0.0.1 (#239). The token is what a request has to carry to be the
 // operator's. It is deliberately unlike a loop's MCP token — different file,
 // different check, never in an exec env, a secret or a prompt — so nothing
-// Spool hands a loop is this credential.
+// Rulo hands a loop is this credential.
 //
 // Nothing *handed* to it: a contained loop cannot read the file either, since
 // the data directory is not mounted into the workstation. A bare loop is a

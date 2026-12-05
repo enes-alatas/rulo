@@ -1,4 +1,4 @@
-// Package store defines Spool's persistence interfaces and domain types.
+// Package store defines Rulo's persistence interfaces and domain types.
 // Implementations must stick to portable SQL (SQLite today, Postgres later):
 // TEXT uuids, unix-milli INTEGER timestamps, JSON-in-TEXT for lists.
 package store
@@ -516,7 +516,7 @@ type Loop struct {
 	// down_reason, not as a field of its own.
 	WorkstationOff bool `json:"-"`
 	// OwnerTGUserID is the allowlisted Telegram sender configured as this
-	// loop's owner (0 = none). Being known to Spool does not make someone
+	// loop's owner (0 = none). Being known to Rulo does not make someone
 	// an owner; the operator chooses (#73).
 	OwnerTGUserID int64 `json:"owner_tg_user_id,omitempty"`
 	// OwnerDMChatID is the private chat between that owner and this loop's
@@ -559,7 +559,7 @@ type Loop struct {
 	RotateReason  string `json:"-"`
 	HandoffNote   string `json:"-"`
 	// PromptHash identifies the system prompt the current session was created
-	// with. A resumed session keeps that prompt whatever Spool passes on the
+	// with. A resumed session keeps that prompt whatever Rulo passes on the
 	// next spawn (#162), so this is the only record of what the live session
 	// actually reads; comparing it with the wake's rendered prompt is how a
 	// rule or catalog change is noticed. Engine bookkeeping like the pair
@@ -722,7 +722,7 @@ type CustomModel struct {
 }
 
 type Session struct {
-	ID        string `json:"id"` // the claude session uuid (minted by Spool)
+	ID        string `json:"id"` // the claude session uuid (minted by Rulo)
 	LoopID    string `json:"loop_id"`
 	StartedAt int64  `json:"started_at"`
 	EndedAt   int64  `json:"ended_at"`
@@ -1642,7 +1642,7 @@ type SettingsStore interface {
 	Set(ctx context.Context, key, value string) error
 }
 
-// TGSender is a Telegram account known to Spool. Only 'allowed' senders can
+// TGSender is a Telegram account known to Rulo. Only 'allowed' senders can
 // reach loops; everyone else is dropped. A link makes a person one
 // (ADR-0051); PairCode is a pending sender's, from before it.
 type TGSender struct {
@@ -1667,7 +1667,7 @@ type TGSenderStore interface {
 	Delete(ctx context.Context, tgUserID int64) error
 }
 
-// SlackSender is a Slack user known to Spool: the allowlist that TGSender
+// SlackSender is a Slack user known to Rulo: the allowlist that TGSender
 // is for Telegram (operator, 2026-09-22 on #230). Only 'allowed'
 // senders reach loops; workspace membership alone admits nobody.
 type SlackSender struct {

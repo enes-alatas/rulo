@@ -7,7 +7,7 @@
 #   1. Does `claude -p --resume` compact by itself in headless stream-json
 #      mode?  YES. Context climbed to 180,932 of 200,000 (90%) and the next
 #      turn came back at 22,670 — same session id, no error, reply normal.
-#      Spool needs no compaction trigger of its own for context that fills
+#      Rulo needs no compaction trigger of its own for context that fills
 #      gradually.
 #   2. What does an over-full window look like from outside?  NOT a crash and
 #      NOT a failed resume: one message larger than the whole window comes

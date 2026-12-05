@@ -1,4 +1,4 @@
-// Package route implements Spool's group-chat semantics: mention parsing,
+// Package route implements Rulo's group-chat semantics: mention parsing,
 // message persistence, and delivery (with wake) to loop runtimes.
 package route
 

@@ -223,7 +223,7 @@ func noSuchImage(err error) bool {
 // operator does about it. The hub never pulls (ADR-0052), so Docker's bare
 // "No such image" leaves them to guess that the image is theirs to put
 // there, and how (#766). A loop's own image (ADR-0017) is one neither
-// `spool images` nor `make image` produces, so its remedy is building or
+// `rulo images` nor `make image` produces, so its remedy is building or
 // pulling it by name. Any other error passes through unchanged.
 func withImageRemedy(err error, image string, loopsOwn bool, runName string) error {
 	if !noSuchImage(err) {

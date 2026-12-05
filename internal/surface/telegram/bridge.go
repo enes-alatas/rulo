@@ -1,4 +1,4 @@
-// Package telegram bridges Spool loops to Telegram: one bot per loop, all in
+// Package telegram bridges Rulo loops to Telegram: one bot per loop, all in
 // a shared group. Bots cannot see other bots' messages (platform rule), so
 // loop-to-loop delivery is always internal; Telegram is a mirror plus the
 // human I/O surface.
@@ -1743,7 +1743,7 @@ func (br *Bridge) mirrorMessage(ctx context.Context, mp *route.MessagePayload) {
 	// already visible in telegram, and nothing the operator writes in the
 	// control room is mirrored outward — not to the group, not anywhere
 	// (ADR-0032). That is the operator's security posture rather
-	// than a gap: Spool holds no means of posting his words on a third
+	// than a gap: Rulo holds no means of posting his words on a third
 	// party, so a bug here cannot become a message sent as him. The test
 	// is on the origin, not the conversation, so a destination added later
 	// inherits the rule instead of having to remember it.

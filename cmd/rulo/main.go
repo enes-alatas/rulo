@@ -1,4 +1,4 @@
-// Command spool runs the Spool orchestrator: a fleet of long-running
+// Command rulo runs the Rulo orchestrator: a fleet of long-running
 // Claude Code loops with a web control room and Telegram bridge.
 package main
 
@@ -65,7 +65,7 @@ var (
 )
 
 func main() {
-	// `spool token` prints the operator credential for a data directory and
+	// `rulo token` prints the operator credential for a data directory and
 	// exits: the value is shown once when it is minted, and an operator who
 	// did not keep it needs a way back to it that is not reading the file
 	// path out of the docs (#239).
@@ -73,22 +73,22 @@ func main() {
 		printToken(os.Args[2:])
 		return
 	}
-	// `spool user` manages the hub's users against its data directory, so
+	// `rulo user` manages the hub's users against its data directory, so
 	// it works whether or not the hub is running (ADR-0048).
 	if len(os.Args) > 1 && os.Args[1] == "user" {
 		os.Exit(userCommand(os.Args[2:], os.Stdout, os.Stderr))
 	}
-	// `spool images` prints how to fetch the images a release was built with;
+	// `rulo images` prints how to fetch the images a release was built with;
 	// the hub itself never pulls (ADR-0052).
 	if len(os.Args) > 1 && os.Args[1] == "images" {
 		os.Exit(imagesCommand(runName(), os.Args[2:], os.Stdout, os.Stderr))
 	}
-	// `sudo spool upgrade` upgrades the hub a systemd unit runs, backed up
+	// `sudo rulo upgrade` upgrades the hub a systemd unit runs, backed up
 	// and rolled back on a failed check (ADR-0057).
 	if len(os.Args) > 1 && os.Args[1] == "upgrade" {
 		os.Exit(upgradeCommand(os.Args[2:], os.Stdout, os.Stderr))
 	}
-	// `spool migrations`, hidden, answers `spool upgrade` (ADR-0057).
+	// `rulo migrations`, hidden, answers `rulo upgrade` (ADR-0057).
 	if len(os.Args) > 1 && os.Args[1] == "migrations" {
 		os.Exit(migrationsCommand(os.Args[2:], os.Stdout, os.Stderr))
 	}
@@ -138,7 +138,7 @@ func main() {
 	showVersion := flag.Bool("version", false, "print the build's version and exit")
 	flag.Parse()
 
-	// Spool takes flags, not subcommands, and Go's flag package stops
+	// Rulo takes flags, not subcommands, and Go's flag package stops
 	// parsing at the first non-flag argument rather than complaining about
 	// it. So `spool serve --data-dir /tmp/x` silently discarded every flag
 	// after `serve` and ran the *default* fleet: the operator's own, on the
@@ -314,7 +314,7 @@ func main() {
 		}
 	}
 	log.Info("runtime ready", "default", defaultRuntime, "claude_version", ver,
-		"spool_version", build.Version, "commit", build.Commit, "built_at", build.BuiltAt)
+		"rulo_version", build.Version, "commit", build.Commit, "built_at", build.BuiltAt)
 	logEgressPosture(log, dockerRuntime)
 	// every boot, whatever the default runtime: docker loops can sit behind
 	// the old wall on a hub that runs bare by default
@@ -465,7 +465,7 @@ func main() {
 	// own, and teaches the redactor each token before handing it out
 	// (#887).
 	githubApps := &githubapp.Minter{API: *githubAPIFlag}
-	// Redaction (#150): every secret Spool holds, kept out of the
+	// Redaction (#150): every secret Rulo holds, kept out of the
 	// log, the stored transcripts and the API's responses. It reads the raw
 	// db — it is the thing that knows the values — and everything else from
 	// here down gets the decorated store instead, so no writer has to
@@ -783,7 +783,7 @@ func main() {
 	go api.CheckCloudAccount(ctx)
 	// The bound addresses, not the flags: with a port of 0 this line is the
 	// only place the ports are said, and the itest harness reads them here.
-	log.Info("spool listening", "addr", apiAddr, "mcp_addr", mcpAddr, "cloud_addr", cloudAddr, "data", *dataDir, "ui", api.WebFS != nil)
+	log.Info("rulo listening", "addr", apiAddr, "mcp_addr", mcpAddr, "cloud_addr", cloudAddr, "data", *dataDir, "ui", api.WebFS != nil)
 	serveErr := serve(ctx, log, listeners...)
 	stop() // a listener that failed takes the rest of the hub down with it
 	cloudSwitch.stop()
@@ -869,7 +869,7 @@ func serve(ctx context.Context, log *slog.Logger, listeners ...served) error {
 	return serveErr
 }
 
-// printToken serves `spool token`, which reads the credential rather than
+// printToken serves `rulo token`, which reads the credential rather than
 // minting one where a fleet already runs: an operator who lost the value
 // needs it back, and a data directory with no token yet has had no first run
 // to print it.
@@ -877,7 +877,7 @@ func printToken(args []string) {
 	fs := flag.NewFlagSet(runName()+" token", flag.ExitOnError)
 	dataDir := fs.String("data-dir", defaultDataDir(), "directory holding the fleet whose token to print")
 	_ = fs.Parse(args)
-	// `spool token ~/.spool` reads as the obvious thing to type and means
+	// `rulo token ~/.rulo` reads as the obvious thing to type and means
 	// nothing: the path is a flag's argument. Printing the *default* fleet's
 	// credential in answer to a command naming another one is the same
 	// mistake as #247, with the value on stdout by design.
@@ -1305,7 +1305,7 @@ func rulesOf(db store.Store) []*store.FleetRule {
 // `auto` cannot have asked for: claude with permissions bypassed on their own
 // machine, announced by a log line among a hundred others (#240). Running
 // uncontained is a legitimate choice and stays available — it is just not
-// something Spool decides on the operator's behalf because a daemon happened
+// something Rulo decides on the operator's behalf because a daemon happened
 // to be down.
 func selectDefaultRuntime(log *slog.Logger, choice string, runtimes map[string]runtime.Runtime) (kind, claudeVersion string) {
 	ctx := context.Background()
@@ -1392,7 +1392,7 @@ func healthCacheTTL(interval time.Duration) time.Duration {
 	return ttl
 }
 
-// usageError refuses an invocation Spool cannot honour, on stderr and with
+// usageError refuses an invocation Rulo cannot honour, on stderr and with
 // exit 2: the conventional code for "your command line is wrong", said
 // before anything starts. It names the subcommands there are and where
 // the flag list lives, because someone who typed a subcommand is exactly who

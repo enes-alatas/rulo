@@ -24,16 +24,16 @@ import (
 	"github.com/enes-alatas/rulo/internal/store/sqlite"
 )
 
-// `spool upgrade` (ADR-0057): one root-run command that upgrades the hub a
+// `rulo upgrade` (ADR-0057): one root-run command that upgrades the hub a
 // systemd unit runs, backs it up first, and rolls it back when the new hub
 // doesn't come up healthy at the version it was meant to be. Only the
 // operator runs it: no route, button, tool or timer reaches it.
 
-// releaseTag is a tag `spool upgrade` takes as a target. It is checked
+// releaseTag is a tag `rulo upgrade` takes as a target. It is checked
 // before it goes into a URL, a path or a git command.
 var releaseTag = regexp.MustCompile(`^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$`)
 
-// imageRef is what a candidate's `spool images` must name: a reference by
+// imageRef is what a candidate's `rulo images` must name: a reference by
 // digest, nothing else (ADR-0057).
 var imageRef = regexp.MustCompile(`^[a-z0-9][a-z0-9._/:-]*@sha256:[0-9a-f]{64}$`)
 
@@ -1227,7 +1227,7 @@ func (up *upgrader) check(ctx context.Context, p plan, cand candidate) error {
 	return nil
 }
 
-// parseMigrations reads `spool migrations` strictly: a name a line, each
+// parseMigrations reads `rulo migrations` strictly: a name a line, each
 // matching the migrations' own pattern, or a refusal.
 func parseMigrations(out string) ([]string, error) {
 	var names []string

@@ -45,7 +45,7 @@ func ValidThresholds(arm, force int) bool {
 // the defaults when a value is unset, unparsable, out of range, or the pair
 // is inverted. Reads are forgiving on purpose: a corrupt row must not stop a
 // loop from turning. What it must not be is quiet — a threshold the operator
-// set and Spool is ignoring is invisible from the outside, so anything
+// set and Rulo is ignoring is invisible from the outside, so anything
 // stored-but-unusable is logged. An unset value is the ordinary case and
 // says nothing. log may be nil.
 func RotationThresholds(ctx context.Context, settings store.SettingsStore, log *slog.Logger) (arm, force int) {

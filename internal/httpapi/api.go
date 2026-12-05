@@ -1,4 +1,4 @@
-// Package httpapi exposes Spool's REST + SSE surface and serves the web UI.
+// Package httpapi exposes Rulo's REST + SSE surface and serves the web UI.
 package httpapi
 
 import (
@@ -70,7 +70,7 @@ type Server struct {
 	Surfaces  map[string]surface.Surface
 	DataDir   string
 	ClaudeVer string
-	// Build is which Spool this is, served verbatim by /api/version so a bug
+	// Build is which Rulo this is, served verbatim by /api/version so a bug
 	// report and the control room name the same build.
 	Build version.Info
 	// DefaultRuntime is the kind loops get when a create request doesn't
@@ -784,7 +784,7 @@ func shownOwner(loopRecord *store.Loop) string {
 
 // handleVersion names the build. Unauthenticated like health: everything
 // here is already in the binary anyone asking can run, and an operator
-// filing a bug should not have to find a token to say which Spool it was.
+// filing a bug should not have to find a token to say which Rulo it was.
 func (server *Server) handleVersion(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, server.Build)
 }

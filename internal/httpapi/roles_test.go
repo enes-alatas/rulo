@@ -300,7 +300,7 @@ func TestAStreamReadsAccessOutsideThePublish(t *testing.T) {
 // TestAStreamFollowsItsUsersRole: an admin's open stream stops carrying
 // private messages and transcripts from the next item once they are made a
 // member, and the stream of a removed user ends (#722). A change the bus
-// never hears, as `spool user` makes, counts once streamAccessTTL passes.
+// never hears, as `rulo user` makes, counts once streamAccessTTL passes.
 func TestAStreamFollowsItsUsersRole(t *testing.T) {
 	tables := &accessTables{users: map[string]*store.User{"u-ada": {ID: "u-ada", Role: store.RoleAdmin}},
 		links: map[string][]*store.UserLink{}}
@@ -334,7 +334,7 @@ func TestAStreamFollowsItsUsersRole(t *testing.T) {
 // TestAStreamEndsWithItsSession: a stream opened under a session ends at
 // its next item once that session is signed out of or ended by a password
 // change, while one under the session the change keeps carries on; a reset
-// with no bus to tell, as `spool user` makes, ends it once streamAccessTTL
+// with no bus to tell, as `rulo user` makes, ends it once streamAccessTTL
 // passes, and so does signing out of a session traded for the operator
 // token, which has no user to publish for (#787).
 func TestAStreamEndsWithItsSession(t *testing.T) {

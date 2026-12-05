@@ -10,13 +10,13 @@ import (
 	"time"
 )
 
-// A loop whose claude cannot reach the hub runs its turns without the Spool
+// A loop whose claude cannot reach the hub runs its turns without the Rulo
 // tools: until #476 it said nothing to anyone, and the fleet showed it
 // healthy. Now the CLI's init names the failure before the turn's first API
 // call, so the loop is down for a named reason, and what it was told waits
 // in the queue, unanswered, for a spawn that connects. The fix is outside
-// Spool, so the loop finds it by retrying, and the alert clears on the
-// first spawn whose Spool MCP server connects.
+// Rulo, so the loop finds it by retrying, and the alert clears on the
+// first spawn whose Rulo MCP server connects.
 func TestALoopThatCannotReachTheHubIsDownAndItsWorkWaits(t *testing.T) {
 	t.Parallel()
 	s := startServer(t, t.TempDir())

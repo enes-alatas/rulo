@@ -82,7 +82,7 @@
 // disableAllHooks of true in the workspace's or the user's settings files
 // turns the hooks off unless --settings pins it false (#529).
 // "!echo" is the unscripted default as a directive: it replies with the text
-// the turn received, which is how a test reads what Spool prepended to the
+// the turn received, which is how a test reads what Rulo prepended to the
 // turn's envelopes. Without a script, every turn echoes.
 // "!contains <text>" replies "contains: yes" or "contains: no" for whether
 // the turn received text: how a test sees that a secret reached a loop's
@@ -579,7 +579,7 @@ func main() {
 				reply = state.SystemPrompt
 			case line == "!echo":
 				// the unscripted default, available to a scripted turn: what
-				// a test needs to see anything Spool prepends to a turn's
+				// a test needs to see anything Rulo prepends to a turn's
 				// envelopes rather than puts in the system prompt
 				reply = "echo: " + text
 			case strings.HasPrefix(line, "!contains "):

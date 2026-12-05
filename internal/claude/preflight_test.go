@@ -7,7 +7,7 @@ import (
 )
 
 // TestTestedVersionIsTheReleasePin: the CLI release images install is the
-// one Spool was verified against, and the one fakeclaude says it is, so a
+// one Rulo was verified against, and the one fakeclaude says it is, so a
 // bump of any of the three moves all of them (#1235).
 func TestTestedVersionIsTheReleasePin(t *testing.T) {
 	pin, err := os.ReadFile("../../docker/workstation/claude-code.version")

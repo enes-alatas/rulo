@@ -57,7 +57,7 @@ func IsUnrecognizedModel(res *ResultInfo) bool {
 // does not find this.
 //
 // It is a verdict on the login, not on the turn: every turn fails the same
-// way until the operator logs in again, which happens outside Spool.
+// way until the operator logs in again, which happens outside Rulo.
 func IsLoginRejected(msg *AssistantInfo) bool {
 	return msg != nil && msg.Error == "authentication_failed"
 }

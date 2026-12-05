@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fails when Spool's built docs site would load anything from another
+# Fails when Rulo's built docs site would load anything from another
 # origin (ADR-0071): a script, a stylesheet, an image, a font, a frame or
 # a fetch. A link a reader follows is not a load, and neither is a URL in
 # text.
