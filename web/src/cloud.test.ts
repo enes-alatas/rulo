@@ -17,7 +17,7 @@ import {
 
 const view = (over: Partial<CloudSettings> = {}): CloudSettings => ({
   listener: { on: true, addr: '127.0.0.1:8090', from_flag: false },
-  address: 'https://spool.example.com',
+  address: 'https://rulo.example.com',
   account: { set: false, cli: true },
   ...over,
 })
@@ -63,7 +63,7 @@ describe('checkRows', () => {
     const funnel = checkRows(check, 'https://hub.tail1234.ts.net').find((row) => row.tone === 'bad')
     expect(funnel?.hint).toMatch(/Caddy/)
     expect(funnel?.docs).toBe(FUNNEL_BESIDE_PROXY_DOCS)
-    const other = checkRows(check, 'https://spool.example.com').find((row) => row.tone === 'bad')
+    const other = checkRows(check, 'https://rulo.example.com').find((row) => row.tone === 'bad')
     expect(other?.hint).not.toMatch(/Caddy/)
     expect(other?.docs).toBeUndefined()
     // a name that only contains ts.net is not Tailscale's

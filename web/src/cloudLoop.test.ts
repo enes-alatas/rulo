@@ -27,7 +27,7 @@ const loop = (over: Partial<Parameters<typeof cloudSessionCondition>[0]> = {}) =
 const ok = { state: 'ok', checked_at: 0 } as const
 const settings = (over: Partial<CloudSettings> = {}): CloudSettings => ({
   listener: { on: true, addr: '127.0.0.1:8090', from_flag: false },
-  address: 'https://spool.example.com',
+  address: 'https://rulo.example.com',
   check: ok,
   account: { set: true, cli: true, check: ok },
   ...over,
@@ -180,7 +180,7 @@ describe('scriptOutdated', () => {
 })
 
 describe('checkSays', () => {
-  const setup = (check?: CloudLoopCheck) => ({ check, secret_host: 'spool.example.com' })
+  const setup = (check?: CloudLoopCheck) => ({ check, secret_host: 'rulo.example.com' })
   it('reads a check by its state', () => {
     expect(checkSays(setup(), 'acme/app', '')).toEqual({ text: 'not checked yet', tone: 'todo' })
     expect(checkSays(setup({ state: 'running', current: false }), 'acme/app', '')).toEqual({
@@ -212,7 +212,7 @@ describe('checkSays', () => {
       checkSays(setup({ state: 'failed', stage, checked_at: 1, current: true }), 'acme/app', '')
     expect(failed('environment')).toMatchObject({ text: 'fails: claude.ai refused the start', tone: 'bad' })
     expect(failed('environment').hint).toContain("on the default Claude login's account")
-    expect(failed('token').hint).toContain('network secret for spool.example.com')
+    expect(failed('token').hint).toContain('network secret for rulo.example.com')
     // the hub's detail carries the session's page when the CLI printed one
     // (#1750), and the hint points at it rather than repeat it (#1756)
     const unreached = (detail?: string) =>
@@ -222,7 +222,7 @@ describe('checkSays', () => {
         '',
       )
     expect(unreached('… https://claude.ai/code/session_01Abc says why if so. …').hint).toBe(
-      "The hub heard nothing from the session. claude.ai may have refused it, and its page there says why: the line below has its address. Otherwise check that spool.example.com is in the environment's allowed domains and that its setup script is the one shown here.",
+      "The hub heard nothing from the session. claude.ai may have refused it, and its page there says why: the line below has its address. Otherwise check that rulo.example.com is in the environment's allowed domains and that its setup script is the one shown here.",
     )
     expect(unreached('… which its page says. …').hint).toContain(
       'claude.ai may have refused it, and its page there says why. Otherwise',
