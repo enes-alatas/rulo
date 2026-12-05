@@ -175,7 +175,7 @@ func TestRunExitsTwoWithTheReason(t *testing.T) {
 	}
 	reason := stderr.String()
 	if !strings.HasPrefix(reason, "Refused by Rulo: ") || strings.Count(reason, "\n") != 1 {
-		t.Fatalf("the reason is not one line naming Spool: %q", reason)
+		t.Fatalf("the reason is not one line naming Rulo: %q", reason)
 	}
 
 	stderr.Reset()

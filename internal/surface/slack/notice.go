@@ -10,7 +10,7 @@ import (
 )
 
 // Notices: what the hub itself says through a loop's app, in its own voice
-// ("Spool: …") rather than the loop's (ADR-0029): the answer to a link
+// ("Rulo: …") rather than the loop's (ADR-0029): the answer to a link
 // code, and the login notice. A stranger is told nothing (ADR-0051).
 
 // notices is how many notices a link queues. They are rare and paced by

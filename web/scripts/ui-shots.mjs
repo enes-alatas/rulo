@@ -1096,7 +1096,7 @@ const chatOf = (surface, chatID, title) => ({
     {
       loop: 'watcher',
       status: 'not_in_chat',
-      ...(surface === 'telegram' && { add_link: 'https://t.me/watcher_example_bot?startgroup=spool' }),
+      ...(surface === 'telegram' && { add_link: 'https://t.me/watcher_example_bot?startgroup=rulo' }),
     },
     { loop: 'courier', status: 'no_bot' },
     { loop: 'archivist', status: 'unbound' },
