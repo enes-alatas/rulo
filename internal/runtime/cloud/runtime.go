@@ -364,7 +364,7 @@ func (cloud *Runtime) carriedOn(ctx context.Context, current state, source runti
 		// a turn the hub didn't hear end may have changed the session
 		// out of its sight
 		return "", "its session's last turn was cut off before its Stop post came", nil
-	case current.Connections == "" || current.Connections != cloud.connectionsKey(env):
+	case !cloud.sameConnections(current.Connections, env):
 		// a connection detached since the session started is still
 		// exported in its shell
 		return "", "the loop's connections changed since its session started", nil
@@ -395,11 +395,32 @@ func (cloud *Runtime) carriedOn(ctx context.Context, current state, source runti
 // a guess at one can be tested against offline. "" without a hub key,
 // which carries no session on.
 func (cloud *Runtime) connectionsKey(env map[string]string) string {
+	return cloud.connectionsKeyLabelled(connectionsLabel, env)
+}
+
+// The label the MAC's key is derived under. A state file written before
+// the rename holds a MAC under legacyConnectionsLabel and is read under it
+// for good: relabeling it would read as changed connections on every
+// cloud session (ADR-0074).
+const (
+	connectionsLabel       = "rulo cloud connections"
+	legacyConnectionsLabel = "spool cloud connections"
+)
+
+// sameConnections is whether stored, a state file's connections, is the
+// MAC of env under either label. A state with none never matches.
+func (cloud *Runtime) sameConnections(stored string, env map[string]string) bool {
+	return stored != "" && (stored == cloud.connectionsKey(env) ||
+		stored == cloud.connectionsKeyLabelled(legacyConnectionsLabel, env))
+}
+
+// connectionsKeyLabelled is connectionsKey under the given label.
+func (cloud *Runtime) connectionsKeyLabelled(label string, env map[string]string) string {
 	if len(cloud.HubKey) == 0 {
 		return ""
 	}
 	derive := hmac.New(sha256.New, cloud.HubKey)
-	derive.Write([]byte("spool cloud connections"))
+	derive.Write([]byte(label))
 	mac := hmac.New(sha256.New, derive.Sum(nil))
 	mac.Write(exportLines(env))
 	return hex.EncodeToString(mac.Sum(nil))
