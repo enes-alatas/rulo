@@ -7,4 +7,4 @@ such as a side panel, would fill more than a screen.
 @param width, height: the shot's size in the room, in CSS pixels, so the
   page keeps its place before the lazy image loads
 @param alt: what the shot shows, for a reader who can't see it */ -}}
-<img class="spool-shot" src="{{ printf "shots/%s.png" (.Get "name") | relURL }}" width="{{ .Get "width" }}" height="{{ .Get "height" }}" alt="{{ .Get "alt" }}" loading="lazy">
+<img class="rulo-shot" src="{{ printf "shots/%s.png" (.Get "name") | relURL }}" width="{{ .Get "width" }}" height="{{ .Get "height" }}" alt="{{ .Get "alt" }}" loading="lazy">

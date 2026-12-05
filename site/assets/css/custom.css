@@ -1,4 +1,4 @@
-/* Spool's look on the docs site: the control room's tokens and rules
+/* Rulo's look on the docs site: the control room's tokens and rules
    (ADR-0027, web/src/styles.css), mapped onto the Hextra theme. One
    near-black canvas; white owns identity, links and selection; colour only
    where something wants the reader's attention, which here is the banner on
@@ -22,7 +22,7 @@
   --glass-shadow: 0 18px 40px -24px rgba(0, 0, 0, 0.9);
   --glass-radius: 12px;
 
-  /* Hextra's primary is the theme's accent; Spool's is white (ADR-0027),
+  /* Hextra's primary is the theme's accent; Rulo's is white (ADR-0027),
      so it loses its hue and sits at the text colour's lightness. */
   --primary-hue: 40deg;
   --primary-saturation: 8%;
@@ -186,13 +186,13 @@ samp {
    about 48px tall where the room's buttons are 2rem: they are a landing
    page's one call to action, so padding sets their height here, which no
    button in the room does. */
-.spool-hero-actions {
+.rulo-hero-actions {
   display: flex;
   gap: 12px;
   align-items: center;
   margin-bottom: 2rem;
 }
-.spool-primary-button {
+.rulo-primary-button {
   display: inline-block;
   padding: 0.75rem 1.5rem;
   background: var(--text) !important;
@@ -200,7 +200,7 @@ samp {
   font-weight: 600;
   border-radius: 8px;
 }
-.spool-quiet-button {
+.rulo-quiet-button {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -210,12 +210,12 @@ samp {
   color: var(--text);
   font-weight: 500;
 }
-.spool-quiet-button:hover {
+.rulo-quiet-button:hover {
   border-color: var(--text-muted);
 }
 
 /* The one label style (ADR-0027): mono caps, muted, spaced. */
-.spool-label {
+.rulo-label {
   margin-top: 3rem;
   font-family: var(--mono);
   font-size: 0.625rem;
@@ -284,10 +284,10 @@ article h1,
 /* A section index's cards (section-pages shortcode): the title sits at
    the top of each card, not pushed down to match a taller neighbour, and
    the line saying what a page is for shows in full. */
-.spool-cards .hextra-card > div {
+.rulo-cards .hextra-card > div {
   margin-top: 0;
 }
-.spool-cards .hextra-card-subtitle {
+.rulo-cards .hextra-card-subtitle {
   display: block;
   -webkit-line-clamp: unset;
   line-clamp: unset;
@@ -324,16 +324,16 @@ article h1,
 
 /* The page for a wrong address (layouts/404.html): its column starts
    under the logo and keeps a reading width, as a page's content does. */
-.spool-404 {
+.rulo-404 {
   max-width: 48rem;
 }
 
 /* A diagram (layouts/_shortcodes/diagram.html): drawn on the canvas itself,
    so it takes no frame, at most its drawn width on a wide page. */
-.spool-diagram {
+.rulo-diagram {
   margin: 1.5rem 0;
 }
-.spool-diagram img {
+.rulo-diagram img {
   display: block;
   width: 100%;
   max-width: 680px;
@@ -345,15 +345,15 @@ article h1,
    right of the text and runs off the page's edge, fading into the canvas
    on its left and at its foot, so it has no edge of its own. A phone and a
    narrow window leave it out; reduced motion shows its first frame. */
-.spool-hero-visual {
+.rulo-hero-visual {
   display: none;
 }
 @media (min-width: 1100px) {
   /* the home page only: a guide's wide table still scrolls sideways */
-  html:has(.spool-hero-visual) {
+  html:has(.rulo-hero-visual) {
     overflow-x: clip;
   }
-  .spool-hero-visual {
+  .rulo-hero-visual {
     display: block;
     position: absolute;
     top: 80px;
@@ -369,28 +369,28 @@ article h1,
       linear-gradient(to bottom, transparent, #000 14%, #000 70%, transparent);
     mask-composite: intersect;
   }
-  .spool-hero-visual video,
-  .spool-hero-visual img {
+  .rulo-hero-visual video,
+  .rulo-hero-visual img {
     display: block;
     width: 100%;
     height: auto;
     /* the clip's own shape, before the video has loaded a frame */
     aspect-ratio: 41 / 26;
   }
-  .spool-hero-visual img {
+  .rulo-hero-visual img {
     display: none;
   }
-  body:has(.spool-hero-visual) h1.hx\:bg-clip-text,
-  body:has(.spool-hero-visual) h1.hx\:bg-clip-text + p {
+  body:has(.rulo-hero-visual) h1.hx\:bg-clip-text,
+  body:has(.rulo-hero-visual) h1.hx\:bg-clip-text + p {
     position: relative;
     max-width: 36rem;
   }
 }
 @media (min-width: 1100px) and (prefers-reduced-motion: reduce) {
-  .spool-hero-visual video {
+  .rulo-hero-visual video {
     display: none;
   }
-  .spool-hero-visual img {
+  .rulo-hero-visual img {
     display: block;
   }
 }
@@ -398,10 +398,10 @@ article h1,
 /* A clip of the control room (layouts/_shortcodes/clip.html, #1698): the
    room's own dark page, so it takes a frame as a screenshot would, at most
    its recorded width. */
-.spool-clip {
+.rulo-clip {
   margin: 1.5rem 0;
 }
-.spool-clip video {
+.rulo-clip video {
   display: block;
   width: 100%;
   max-width: 720px;
@@ -412,7 +412,7 @@ article h1,
 
 /* A shot drawn at its width in the room (layouts/_shortcodes/shot.html),
    never wider than the page. */
-.spool-shot {
+.rulo-shot {
   max-width: 100%;
   height: auto;
 }

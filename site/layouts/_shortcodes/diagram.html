@@ -5,7 +5,7 @@ text stays readable at a phone's width.
 @param name: the file name without .svg
 @param alt: what the diagram says, for a reader who can't see it */ -}}
 {{- $name := .Get "name" -}}
-<figure class="spool-diagram">
+<figure class="rulo-diagram">
   <picture>
     <source media="(max-width: 640px)" srcset="{{ printf "images/diagrams/%s-narrow.svg" $name | relURL }}">
     <img src="{{ printf "images/diagrams/%s.svg" $name | relURL }}" alt="{{ .Get "alt" }}">
