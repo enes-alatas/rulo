@@ -54,7 +54,7 @@ func TestACloudLoopsSessionRunsOnTheLoopsModel(t *testing.T) {
 	if got := resolvedModel(t, hub, "stratus"); got != "claude-haiku-5-5" {
 		t.Errorf("after the model change the loop ran on %q, want claude-haiku-5-5", got)
 	}
-	var events []spoolEvent
+	var events []hubEvent
 	hub.mustJSON("GET", "/api/loops/stratus/events?limit=200", nil, &events)
 	said := false
 	for _, event := range events {

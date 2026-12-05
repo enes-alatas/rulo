@@ -532,7 +532,7 @@ func (router *Router) recordStormDrop(ctx context.Context, fromID, fromName stri
 	event := &store.Event{
 		LoopID:  fromID,
 		TS:      time.Now().UnixMilli(),
-		Type:    "spool",
+		Type:    store.EventTypeHub,
 		Subtype: "storm_drop",
 		Payload: fmt.Sprintf(`{"from":%q,"to":%q,"limit_per_hour":%d}`, fromName, target.Name, stormLimit),
 	}

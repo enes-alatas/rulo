@@ -856,7 +856,7 @@ func (actor *Actor) handleCmd(command cmd) {
 				actor.loop.ID, actor.loop.Model, "", now()); err != nil {
 				actor.log().Error("clear model refusal", "err", err)
 			}
-			actor.storeSpoolEvent("model_retry", fmt.Sprintf(`{"model":%q}`, actor.loop.Model))
+			actor.storeHubEvent("model_retry", fmt.Sprintf(`{"model":%q}`, actor.loop.Model))
 			if !actor.paused && !actor.loop.WorkstationOff {
 				actor.drainStoredInbox()
 				if len(actor.inbox) == 0 {
@@ -1112,7 +1112,7 @@ func (actor *Actor) wake() {
 	actor.sawInit = false
 	actor.state = StateWaking
 	_ = actor.deps.Store.Loops().SetRuntime(ctx, actor.loop.ID, actor.loop.CurrentSessionID, proc.PID())
-	actor.storeSpoolEvent("proc_spawn", fmt.Sprintf(`{"pid":%d,"resume":%v}`, proc.PID(), !fresh))
+	actor.storeHubEvent("proc_spawn", fmt.Sprintf(`{"pid":%d,"resume":%v}`, proc.PID(), !fresh))
 	actor.publishState()
 	// The CLI emits nothing (not even init) until the first user message, so
 	// send queued work immediately rather than waiting for init.
@@ -1576,14 +1576,14 @@ func (actor *Actor) moveIntoWorkstation() {
 	left, err := rehome(context.Background(), &actor.deps, &actor.loop)
 	if err != nil {
 		actor.log().Error("rehome", "err", err)
-		actor.storeSpoolEvent("rehome_failed", fmt.Sprintf(`{"error":%q}`, err.Error()))
+		actor.storeHubEvent("rehome_failed", fmt.Sprintf(`{"error":%q}`, err.Error()))
 		return
 	}
 	// the host was up; the workstation has never been built, and its first
 	// wake builds it, so until then it is unprovisioned, not lost (#639)
 	actor.wsEverUp = false
 	actor.log().Info("rehomed into a docker workstation", "left", left)
-	actor.storeSpoolEvent("rehomed", fmt.Sprintf(`{"runtime":%q,"left":%q}`, store.RuntimeDocker, left))
+	actor.storeHubEvent("rehomed", fmt.Sprintf(`{"runtime":%q,"left":%q}`, store.RuntimeDocker, left))
 	actor.publishState()
 }
 
@@ -2150,7 +2150,7 @@ func (actor *Actor) handleProcExit() {
 	actor.procEvents = nil
 	actor.idleTimer.Stop()
 	_ = actor.deps.Store.Loops().SetRuntime(context.Background(), actor.loop.ID, actor.loop.CurrentSessionID, 0)
-	actor.storeSpoolEvent("proc_exit", fmt.Sprintf(`{"pid":%d,"code":%d}`, pid, exit.Code))
+	actor.storeHubEvent("proc_exit", fmt.Sprintf(`{"pid":%d,"code":%d}`, pid, exit.Code))
 
 	wasDraining := actor.state == StateDraining
 	inTurn := actor.turn != nil
@@ -2232,7 +2232,7 @@ func (actor *Actor) handleProcExit() {
 		// running will not be resumable later either. Retrying it forever
 		// would leave a perfectly healthy loop reading as dead, so rotate
 		// onto a fresh session and carry the mission across.
-		actor.storeSpoolEvent("resume_failed",
+		actor.storeHubEvent("resume_failed",
 			fmt.Sprintf(`{"session":%q,"attempt":%d,"stderr":%q}`,
 				actor.loop.CurrentSessionID, actor.deadResumes, claude.LastLines(exit.Stderr, 500)))
 		actor.noteWakeFailure(WakeFailureCrashed)
@@ -2245,7 +2245,7 @@ func (actor *Actor) handleProcExit() {
 		actor.requeueBatch()
 		actor.crashBackoff()
 	default:
-		actor.storeSpoolEvent("crash", fmt.Sprintf(`{"code":%d,"stderr":%q}`, exit.Code, claude.LastLines(exit.Stderr, 2000)))
+		actor.storeHubEvent("crash", fmt.Sprintf(`{"code":%d,"stderr":%q}`, exit.Code, claude.LastLines(exit.Stderr, 2000)))
 		actor.log().Warn("claude process crashed", "code", exit.Code, "stderr", claude.LastLines(exit.Stderr, 500))
 		actor.carryCrashedBatch(killedFor)
 		if operatorEnded {
@@ -2307,7 +2307,7 @@ func (actor *Actor) carryCrashedBatch(killedFor string) {
 		// marked before anything says the batch was dropped, so whatever
 		// rereads the message on it reads the mark
 		actor.tellDropped(dropped)
-		actor.storeSpoolEvent("batch_dropped", fmt.Sprintf(`{"envelopes":%d,"attempts":%d}`,
+		actor.storeHubEvent("batch_dropped", fmt.Sprintf(`{"envelopes":%d,"attempts":%d}`,
 			len(dropped), crashAttemptLimit))
 		actor.log().Warn("dropped what crashed every process that ran it",
 			"envelopes", len(dropped), "attempts", crashAttemptLimit)
@@ -2387,7 +2387,7 @@ func (actor *Actor) refuseModel(sentence string) {
 	if err := actor.deps.Store.Loops().SetModelRefusal(ctx, actor.loop.ID, actor.spawnModel, sentence, now()); err != nil {
 		actor.log().Error("record model refusal", "err", err)
 	}
-	actor.storeSpoolEvent("model_unrecognized",
+	actor.storeHubEvent("model_unrecognized",
 		fmt.Sprintf(`{"model":%q,"detail":%q}`, actor.spawnModel, sentence))
 	actor.log().Warn("model not recognized; loop holds until it is edited", "model", actor.spawnModel)
 	actor.drainRefusedProcess()
@@ -2522,7 +2522,7 @@ func (actor *Actor) publishLoginNotice(notice surface.LoginNotice) {
 // included, goes back to the front of the queue, and the process that ran
 // the old model is drained so that the next one is spawned on the new.
 func (actor *Actor) retryEditedModel() {
-	actor.storeSpoolEvent("model_retry",
+	actor.storeHubEvent("model_retry",
 		fmt.Sprintf(`{"model":%q,"refused":%q}`, actor.loop.Model, actor.spawnModel))
 	actor.inbox = append(append([]Envelope(nil), actor.currentBatch...), actor.inbox...)
 	actor.drainRefusedProcess()
@@ -2555,7 +2555,7 @@ func (actor *Actor) recordOversizedBatch() {
 	for _, env := range actor.currentBatch {
 		chars += len(env.Text)
 	}
-	actor.storeSpoolEvent("message_too_long", fmt.Sprintf(
+	actor.storeHubEvent("message_too_long", fmt.Sprintf(
 		`{"messages":%d,"chars":%d,"model":%q,"window_tokens":%d}`,
 		len(actor.currentBatch), chars, actor.activeModel, ContextLimit(actor.activeModel)))
 	actor.log().Warn("message too long for the model's context window",
@@ -2570,9 +2570,9 @@ func (actor *Actor) rotateSession(reason, detail string) {
 	old := actor.loop.CurrentSessionID
 	_ = actor.deps.Store.Sessions().End(context.Background(), old, store.EndReasonLost, now())
 	if detail == "" {
-		actor.storeSpoolEvent(reason, fmt.Sprintf(`{"old_session":%q}`, old))
+		actor.storeHubEvent(reason, fmt.Sprintf(`{"old_session":%q}`, old))
 	} else {
-		actor.storeSpoolEvent(reason, fmt.Sprintf(`{"old_session":%q,"stderr":%q}`, old, detail))
+		actor.storeHubEvent(reason, fmt.Sprintf(`{"old_session":%q,"stderr":%q}`, old, detail))
 		actor.log().Warn("session cannot be resumed; rotating", "old_session", old, "stderr", detail)
 	}
 	actor.requeueBatch()
@@ -2597,9 +2597,9 @@ func (actor *Actor) rotateContext(detail string) {
 	old := actor.loop.CurrentSessionID
 	_ = actor.deps.Store.Sessions().End(context.Background(), old, store.EndReasonRotated, now())
 	if detail == "" {
-		actor.storeSpoolEvent("context_rotated", fmt.Sprintf(`{"old_session":%q,"fill_pct":%d}`, old, actor.fillPct))
+		actor.storeHubEvent("context_rotated", fmt.Sprintf(`{"old_session":%q,"fill_pct":%d}`, old, actor.fillPct))
 	} else {
-		actor.storeSpoolEvent("context_rotated", fmt.Sprintf(`{"old_session":%q,"fill_pct":%d,"stderr":%q}`, old, actor.fillPct, detail))
+		actor.storeHubEvent("context_rotated", fmt.Sprintf(`{"old_session":%q,"fill_pct":%d,"stderr":%q}`, old, actor.fillPct, detail))
 	}
 	actor.log().Info("context rotated", "old_session", old, "fill_pct", actor.fillPct)
 	actor.startFreshSession()
@@ -2679,7 +2679,7 @@ func (actor *Actor) crashBackoff() {
 		// than idle, and the ladder it climbs is what says "this is not
 		// getting better" — so record it where the operator reads the
 		// loop's story, next to the crash it follows.
-		actor.storeSpoolEvent("retry_scheduled", fmt.Sprintf(`{"in_ms":%d}`, actor.backoff.Milliseconds()))
+		actor.storeHubEvent("retry_scheduled", fmt.Sprintf(`{"in_ms":%d}`, actor.backoff.Milliseconds()))
 		actor.retryTimer.Reset(actor.backoff)
 	}
 }
@@ -2899,7 +2899,7 @@ func (actor *Actor) power(verb string) error {
 		return fmt.Errorf("unknown power verb %q", verb)
 	}
 
-	actor.storeSpoolEvent("workstation_power", fmt.Sprintf(`{"verb":%q,"ok":%v}`, verb, err == nil))
+	actor.storeHubEvent("workstation_power", fmt.Sprintf(`{"verb":%q,"ok":%v}`, verb, err == nil))
 	if err == nil {
 		// the operator acted on the workstation: whatever it still is, the
 		// verdict that follows starts the watch over
@@ -2979,7 +2979,7 @@ func (actor *Actor) forgetSession(ctx context.Context, reason string) {
 	// standing would have the next restart retire the healthy session that
 	// replaced it
 	actor.setRotationState(false, actor.handoffNote)
-	actor.storeSpoolEvent("session_forgotten", fmt.Sprintf(`{"old_session":%q}`, old))
+	actor.storeHubEvent("session_forgotten", fmt.Sprintf(`{"old_session":%q}`, old))
 }
 
 // setWorkstationOff records the operator's intent, in memory and in the DB,
@@ -3069,7 +3069,7 @@ func (actor *Actor) setWorkstationDown(reason, detail string) {
 	actor.wsReason = reason
 	actor.wsDetail = detail
 	if raised {
-		actor.storeSpoolEvent("workstation_down", fmt.Sprintf(`{"reason":%q,"detail":%q}`, reason, detail))
+		actor.storeHubEvent("workstation_down", fmt.Sprintf(`{"reason":%q,"detail":%q}`, reason, detail))
 		actor.log().Warn("workstation down", "reason", reason, "detail", detail)
 	}
 	actor.watchDown()
@@ -3096,7 +3096,7 @@ func (actor *Actor) setWorkstationUp() {
 	actor.wsReason = ""
 	actor.wsDetail = ""
 	if wasAlert {
-		actor.storeSpoolEvent("workstation_up", "{}")
+		actor.storeHubEvent("workstation_up", "{}")
 		actor.log().Info("workstation up")
 	}
 	actor.watchDown()
@@ -3270,8 +3270,8 @@ func (actor *Actor) storeClaudeEvent(ev claude.Event) {
 	actor.deps.Bus.Publish(bus.Item{Kind: bus.KindAgentEvent, LoopID: actor.loop.ID, Payload: event})
 }
 
-func (actor *Actor) storeSpoolEvent(subtype, payload string) {
-	actor.storeEventFull("spool", subtype, payload)
+func (actor *Actor) storeHubEvent(subtype, payload string) {
+	actor.storeEventFull(store.EventTypeHub, subtype, payload)
 }
 
 func (actor *Actor) storeEventFull(typ, subtype, payload string) {

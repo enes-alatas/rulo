@@ -48,7 +48,7 @@ func TestMissionRotationTellsTheLoopWhy(t *testing.T) {
 	}
 
 	if !s.hasEvent("clerk", "context_rotated", 30*time.Second) {
-		t.Fatal("the mission save's rotation was not recorded as a spool event")
+		t.Fatal("the mission save's rotation was not recorded as a hub event")
 	}
 	s.waitState("clerk", "asleep", 30*time.Second)
 	s.stop()

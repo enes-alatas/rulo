@@ -172,7 +172,7 @@ func TestACloudLoopRunsAPastedScriptOnceACheckPassesUnderIt(t *testing.T) {
 	if view.ScriptState != "current" {
 		t.Errorf("the loop's new session reported script_state %q, want current", view.ScriptState)
 	}
-	var events []spoolEvent
+	var events []hubEvent
 	hub.mustJSON("GET", "/api/loops/nimbus/events?limit=200", nil, &events)
 	said := false
 	for _, event := range events {

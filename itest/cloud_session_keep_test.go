@@ -77,7 +77,7 @@ func TestACloudLoopKeepsItsSessionThroughARotationAndAPause(t *testing.T) {
 	if moved.IsError || len(cloudVMs(t, hub)) != 2 {
 		t.Fatalf("the turn after attaching a connection: %+v in %d sessions, want a session of its own", moved, len(cloudVMs(t, hub)))
 	}
-	var events []spoolEvent
+	var events []hubEvent
 	hub.mustJSON("GET", "/api/loops/cumulus/events?limit=200", nil, &events)
 	said := false
 	for _, event := range events {

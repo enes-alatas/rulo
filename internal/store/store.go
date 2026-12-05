@@ -1028,6 +1028,12 @@ type Turn struct {
 	DurationMS    int64 `json:"duration_ms"`
 }
 
+// EventTypeHub is the type of an event the hub writes itself, a process
+// spawned or a problem opened, beside those the CLI streams. A hub's
+// history from before the rename holds spool for good (ADR-0074), which
+// the control room's timeline accepts beside it (issue 1799).
+const EventTypeHub = "rulo"
+
 type Event struct {
 	ID        int64  `json:"id"`
 	LoopID    string `json:"loop_id"`

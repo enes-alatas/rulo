@@ -55,7 +55,7 @@ func TestAnEnvChangeReachesTheNextTurn(t *testing.T) {
 		}
 	}
 	for _, e := range s.eventsQuery("aster", "limit=500") {
-		if e.Type == "spool" && e.Subtype == "context_rotated" {
+		if e.Type == "rulo" && e.Subtype == "context_rotated" {
 			t.Fatalf("an env change rotated the context: %s", e.Payload)
 		}
 	}

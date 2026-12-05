@@ -433,8 +433,9 @@ the gate and the roles are the release plan the operator agreed on
 - Prettier + ESLint, CI-gated. API types live in `src/api.ts` only, mirrored by
   hand from the Go structs (snake_case JSON) and checked in review until the
   API freezes at L6.
-- A new `spool` event subtype ships with its timeline copy in `src/timeline.ts`
-  in the PR that emits it: `spoolNote` renders nothing for a subtype it doesn't
+- A new hub event subtype (type `rulo`, which a hub's history from before the
+  rename holds as `spool`) ships with its timeline copy in `src/timeline.ts`
+  in the PR that emits it: `ruloNote` renders nothing for a subtype it doesn't
   know.
 - A control's dressing (well, hairline, radius, focus ring, disabled
   treatment) sits on `input`, `textarea` and `select` themselves, never on a

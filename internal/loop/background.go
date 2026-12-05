@@ -107,7 +107,7 @@ func (actor *Actor) oweEndedCommands(count int, by string) {
 	actor.loop.BackgroundEnded += count
 	actor.loop.BackgroundEndedBy = by
 	actor.setBackground(context.Background())
-	actor.storeSpoolEvent("background_ended", fmt.Sprintf(`{"count":%d,"by":%q}`, count, by))
+	actor.storeHubEvent("background_ended", fmt.Sprintf(`{"count":%d,"by":%q}`, count, by))
 }
 
 // restoreBackground reads what the loop's row says at the actor's start:

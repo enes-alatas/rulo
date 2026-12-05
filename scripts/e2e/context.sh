@@ -93,11 +93,11 @@ print("is_error=%s in=%s cache_read=%s out=%s text=%r" % (
 }
 
 # every spool-origin event, which is where a crash or a failed resume lands
-spool_events() {
+hub_events() {
   api "$BASE/api/loops/$1/events?limit=400" | python3 -c '
 import json,sys
 for e in json.load(sys.stdin):
-    if e.get("type") == "spool":
+    if e.get("type") == "rulo":
         print("   ", e.get("subtype"), (e.get("payload") or "")[:600])'
 }
 
@@ -138,7 +138,7 @@ if [[ "$MODE" == "oversize" ]]; then
     log "no completed turn within 300s"
   fi
   log "context now: $(context ctxprobe)"
-  log "spool events:"; spool_events ctxprobe
+  log "hub events:"; hub_events ctxprobe
   exit 0
 fi
 
@@ -158,7 +158,7 @@ PY
   else
     log "message $i -> NO completed turn within 240s; the window likely gave out"
     log "context now: $(context ctxprobe)"
-    log "spool events:"; spool_events ctxprobe
+    log "hub events:"; hub_events ctxprobe
     log "done (failure observed at message $i)"
     exit 0
   fi
@@ -166,4 +166,4 @@ done
 
 log "reached $MAX_MESSAGES messages without a failure"
 log "final context: $(context ctxprobe)"
-log "spool events:"; spool_events ctxprobe
+log "hub events:"; hub_events ctxprobe

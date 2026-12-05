@@ -93,7 +93,7 @@ func TestARefusalOfAModelEditedMidTurnHoldsNothing(t *testing.T) {
 	// The run took the race: the refusal arrived after the edit.
 	raced := false
 	for _, e := range s.eventsQuery("aster", "limit=500") {
-		if e.Type == "spool" && e.Subtype == "model_retry" && strings.Contains(e.Payload, `"refused":"claude-nosuch-slow-1"`) {
+		if e.Type == "rulo" && e.Subtype == "model_retry" && strings.Contains(e.Payload, `"refused":"claude-nosuch-slow-1"`) {
 			raced = true
 		}
 	}

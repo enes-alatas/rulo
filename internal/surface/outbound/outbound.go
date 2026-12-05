@@ -104,7 +104,7 @@ func (ledger *Ledger) FailedEvent(ctx context.Context, loopID, chat string, atte
 	event := &store.Event{
 		LoopID:  loopID,
 		TS:      time.Now().UnixMilli(),
-		Type:    "spool",
+		Type:    store.EventTypeHub,
 		Subtype: "send_failed",
 		Payload: fmt.Sprintf(`{"chat":%q,"attempts":%d,"error":%q,"text":%q}`,
 			chat, attempts, sendErr, Excerpt(text, excerptLen)),
@@ -196,7 +196,7 @@ func (ledger *Ledger) noticeEvent(ctx context.Context, loopID, payload string) {
 	event := &store.Event{
 		LoopID:  loopID,
 		TS:      time.Now().UnixMilli(),
-		Type:    "spool",
+		Type:    store.EventTypeHub,
 		Subtype: "owner_notice",
 		Payload: payload,
 	}

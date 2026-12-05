@@ -214,7 +214,7 @@ func waitTurnInit(t *testing.T, hub *server, name, turnID string, timeout time.D
 // hub, the way a dying workstation or the OOM killer ends one.
 func killClaude(t *testing.T, hub *server, name string) {
 	t.Helper()
-	var newest spoolEvent
+	var newest hubEvent
 	for _, event := range hub.eventsQuery(name, "limit=200") {
 		if event.Subtype == "proc_spawn" && event.ID > newest.ID {
 			newest = event
