@@ -3,6 +3,7 @@ package managementtoken
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -33,27 +34,30 @@ func (tokens *tokenStore) Touch(_ context.Context, id string, at int64) error {
 	return nil
 }
 
-// Verify takes a held token before its end, and refuses everything else
-// alike: no shape, the operator token's or a loop token's shape, a token
-// never minted or revoked, and one at or past its end (ADR-0067).
+// Verify takes a held token before its end, one minted under the old prefix
+// included (ADR-0074), and refuses everything else alike: no shape, the
+// operator token's or a loop token's shape, a token never minted or
+// revoked, and one at or past its end (ADR-0067).
 func TestVerifyTakesOnlyAHeldTokenBeforeItsEnd(t *testing.T) {
 	now := time.UnixMilli(1_000_000)
 	live, ending, endless := store.NewManagementToken(), store.NewManagementToken(), store.NewManagementToken()
+	legacy := store.LegacyManagementTokenPrefix + strings.TrimPrefix(store.NewManagementToken(), store.ManagementTokenPrefix)
 	tokens := &tokenStore{byValue: map[string]*store.ManagementToken{
 		live:    {ID: "manage_1", Name: "watcher", ExpiresAt: now.UnixMilli() + 1},
 		ending:  {ID: "manage_2", Name: "ended", ExpiresAt: now.UnixMilli()},
 		endless: {ID: "manage_3", Name: "endless"},
+		legacy:  {ID: "manage_4", Name: "minted on v0.9"},
 	}}
 	ctx := context.Background()
 	checker := &Checker{Tokens: tokens, Now: func() time.Time { return now }}
-	for _, token := range []string{live, endless} {
+	for _, token := range []string{live, endless, legacy} {
 		got, err := checker.Verify(ctx, token)
 		if want := tokens.byValue[token]; err != nil || got != (Identity{ID: want.ID, Name: want.Name}) {
 			t.Fatalf("Verify(%s's token) = %+v, %v", tokens.byValue[token].Name, got, err)
 		}
 	}
-	if len(tokens.touched) != 2 || tokens.touched[0] != now.UnixMilli() {
-		t.Fatalf("uses recorded %v, want two at %d", tokens.touched, now.UnixMilli())
+	if len(tokens.touched) != 3 || tokens.touched[0] != now.UnixMilli() {
+		t.Fatalf("uses recorded %v, want three at %d", tokens.touched, now.UnixMilli())
 	}
 	refused := map[string]string{
 		"past its end":   ending,
@@ -61,6 +65,7 @@ func TestVerifyTakesOnlyAHeldTokenBeforeItsEnd(t *testing.T) {
 		"empty":          "",
 		"a loop token's": store.NewHubMCPToken(),
 		"the prefix":     store.ManagementTokenPrefix,
+		"the old prefix": store.LegacyManagementTokenPrefix,
 		"padded":         live + "x",
 		"in a sentence":  "token " + live,
 	}
@@ -69,7 +74,7 @@ func TestVerifyTakesOnlyAHeldTokenBeforeItsEnd(t *testing.T) {
 			t.Errorf("Verify(%s) = %+v, %v; want ErrRefused", name, got, err)
 		}
 	}
-	if len(tokens.touched) != 2 {
+	if len(tokens.touched) != 3 {
 		t.Fatalf("a refused token recorded a use: %v", tokens.touched)
 	}
 	if actor := (Identity{ID: "manage_1", Name: "watcher"}).Actor(); actor != "manage:watcher#manage_1" {

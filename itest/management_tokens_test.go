@@ -20,7 +20,7 @@ type managementTokenJSON struct {
 	LastUsedAt int64  `json:"last_used_at"`
 }
 
-var managementTokenShape = regexp.MustCompile(`^spool_manage_[A-Za-z0-9_-]{43}$`)
+var managementTokenShape = regexp.MustCompile(`^rulo_manage_[A-Za-z0-9_-]{43}$`)
 
 // mintManagementToken mints a token as the session cookie's user, or as the
 // operator token when cookie is "", and returns it with the id its
@@ -112,7 +112,7 @@ func TestAManagementTokenIsShownOnceAndOpensNoOperatorRoute(t *testing.T) {
 	}
 	_, listed := srv.do("GET", "/api/management-tokens", nil)
 	for _, place := range map[string]string{"the list": string(listed), "the log": srv.log()} {
-		if strings.Contains(place, token[len("spool_manage_"):]) || strings.Contains(place, other[len("spool_manage_"):]) {
+		if strings.Contains(place, token[len("rulo_manage_"):]) || strings.Contains(place, other[len("rulo_manage_"):]) {
 			t.Fatal("a minted token's value is in " + place)
 		}
 	}

@@ -187,25 +187,31 @@ func TestEncodedFormsLeaveOtherTextAlone(t *testing.T) {
 
 // fixtureManagementToken is management-token shaped and says it is a fixture, so the
 // secret scanner lets it be (scripts/secret-rules.awk).
-const fixtureManagementToken = "spool_manage_" + "fixtureFIXTUREfixtureFIXTUREfixtureFIXTURE0"
+const fixtureManagementToken = "rulo_manage_" + "fixtureFIXTUREfixtureFIXTUREfixtureFIXTURE0"
+
+// fixtureLegacyManagementToken is one minted before the rename to Rulo.
+const fixtureLegacyManagementToken = "spool_manage_" + "fixtureFIXTUREfixtureFIXTUREfixtureFIXTURE0"
 
 // A management token is kept only as its hash, so no source names its value:
-// the redactor masks it by its shape, loaded or not (ADR-0067).
+// the redactor masks it by its shape, loaded or not (ADR-0067), under the
+// old prefix as under the new one (ADR-0074).
 func TestManagementTokensAreMaskedByTheirShape(t *testing.T) {
 	unloaded := New(&fakeSource{}, 0)
 	loadedRedactor, _ := loaded(t, Secret{Name: "GH_TOKEN", Value: "ghp_abcdefghij"})
 	for name, redactor := range map[string]*Redactor{"unloaded": unloaded, "loaded": loadedRedactor} {
-		got := redactor.Text("export SPOOL_AGENT=" + fixtureManagementToken + " and ghp_abcdefghij")
-		want := "export SPOOL_AGENT=<redacted:management_token> and ghp_abcdefghij"
-		if name == "loaded" {
-			want = "export SPOOL_AGENT=<redacted:management_token> and <redacted:GH_TOKEN>"
-		}
-		if got != want {
-			t.Errorf("%s: Text = %q, want %q", name, got, want)
+		for _, token := range []string{fixtureManagementToken, fixtureLegacyManagementToken} {
+			got := redactor.Text("export AGENT_TOKEN=" + token + " and ghp_abcdefghij")
+			want := "export AGENT_TOKEN=<redacted:management_token> and ghp_abcdefghij"
+			if name == "loaded" {
+				want = "export AGENT_TOKEN=<redacted:management_token> and <redacted:GH_TOKEN>"
+			}
+			if got != want {
+				t.Errorf("%s: Text = %q, want %q", name, got, want)
+			}
 		}
 	}
 	// the prefix alone, or a value too short to be one, is not a token
-	for _, text := range []string{"spool_manage_ is the prefix", "spool_manage_short"} {
+	for _, text := range []string{"rulo_manage_ is the prefix", "rulo_manage_short", "spool_manage_ was the prefix", "spool_manage_short"} {
 		if got := unloaded.Text(text); got != text {
 			t.Errorf("Text(%q) = %q, want it untouched", text, got)
 		}
