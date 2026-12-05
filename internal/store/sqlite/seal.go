@@ -42,10 +42,13 @@ const sealedPrefix = "sealed:v1:"
 // keyCheck is a known value sealed under the key the database was sealed
 // with, kept in settings under keyCheckSetting. Opening it proves a key is
 // that one before anything is read with it, so a wrong key is refused at
-// start rather than met as a failed read later.
+// start rather than met as a failed read later. A database sealed before
+// the rename holds legacyKeyCheck, and keeps it for good: rewriting it
+// would gain nothing, and the hub accepts either (ADR-0074).
 const (
 	keyCheckSetting = "hub_key_check"
-	keyCheck        = "spool hub key"
+	keyCheck        = "rulo hub key"
+	legacyKeyCheck  = "spool hub key"
 )
 
 // ErrKeyLost is a database holding sealed secrets with no key beside it.
@@ -167,7 +170,7 @@ func (database *DB) unseal(dir string, forget bool) (bool, error) {
 	}
 	database.key, database.sealer = key, sealer
 	if sealedBefore {
-		if opened, err := sealer.open(check); err != nil || opened != keyCheck {
+		if opened, err := sealer.open(check); err != nil || (opened != keyCheck && opened != legacyKeyCheck) {
 			if !forget {
 				return false, ErrKeyMismatch
 			}
