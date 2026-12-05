@@ -94,7 +94,7 @@ plan=$(
 					+ ", " + ($o.database_specific.url // ("https://pkg.go.dev/vuln/" + $f.osv)) + "\n"
 					+ "- **Found:** " + (if $std then "" else "`" + $at.module + "` " end) + ($at.version | gover // "?")
 					+ "; fixed in " + ($f.fixed_version | gover // "no release yet") + "\n"
-					+ "- **Reached:** govulncheck finds Spool calling an affected symbol\n"
+					+ "- **Reached:** govulncheck finds Rulo calling an affected symbol\n"
 					+ "- **Scan:** " + $run + "\n\n"
 					+ (if $std then "Bump the `toolchain` line in go.mod to the fixed release."
 					   else "Adopt the Dependabot PR if there is one; otherwise `go get " + $at.module + "@" + ($f.fixed_version // "latest") + " && go mod tidy`." end)),
@@ -156,7 +156,7 @@ while IFS= read -r line; do
 		"### What needs doing\n\n" + .what + "\n\n"
 		+ "### Where it lives\n\n" + .where + "\n\n"
 		+ "### Out of scope\n\n"
-		+ "Anything beyond the bump. Whether this makes Spool exploitable is assessed in private, never in this issue.\n\n"
+		+ "Anything beyond the bump. Whether this makes Rulo exploitable is assessed in private, never in this issue.\n\n"
 		+ "Filed by the `advisories` workflow (#737); the routine is in docs/QUALITY.md.\n"
 		+ $marker
 	' <<<"$line" >"$work/body"

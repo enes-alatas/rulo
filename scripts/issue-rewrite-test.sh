@@ -159,8 +159,9 @@ add="issue edit 7 -R o/r --add-label needs-rewrite | issue comment 7 -R o/r --bo
 remove="issue edit 7 -R o/r --remove-label needs-rewrite"
 
 step "a broken title is labelled and told once" "$(issue "$bad" "$clean" chore)" 0 "$add"
-if ! grep -qF '<!-- spool:needs-rewrite -->' "$stub/note" || ! grep -qF -- '- Title: names' "$stub/note"; then
-	echo "FAIL the comment carries its marker and the rule"
+if ! grep -qF '<!-- spool:needs-rewrite -->' "$stub/note" || ! grep -qF -- '- Title: names' "$stub/note" ||
+	! grep -qxF '— Rulo maintainers' "$stub/note"; then
+	echo "FAIL the comment carries its marker, the rule and the signature"
 	fails=$((fails + 1))
 elif grep -qE 'ADR-0059|cloud_connections' "$stub/note"; then
 	echo "FAIL the comment echoes the title"

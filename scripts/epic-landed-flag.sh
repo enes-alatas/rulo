@@ -79,7 +79,7 @@ while read -r -u 3 epic flagged || [ -n "$epic" ]; do
 			echo
 			echo "If work is still missing, file it as a child issue of this one, and the label comes off by itself once that child is open."
 			echo
-			echo '— Spool maintainers'
+			echo '— Rulo maintainers'
 			echo
 			echo '<sub>Posted automatically by the <code>issue-guards</code> workflow (.github/workflows/secret-redact.yml).</sub>'
 		} > "$work/note.md"

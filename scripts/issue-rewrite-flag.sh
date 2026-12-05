@@ -84,7 +84,7 @@ case $status in
 		echo
 		echo "Edit the title or the body, and the label comes off by itself once they pass."
 		echo
-		echo '— Spool maintainers'
+		echo '— Rulo maintainers'
 		echo
 		echo '<sub>Posted automatically by the <code>issue-guards</code> workflow (.github/workflows/secret-redact.yml).</sub>'
 	} > "$work/note.md"

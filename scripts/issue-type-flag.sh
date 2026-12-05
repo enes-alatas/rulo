@@ -120,7 +120,7 @@ case $status in
 			echo
 			echo "Edit the body or add the label, and \`needs-type\` comes off by itself once it passes."
 			echo
-			echo '— Spool maintainers'
+			echo '— Rulo maintainers'
 			echo
 			echo '<sub>Posted automatically by the <code>issue-guards</code> workflow (.github/workflows/secret-redact.yml).</sub>'
 		} > "$work/note.md"
