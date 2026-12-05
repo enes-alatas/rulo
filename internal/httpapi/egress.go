@@ -45,7 +45,7 @@ type EgressWall interface {
 const codeEgressHostInvalid = "egress_host_invalid"
 
 // gatewayReason is the built-in group the hub's own entry is shown in.
-const gatewayReason = "The hub: the loop's MCP tools and hooks reach Spool on this one port of your machine, and on no other."
+const gatewayReason = "The hub: the loop's MCP tools and hooks reach Rulo on this one port of your machine, and on no other."
 
 // egressView is GET /api/settings/egress, and the answer to every change.
 type egressView struct {

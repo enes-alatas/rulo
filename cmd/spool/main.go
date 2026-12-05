@@ -287,7 +287,7 @@ func main() {
 		log.Warn("claude version unknown until the workstation image exists — run `make image`, or what `spool images` prints (#14)",
 			"image", *workstationImage)
 	case !containsVersion(ver, claude.TestedVersion):
-		log.Warn("claude version differs from the one Spool was verified against",
+		log.Warn("claude version differs from the one Rulo was verified against",
 			"found", ver, "tested", claude.TestedVersion)
 	}
 	logImageSource(context.Background(), log, runAs, *workstationImage, dockerRuntime.RepoDigests)

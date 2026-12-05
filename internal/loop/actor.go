@@ -2431,7 +2431,7 @@ func (actor *Actor) rejectLogin(sentence string) {
 func (actor *Actor) holdWithoutHub(status string) {
 	actor.hubUnreachable = true
 	why := fmt.Sprintf(
-		"claude reported its Spool MCP server %s, so the loop cannot send anything: the workstation cannot reach the hub's loop listener, or the hub refused its token", status)
+		"claude reported its Rulo MCP server %s, so the loop cannot send anything: the workstation cannot reach the hub's loop listener, or the hub refused its token", status)
 	actor.setWorkstationDown(DownReasonHubUnreachable, why)
 	if actor.handoffTurn {
 		return
