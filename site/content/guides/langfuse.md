@@ -63,8 +63,8 @@ docker compose -f docker/langfuse/compose.yml \
     the hub can't read doesn't stop it. It starts with whatever it had
     stored and warns `the hub's Langfuse file is not read`.
   - **At start the hub reads** `docker/langfuse/hub.env` in the
-    checkout its binary sits in (`/opt/spool/bin/spool` reads
-    `/opt/spool/docker/langfuse/hub.env`), or the file `--langfuse-env`
+    checkout its binary sits in (`/opt/rulo/bin/rulo` reads
+    `/opt/rulo/docker/langfuse/hub.env`), or the file `--langfuse-env`
     names. Traces are then on, with the file's key pair and its
     `LANGFUSE_URL` if you set one. The log says
     `langfuse settings from the hub's Langfuse file`.
