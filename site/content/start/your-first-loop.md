@@ -34,10 +34,10 @@ Each loop runs in one of three runtimes. *Contained*, the default, gives it its 
 
 A cloud loop works beside the others like any loop, and you talk to it the same way:
 
-[Video: a cloud loop working beside the others](https://github.com/user-attachments/assets/96fa8419-45f3-4f27-97c3-d7c4ff8b9dce)
+[Video: a cloud loop working beside the others](https://github.com/user-attachments/assets/ab8d9d39-efee-4aab-8167-b653e6e84680)
 
 ## Start from prompts.chat
 
 New loop imports a bot from [prompts.chat](https://prompts.chat/bots): its page fills the form, which you read and edit before anything runs. New loop also lists the skills the bot links. The ones you keep are installed, as text files, before a contained or bare loop's first session starts; a cloud loop, or a bare loop working in a directory of yours, takes none. A [team](https://prompts.chat/bots/teams) makes a team on the hub in one step: its loops, in a team whose home channel they share:
 
-[Video: a bot and a team imported from prompts.chat](https://github.com/user-attachments/assets/c6b6017c-0489-4c1d-a30b-929bad8e52bb)
+[Video: a bot and a team imported from prompts.chat](https://github.com/user-attachments/assets/9c5537c0-bd10-44b1-9175-b99fb3e7e204)
