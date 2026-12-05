@@ -87,7 +87,7 @@ itest: server fakeclaude egress
 perf-docker: server fakeclaude egress
 	docker build -q -t spool-workstation-itest -f itest/testdata/workstation/Dockerfile bin >/dev/null
 	docker build -q -t spool-egress-itest -f docker/egress/Dockerfile bin >/dev/null
-	SPOOL_PERF_DOCKER=1 $(ITEST) -v -run '^TestPerfSmokeOnDockerWorkstations$$' ./itest/
+	RULO_PERF_DOCKER=1 $(ITEST) -v -run '^TestPerfSmokeOnDockerWorkstations$$' ./itest/
 
 # Build the workstation image. `image` builds for the host architecture and loads
 # it into the local Docker daemon, so it can be run directly. `image-multiarch`

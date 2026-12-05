@@ -654,7 +654,7 @@ func seedSlackSender(t *testing.T, dataDir, userID, teamID, display, status stri
 // server must be stopped.
 func seedSlackLink(t *testing.T, srv *server, name, userID string) {
 	t.Helper()
-	srv.spoolUser("add", name, "--role", "member")
+	srv.ruloUser("add", name, "--role", "member")
 	db, err := sql.Open("sqlite", "file:"+datadir.DBPath(srv.dataDir))
 	if err != nil {
 		t.Fatal(err)

@@ -27,15 +27,15 @@ import { mkdirSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const base = process.env.SPOOL_URL ?? 'http://127.0.0.1:5261'
-const dataDir = process.env.SPOOL_DATA_DIR
+const base = process.env.RULO_URL ?? 'http://127.0.0.1:5261'
+const dataDir = process.env.RULO_DATA_DIR
 // Relative to web/, not to the caller: `make ui-shots` runs this from web/
 // and a hand run may be from anywhere, and a set of shots that lands in a
 // different directory depending on where it was started is a set nobody finds.
 const webDir = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const outDir = process.env.SPOOL_SHOTS_DIR ? resolve(process.env.SPOOL_SHOTS_DIR) : resolve(webDir, 'shots')
+const outDir = process.env.RULO_SHOTS_DIR ? resolve(process.env.RULO_SHOTS_DIR) : resolve(webDir, 'shots')
 if (!dataDir) {
-  console.error('ui-shots: SPOOL_DATA_DIR is required (the fixture hub’s data directory)')
+  console.error('ui-shots: RULO_DATA_DIR is required (the fixture hub’s data directory)')
   process.exit(2)
 }
 // Read, never printed: the password the fixture gave its users (#674).

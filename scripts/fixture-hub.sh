@@ -4,7 +4,7 @@
 #
 #   bash scripts/fixture-hub.sh <command> [args…]
 #
-# The command sees SPOOL_URL, the hub's address, and SPOOL_DATA_DIR, the
+# The command sees RULO_URL, the hub's address, and RULO_DATA_DIR, the
 # directory cmd/uifixture wrote seconds earlier. It reads a credential from
 # that directory, never from the environment or argv: the operator token
 # from operator-token, or the fixture users' password from
@@ -81,4 +81,4 @@ if ! curl -fsS -o /dev/null "http://127.0.0.1:$port/api/health" 2>/dev/null; the
 fi
 
 cd web
-SPOOL_URL="http://127.0.0.1:$port" SPOOL_DATA_DIR="$dir" "$@"
+RULO_URL="http://127.0.0.1:$port" RULO_DATA_DIR="$dir" "$@"

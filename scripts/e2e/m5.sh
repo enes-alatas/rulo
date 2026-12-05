@@ -30,11 +30,11 @@ MODEL="${MODEL:-claude-haiku-4-5-20251001}"
 
 log() { echo "[m5] $*"; }
 fail() { echo "[m5] FAIL: $*" >&2; exit 1; }
-cleanup() { [[ -n "${SPOOL_PID:-}" ]] && kill "$SPOOL_PID" 2>/dev/null || true; wait 2>/dev/null || true; }
+cleanup() { [[ -n "${RULO_PID:-}" ]] && kill "$RULO_PID" 2>/dev/null || true; wait 2>/dev/null || true; }
 trap cleanup EXIT
 
 "$BIN" --listen "127.0.0.1:$PORT" --mcp-listen "0.0.0.0:$MCP_PORT" --data-dir "$DATA" &
-SPOOL_PID=$!
+RULO_PID=$!
 for _ in $(seq 1 50); do curl -sf "$BASE/api/health" >/dev/null 2>&1 && break; sleep 0.2; done
 
 mk() {

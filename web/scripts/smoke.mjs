@@ -8,9 +8,9 @@
 // (#349). This walk is where that is found instead.
 //
 // Every check is a text or role query, never pixels. Run by `make ui-smoke`,
-// or in CI, through scripts/fixture-hub.sh, which provides SPOOL_URL and
-// SPOOL_DATA_DIR. On a failure the Playwright trace is written to
-// SPOOL_SMOKE_TRACE (default smoke-trace.zip), so the reason is readable
+// or in CI, through scripts/fixture-hub.sh, which provides RULO_URL and
+// RULO_DATA_DIR. On a failure the Playwright trace is written to
+// RULO_SMOKE_TRACE (default smoke-trace.zip), so the reason is readable
 // without a rerun: `npx playwright show-trace <file>`.
 //
 // The trace records the fixture user's password, as the login form carries
@@ -21,13 +21,13 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 
-const base = process.env.SPOOL_URL
-const dataDir = process.env.SPOOL_DATA_DIR
+const base = process.env.RULO_URL
+const dataDir = process.env.RULO_DATA_DIR
 if (!base || !dataDir) {
-  console.error('smoke: SPOOL_URL and SPOOL_DATA_DIR are required; run it through scripts/fixture-hub.sh')
+  console.error('smoke: RULO_URL and RULO_DATA_DIR are required; run it through scripts/fixture-hub.sh')
   process.exit(2)
 }
-const tracePath = resolve(process.env.SPOOL_SMOKE_TRACE ?? 'smoke-trace.zip')
+const tracePath = resolve(process.env.RULO_SMOKE_TRACE ?? 'smoke-trace.zip')
 // Read, never printed: the password the fixture gave its users (#674).
 const password = readFileSync(`${dataDir}/fixture-user-password`, 'utf8').trim()
 

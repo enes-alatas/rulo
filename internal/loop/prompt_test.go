@@ -723,11 +723,11 @@ func TestSendFailureEnvelopeWithoutAReason(t *testing.T) {
 	}
 }
 
-// TestPromptSaysWhichSpoolWokeTheLoop: a loop can name its own build, in both
+// TestPromptSaysWhichRuloWokeTheLoop: a loop can name its own build, in both
 // renderings. The preamble matters as much as the system prompt — a hub
 // restarted onto a new build resumes its loops' sessions, so the preamble is
 // the only place a running loop can learn its version changed (#225).
-func TestPromptSaysWhichSpoolWokeTheLoop(t *testing.T) {
+func TestPromptSaysWhichRuloWokeTheLoop(t *testing.T) {
 	loopRecord := &store.Loop{Name: "terra", Mission: "m"}
 	want := "You run on Rulo " + testVersion + "."
 

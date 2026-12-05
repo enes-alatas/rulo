@@ -25,7 +25,7 @@ names=(fleet-plan-hot channels fleet-by-team loop-timeline connections channel-t
 
 shots="$(mktemp -d)"
 trap 'rm -rf "$shots"' EXIT
-SPOOL_SHOTS_DIR="$shots" bash scripts/fixture-hub.sh node scripts/ui-shots.mjs
+RULO_SHOTS_DIR="$shots" bash scripts/fixture-hub.sh node scripts/ui-shots.mjs
 
 mkdir -p site/static/shots
 for name in "${names[@]}"; do

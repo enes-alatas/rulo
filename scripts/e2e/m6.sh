@@ -24,7 +24,7 @@ log() { echo "[m6] $*"; }
 fail() { echo "[m6] FAIL: $*" >&2; exit 1; }
 
 cleanup() {
-  [[ -n "${SPOOL_PID:-}" ]] && kill "$SPOOL_PID" 2>/dev/null || true
+  [[ -n "${RULO_PID:-}" ]] && kill "$RULO_PID" 2>/dev/null || true
   wait 2>/dev/null || true
 }
 trap cleanup EXIT
@@ -36,7 +36,7 @@ git -C "$REPO" add . && git -C "$REPO" -c user.email=t@t -c user.name=t commit -
 MAIN_SHA=$(git -C "$REPO" rev-parse main)
 
 "$BIN" --listen "127.0.0.1:$PORT" --mcp-listen "0.0.0.0:$MCP_PORT" --data-dir "$DATA" &
-SPOOL_PID=$!
+RULO_PID=$!
 for _ in $(seq 1 50); do curl -sf "$BASE/api/health" >/dev/null 2>&1 && break; sleep 0.2; done
 
 mk_loop() {

@@ -412,7 +412,7 @@ jobs:
       - name: browser smoke
         if: needs.changes.outputs.smoke == 'true'
         env:
-          SPOOL_SMOKE_TRACE: ${{ runner.temp }}/smoke-trace.zip
+          RULO_SMOKE_TRACE: ${{ runner.temp }}/smoke-trace.zip
         run: bash scripts/fixture-hub.sh npm run -s test:smoke
       # The trace holds the fixture hub's operator token, which cmd/uifixture
       # seeds as a synthetic value, so the public artifact carries no

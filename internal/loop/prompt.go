@@ -478,10 +478,10 @@ func missionSection(loopRecord *store.Loop) string {
 
 // SystemPrompt builds the per-loop --append-system-prompt text. Enabled
 // fleet rules go ahead of the mission: they exist to constrain every loop,
-// so a mission cannot opt out of them. spoolVersion is the build doing the
+// so a mission cannot opt out of them. hubVersion is the build doing the
 // waking, as the binary reports it; "" leaves that line out rather than
 // telling a loop it runs on nothing.
-func SystemPrompt(loopRecord *store.Loop, cat Catalog, rules []*store.FleetRule, spoolVersion string) string {
+func SystemPrompt(loopRecord *store.Loop, cat Catalog, rules []*store.FleetRule, hubVersion string) string {
 	var text strings.Builder
 	fmt.Fprintf(&text, "You are %q, a long-running autonomous loop managed by Rulo.\n\n", loopRecord.Name)
 	if section := FleetRulesSection(RulesFor(loopRecord.Team, rules)); section != "" {
@@ -491,7 +491,7 @@ func SystemPrompt(loopRecord *store.Loop, cat Catalog, rules []*store.FleetRule,
 
 	conv := cat.Conversations
 	text.WriteString(howThisWorks(conv))
-	text.WriteString(versionLine(spoolVersion))
+	text.WriteString(versionLine(hubVersion))
 
 	if loopRecord.Pacing == store.PacingSelf {
 		fmt.Fprintf(&text, `- YOU own your schedule. ALWAYS end your reply with a trailer on its own
@@ -716,7 +716,7 @@ type Prompt struct {
 // envelope headers by example, so the transcript gained a plausible
 // "ref:42" in a position that reads like an arriving message, which is
 // exactly the invented reference ADR-0025 exists to prevent.
-func StandingInstructionsPreamble(loopRecord *store.Loop, cat Catalog, rules []*store.FleetRule, spoolVersion string) string {
+func StandingInstructionsPreamble(loopRecord *store.Loop, cat Catalog, rules []*store.FleetRule, hubVersion string) string {
 	var text strings.Builder
 	text.WriteString("[system note · your standing instructions changed]\n\n")
 	text.WriteString("These are current and replace what the system prompt at the top of this\n" +
@@ -731,7 +731,7 @@ func StandingInstructionsPreamble(loopRecord *store.Loop, cat Catalog, rules []*
 		text.WriteString("FLEET RULES\nThere are no fleet rules in force.\n\n")
 	}
 	text.WriteString(cat.section(loopRecord))
-	if line := versionLine(spoolVersion); line != "" {
+	if line := versionLine(hubVersion); line != "" {
 		text.WriteString("\n" + line)
 	}
 	return text.String()
@@ -745,11 +745,11 @@ func StandingInstructionsPreamble(loopRecord *store.Loop, cat Catalog, rules []*
 //
 // An empty version yields nothing at all. A loop that cannot be told which
 // Spool it runs on is better off not being told a blank.
-func versionLine(spoolVersion string) string {
-	if spoolVersion == "" {
+func versionLine(hubVersion string) string {
+	if hubVersion == "" {
 		return ""
 	}
-	return fmt.Sprintf("- You run on Rulo %s. Say so when a behaviour of Rulo itself is\n  in question, so it is clear which build you are describing.\n", spoolVersion)
+	return fmt.Sprintf("- You run on Rulo %s. Say so when a behaviour of Rulo itself is\n  in question, so it is clear which build you are describing.\n", hubVersion)
 }
 
 // Envelope is one formatted inbound item for a loop, ready to inject.

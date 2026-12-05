@@ -13,8 +13,8 @@ import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 const require = createRequire(import.meta.url)
-const base = process.env.SPOOL_URL
-const password = readFileSync(process.env.SPOOL_DATA_DIR + '/fixture-user-password', 'utf8').trim()
+const base = process.env.RULO_URL
+const password = readFileSync(process.env.RULO_DATA_DIR + '/fixture-user-password', 'utf8').trim()
 const out = new URL('./public/', import.meta.url).pathname
 mkdirSync(out, { recursive: true })
 const size = { width: 1280, height: 720 }
