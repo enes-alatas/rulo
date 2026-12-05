@@ -141,8 +141,8 @@ export function toEntries(events: LoopEvent[], hole?: { from: number; to: number
           break
         }
         // The engine's own events: typed rulo by a Rulo hub, and spool in the
-        // history a hub kept from before the rename. Neither is shown as a word.
-        // for good (ADR-0074)
+        // history a hub keeps for good from before the rename (ADR-0074).
+        // Neither is shown as a word.
         case 'spool':
         case 'rulo': {
           // Not keyed to the spawn's own session id: a fresh spawn is stored
@@ -197,7 +197,7 @@ interface Note {
 }
 
 // ruloNote is the room's copy for the engine's own events. Every subtype
-// `storeSpoolEvent` emits belongs here: the default is to render nothing, so
+// `storeHubEvent` emits belongs here: the default is to render nothing, so
 // an unlisted subtype is not terse, it is invisible.
 //
 // The copy says what the event cost the loop rather than what the engine did,

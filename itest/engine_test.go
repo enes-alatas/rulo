@@ -274,7 +274,7 @@ func TestUnresumableSessionRotatesInsteadOfRetrying(t *testing.T) {
 		t.Fatalf("loop stayed on the session it cannot resume (%s)", first.SessionID)
 	}
 	if !s.hasEvent("rotator", "session_unusable", 10*time.Second) {
-		t.Fatal("rotation was not recorded as a spool event")
+		t.Fatal("rotation was not recorded as a hub event")
 	}
 }
 
@@ -290,7 +290,7 @@ func TestEventsNewestWindow(t *testing.T) {
 	s := startServer(t, t.TempDir())
 	s.createLoop("historian", nil)
 
-	// a few turns is already tens of events: envelopes, results, spool events.
+	// a few turns is already tens of events: envelopes, results, hub events.
 	// Four, not three: a first message can beat the creation tick, which the
 	// waking loop then drops, and three turns on one spawn are only 11 (#500).
 	for _, text := range []string{"one", "two", "three", "four"} {
@@ -364,7 +364,7 @@ func TestContextRotationAtQuietBoundary(t *testing.T) {
 		return tr.Trigger == "rotation" && strings.Contains(tr.ResultText, "handoff note")
 	})
 	if !s.hasEvent("shedder", "context_rotated", 30*time.Second) {
-		t.Fatal("rotation was not recorded as a spool event")
+		t.Fatal("rotation was not recorded as a hub event")
 	}
 	// the fill is the cause here, and the loop is told so (#272)
 	if !strings.Contains(handoff.ResultText, "Your context window is filling up") {
@@ -459,7 +459,7 @@ func TestContextRotationForcedBeforeQueuedWork(t *testing.T) {
 		return tr.Trigger == "rotation"
 	})
 	if !s.hasEvent("presser", "context_rotated", 30*time.Second) {
-		t.Fatal("forced rotation was not recorded as a spool event")
+		t.Fatal("forced rotation was not recorded as a hub event")
 	}
 	// the queued work was not delivered to the hot session the handoff retired
 	s.waitTurn("presser", 60*time.Second, func(tr turn) bool {
@@ -487,7 +487,7 @@ func TestContextRotationSurvivesServerRestart(t *testing.T) {
 		return tr.Trigger == "rotation"
 	})
 	if !s.hasEvent("sleeper", "context_rotated", 30*time.Second) {
-		t.Fatal("rotation was not recorded as a spool event")
+		t.Fatal("rotation was not recorded as a hub event")
 	}
 	s.waitState("sleeper", "asleep", 30*time.Second)
 	s.stop()
@@ -523,7 +523,7 @@ func TestRotationNoteSurvivesServerRestart(t *testing.T) {
 		return tr.Trigger == "rotation" && strings.Contains(tr.ResultText, "handoff note")
 	})
 	if !s.hasEvent("keeper", "context_rotated", 30*time.Second) {
-		t.Fatal("rotation was not recorded as a spool event")
+		t.Fatal("rotation was not recorded as a hub event")
 	}
 	// the restart lands between the rotation and the fresh session's first
 	// turn: the note is captured, nothing has consumed it
@@ -756,7 +756,7 @@ func waitForRetries(t *testing.T, s *server, name string, n int, timeout time.Du
 	t.Helper()
 	deadline := time.Now().Add(timeout)
 	for time.Now().Before(deadline) {
-		var events []spoolEvent
+		var events []hubEvent
 		s.mustJSON("GET", "/api/loops/"+name+"/events?limit=500", nil, &events)
 		var waits []int64
 		for _, e := range events { // oldest first, as the endpoint returns them
@@ -826,10 +826,10 @@ func TestPauseHoldsAPendingCrashRetry(t *testing.T) {
 	})
 }
 
-// countEvents counts a loop's spool events of one subtype.
+// countEvents counts a loop's hub events of one subtype.
 func countEvents(t *testing.T, s *server, name, subtype string) int {
 	t.Helper()
-	var events []spoolEvent
+	var events []hubEvent
 	s.mustJSON("GET", "/api/loops/"+name+"/events?limit=500", nil, &events)
 	count := 0
 	for _, e := range events {

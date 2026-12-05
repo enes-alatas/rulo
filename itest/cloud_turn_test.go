@@ -99,7 +99,7 @@ func TestACloudLoopSaysATurnMayStillBeRunning(t *testing.T) {
 	if got := sessionEndReason(t, hub, "cirrus", firstTurn.SessionID); got != "paused" {
 		t.Errorf("the session the pause cut a turn off in ended %q, want paused", got)
 	}
-	var events []spoolEvent
+	var events []hubEvent
 	hub.mustJSON("GET", "/api/loops/cirrus/events?limit=200", nil, &events)
 	for _, event := range events {
 		if event.Subtype == "session_lost" {

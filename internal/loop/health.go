@@ -395,10 +395,10 @@ func (actor *Actor) outsideLog(loopName string) *slog.Logger {
 	return log.With("loop", loopName)
 }
 
-// outsideEvent stores a spool event on the loop's timeline from outside
+// outsideEvent stores a hub event on the loop's timeline from outside
 // the actor, with no session or turn, which only the actor knows.
 func (actor *Actor) outsideEvent(loopID, subtype, payload string, log *slog.Logger) {
-	event := &store.Event{LoopID: loopID, TS: now(), Type: "spool", Subtype: subtype, Payload: payload}
+	event := &store.Event{LoopID: loopID, TS: now(), Type: store.EventTypeHub, Subtype: subtype, Payload: payload}
 	if _, err := actor.deps.Store.Events().Insert(context.Background(), event); err != nil {
 		log.Error("event insert", "err", err)
 	}
@@ -638,7 +638,7 @@ func (actor *Actor) openProblemTelling(notice surface.ProblemNotice, tell bool) 
 		return
 	}
 	actor.log().Warn("problem opened", "symptom", symptom, "told", tell)
-	actor.storeSpoolEvent("problem_opened", fmt.Sprintf(`{"symptom":%q,"since":%d}`, symptom, since))
+	actor.storeHubEvent("problem_opened", fmt.Sprintf(`{"symptom":%q,"since":%d}`, symptom, since))
 	notice.Opened = true
 	actor.problemsChanged(notice, tell)
 }
@@ -677,7 +677,7 @@ func (actor *Actor) clearProblemNotice(notice surface.ProblemNotice, by string, 
 		return false
 	}
 	actor.log().Info("problem cleared", "symptom", symptom, "by", by)
-	actor.storeSpoolEvent("problem_cleared", fmt.Sprintf(`{"symptom":%q,"by":%q}`, symptom, by))
+	actor.storeHubEvent("problem_cleared", fmt.Sprintf(`{"symptom":%q,"by":%q}`, symptom, by))
 	notice.Since, notice.ByOperator = open.Since, by == store.ClearedByOperator
 	actor.problemsChanged(notice, tell)
 	return true

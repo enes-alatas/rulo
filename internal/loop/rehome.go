@@ -213,7 +213,7 @@ func (actor *Actor) carryMemory(ctx context.Context, loopRuntime runtime.Runtime
 		return
 	}
 	if _, statErr := os.Stat(staged); statErr == nil {
-		actor.storeSpoolEvent("memory_carried", "{}")
+		actor.storeHubEvent("memory_carried", "{}")
 	}
 	_ = os.RemoveAll(filepath.Dir(staged))
 }

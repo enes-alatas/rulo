@@ -588,7 +588,7 @@ func (s *server) waitState(name, state string, timeout time.Duration) {
 	s.t.Fatalf("loop %s never reached state %q (now %q)", name, state, s.loop(name).State)
 }
 
-type spoolEvent struct {
+type hubEvent struct {
 	ID      int64  `json:"id"`
 	Type    string `json:"type"`
 	Subtype string `json:"subtype"`
@@ -598,9 +598,9 @@ type spoolEvent struct {
 
 // eventsQuery reads the events endpoint with a raw query string, so a test
 // can ask for a particular window rather than the helper's default page.
-func (s *server) eventsQuery(name, query string) []spoolEvent {
+func (s *server) eventsQuery(name, query string) []hubEvent {
 	s.t.Helper()
-	var events []spoolEvent
+	var events []hubEvent
 	s.mustJSON("GET", "/api/loops/"+name+"/events?"+query, nil, &events)
 	return events
 }
@@ -626,12 +626,12 @@ func (s *server) turnInputs(name string) map[string][]string {
 	return out
 }
 
-// hasEvent waits for a spool event of the given subtype on a loop.
+// hasEvent waits for a hub event of the given subtype on a loop.
 func (s *server) hasEvent(name, subtype string, timeout time.Duration) bool {
 	s.t.Helper()
 	deadline := time.Now().Add(timeout)
 	for time.Now().Before(deadline) {
-		var events []spoolEvent
+		var events []hubEvent
 		s.mustJSON("GET", "/api/loops/"+name+"/events?limit=200", nil, &events)
 		for _, e := range events {
 			if e.Subtype == subtype {

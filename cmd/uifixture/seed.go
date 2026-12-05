@@ -60,7 +60,7 @@ func seedTimeline(ctx context.Context, db store.Store, loopID string) error {
 		at           time.Duration
 		payload      any
 	}{
-		{typ: "spool", subtype: "proc_spawn", at: -9 * time.Minute, payload: map[string]any{
+		{typ: store.EventTypeHub, subtype: "proc_spawn", at: -9 * time.Minute, payload: map[string]any{
 			"resume": true, "session_id": sessionID,
 		}},
 		{typ: "envelope", at: -9 * time.Minute, payload: map[string]any{

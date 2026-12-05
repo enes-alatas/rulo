@@ -83,7 +83,7 @@ func TestARejectedLoginIsNamedAndTheLoopsWorkWaitsForIt(t *testing.T) {
 
 // newestEventID is the highest event id in events, 0 when there are none.
 // Ids only grow, so what comes after it is what happened since.
-func newestEventID(events []spoolEvent) int64 {
+func newestEventID(events []hubEvent) int64 {
 	var newest int64
 	for _, e := range events {
 		newest = max(newest, e.ID)

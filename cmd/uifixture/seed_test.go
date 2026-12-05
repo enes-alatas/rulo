@@ -136,7 +136,7 @@ func TestSeedWritesAFleetTheRoomCanRender(t *testing.T) {
 	for _, event := range events {
 		seen[event.Type] = true
 	}
-	for _, typ := range []string{"envelope", "assistant", "result", "spool"} {
+	for _, typ := range []string{"envelope", "assistant", "result", store.EventTypeHub} {
 		if !seen[typ] {
 			t.Errorf("no %q event seeded: the timeline shot would be missing that row", typ)
 		}

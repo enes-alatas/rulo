@@ -101,7 +101,7 @@ func TestAHeldFirstSpawnBeginsAnotherSessionRatherThanResumingIt(t *testing.T) {
 	hub.createLoop("aster", nil)
 	hub.waitState("aster", "workstation_down", 30*time.Second)
 
-	var spawns, exits []spoolEvent
+	var spawns, exits []hubEvent
 	for deadline := time.Now().Add(40 * time.Second); len(exits) < 2 && time.Now().Before(deadline); {
 		spawns, exits = nil, nil
 		for _, event := range hub.eventsQuery("aster", "limit=200") {

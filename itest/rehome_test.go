@@ -162,7 +162,7 @@ func aRehomedLoopIsNotProvisionedUntilItWakes(t *testing.T) {
 			t.Fatalf("%s: down_reason=%q state=%q, want not_provisioned and no alert", when, view.DownReason, view.State)
 		}
 		for _, e := range s.eventsQuery("unbuilt", "limit=500") {
-			if e.Type == "spool" && e.Subtype == "workstation_down" {
+			if e.Type == "rulo" && e.Subtype == "workstation_down" {
 				t.Fatalf("%s: a workstation_down alert was raised: %s", when, e.Payload)
 			}
 		}

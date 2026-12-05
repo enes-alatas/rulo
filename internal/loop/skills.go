@@ -61,7 +61,7 @@ func (actor *Actor) carrySkills(ctx context.Context, loopRuntime runtime.Runtime
 		actor.log().Warn("skills not installed in the loop's workdir; the next wake retries", "err", err)
 		return
 	}
-	actor.storeSpoolEvent("skills_installed", "{}")
+	actor.storeHubEvent("skills_installed", "{}")
 	_ = os.RemoveAll(staged)
 }
 
