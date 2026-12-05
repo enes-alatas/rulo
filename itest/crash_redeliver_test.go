@@ -153,7 +153,7 @@ func TestADroppedMessageIsToldToItsSender(t *testing.T) {
 		t.Fatalf("notice sent by %q replying to %d, want alpha's bot replying to its %d", notice.Token,
 			notice.ReplyTo, posted.ids["alpha"])
 	}
-	if !strings.Contains(notice.Text, "Spool: alpha") {
+	if !strings.Contains(notice.Text, "Rulo: alpha") {
 		t.Fatalf("the notice does not name the hub and the loop: %q", notice.Text)
 	}
 	// give a second notice the time to go out, if it were going to

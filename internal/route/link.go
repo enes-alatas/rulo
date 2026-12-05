@@ -93,7 +93,7 @@ func (router *Router) LinkCode(ctx context.Context, attempt LinkAttempt) (notice
 		}
 		PublishSender(ctx, router.store, router.bus, attempt.Person)
 		router.publishLink(user.ID, attempt.Person, LinkLinked)
-		return "Spool: this account is now linked to " + user.Name + " in the control room, " +
+		return "Rulo: this account is now linked to " + user.Name + " in the control room, " +
 			"and can message every loop here.", true
 	}
 	if attempt.Describe != nil {
@@ -105,7 +105,7 @@ func (router *Router) LinkCode(ctx context.Context, attempt LinkAttempt) (notice
 	case errors.Is(err, users.ErrLinkCodeUnknown):
 		router.wrongCode(attempt)
 		return router.toAllowed(attempt,
-			"Spool: that link code is unknown, already used or expired. Ask the control room for a new one."), true
+			"Rulo: that link code is unknown, already used or expired. Ask the control room for a new one."), true
 	case errors.Is(err, users.ErrPersonLinked):
 		return router.toAllowed(attempt, personLinkedNotice), true
 	case err != nil:
@@ -113,16 +113,16 @@ func (router *Router) LinkCode(ctx context.Context, attempt LinkAttempt) (notice
 		return router.toAllowed(attempt, linkFailedNotice), true
 	}
 	router.publishLink(user.ID, attempt.Person, LinkWaiting)
-	return "Spool: this links your " + surfaceTitle(attempt.Person) + " account to " + user.Name +
+	return "Rulo: this links your " + surfaceTitle(attempt.Person) + " account to " + user.Name +
 		" in the control room. " + user.Name + " will read your private conversations with this hub's loops, " +
 		"and you can message every one of them. Reply YES within " + minutes(users.LinkConfirmTTL) +
 		" to link, or ignore this to leave it unlinked.", true
 }
 
 const (
-	personLinkedNotice = "Spool: this account is already linked to another control room user, " +
+	personLinkedNotice = "Rulo: this account is already linked to another control room user, " +
 		"who has to remove that link first."
-	linkFailedNotice = "Spool: the link failed. Try again, or ask the control room for a new code."
+	linkFailedNotice = "Rulo: the link failed. Try again, or ask the control room for a new code."
 )
 
 // wrongCode counts a wrong code, and logs a warning when it is the one that

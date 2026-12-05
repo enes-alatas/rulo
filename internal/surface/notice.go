@@ -26,16 +26,16 @@ type LoginNotice struct {
 }
 
 // Text is the notice as the owner reads it, the same on every surface.
-// "Spool:" says who is speaking: the hub, not the loop whose bot carries it.
+// "Rulo:" says who is speaking: the hub, not the loop whose bot carries it.
 func (notice LoginNotice) Text() string {
 	if !notice.Refused {
-		return "Spool: the Claude login works again, and the loops it stopped are resuming."
+		return "Rulo: the Claude login works again, and the loops it stopped are resuming."
 	}
-	fix := "Sign in with Claude again in Spool's Settings."
+	fix := "Sign in with Claude again in Rulo's Settings."
 	if notice.HostLogin {
 		fix = "Log in again by running claude on the host. Every bare loop on this host shares that login, so they have all stopped."
 	}
-	return fmt.Sprintf("Spool: %s has stopped because the Claude login was refused (%s). %s "+
+	return fmt.Sprintf("Rulo: %s has stopped because the Claude login was refused (%s). %s "+
 		"The loops retry on their own and resume once the login works; you will hear once more when it does.",
 		notice.LoopName, notice.Sentence, fix)
 }
@@ -79,40 +79,40 @@ func (notice ProblemNotice) Text() string {
 	if notice.Opened {
 		switch notice.Symptom {
 		case "workstation_down":
-			return fmt.Sprintf("Spool: %s's workstation has been down since %s, so the loop is not running. "+
+			return fmt.Sprintf("Rulo: %s's workstation has been down since %s, so the loop is not running. "+
 				"The hub keeps retrying, and the loop's page in the control room says why it is down. "+
 				"You will hear once more when this clears.", notice.LoopName, since)
 		case "cloud_setup":
-			return fmt.Sprintf("Spool: the cloud loop %s's setup has been unfinished since %s, so it is not running. "+
+			return fmt.Sprintf("Rulo: the cloud loop %s's setup has been unfinished since %s, so it is not running. "+
 				"Its messages wait until it names its repo and its environment, has a hub token, which Rotate token mints for its environment's secret, "+
 				"and has passed a setup check on that setup. An edit, a Rotate token, a kill or a new public address takes a new check, which an admin runs from the loop's setup view. "+
 				"You will hear once more when this clears.", notice.LoopName, since)
 		case "cloud_address":
-			return fmt.Sprintf("Spool: the hub's public address has failed its check since %s, so the cloud loop %s is not running. "+
+			return fmt.Sprintf("Rulo: the hub's public address has failed its check since %s, so the cloud loop %s is not running. "+
 				"Its messages wait until the address passes. Settings → Cloud in the control room says what failed. "+
 				"You will hear once more when this clears.", since, notice.LoopName)
 		case "turn_stuck":
-			return fmt.Sprintf("Spool: %s's turn has been running since %s, %d minutes so far, and is still going. "+
+			return fmt.Sprintf("Rulo: %s's turn has been running since %s, %d minutes so far, and is still going. "+
 				"The hub doesn't stop it: Kill on the loop's page in the control room does, if it is stuck. "+
 				"You will hear once more when this clears.", notice.LoopName, since, notice.Minutes)
 		case "send_failed":
-			return fmt.Sprintf("Spool: a message %s sent at %s has not been delivered, and nothing has resent or dismissed it. "+
+			return fmt.Sprintf("Rulo: a message %s sent at %s has not been delivered, and nothing has resent or dismissed it. "+
 				"The loop is woken to hear of it. Its undelivered messages are on its page in the control room, to retry or dismiss. "+
 				"You will hear once more when this clears.", notice.LoopName, since)
 		case "wake_missed":
-			return fmt.Sprintf("Spool: %s has been due to wake since %s, and no turn has started though nothing holds it. "+
+			return fmt.Sprintf("Rulo: %s has been due to wake since %s, and no turn has started though nothing holds it. "+
 				"The loop's page in the control room shows how its last try to run went. "+
 				"You will hear once more when this clears.", notice.LoopName, since)
 		case "usage_limit":
-			return fmt.Sprintf("Spool: the Claude plan's usage limit refused %s's turn at %s without saying when it resets, so the loop is held. "+
+			return fmt.Sprintf("Rulo: the Claude plan's usage limit refused %s's turn at %s without saying when it resets, so the loop is held. "+
 				"Its messages wait. Once the limit has reset, continue it with Acknowledge beside this problem on the loop's page in the control room; "+
 				"moving it to another Claude login continues it too. You will hear once more when this clears.", notice.LoopName, since)
 		case "cloud_connections":
-			return fmt.Sprintf("Spool: the cloud loop %s's session asked for its connections at %s and the hub refused, "+
+			return fmt.Sprintf("Rulo: the cloud loop %s's session asked for its connections at %s and the hub refused, "+
 				"so its shell commands may run without them. Stopping and starting the loop hands them over again. "+
 				"You will hear once more when this clears.", notice.LoopName, since)
 		}
-		return fmt.Sprintf("Spool: %s's last %d turns all ended in an error, the first at %s. "+
+		return fmt.Sprintf("Rulo: %s's last %d turns all ended in an error, the first at %s. "+
 			"Its timeline in the control room shows what failed. You will hear once more when this clears.",
 			notice.LoopName, notice.Turns, since)
 	}
@@ -138,36 +138,36 @@ func (notice ProblemNotice) Text() string {
 		}
 		if notice.Symptom == "send_failed" && notice.QuietUntil != 0 {
 			if notice.QuietUntil == math.MaxInt64 {
-				return fmt.Sprintf("Spool: the alert about %s was cleared in the control room. "+
+				return fmt.Sprintf("Rulo: the alert about %s was cleared in the control room. "+
 					"You will not hear of them again until each is delivered, resent or dismissed; "+
 					"a message that fails from now on alerts as usual.", problem)
 			}
-			return fmt.Sprintf("Spool: the alert about %s was cleared in the control room. "+
+			return fmt.Sprintf("Rulo: the alert about %s was cleared in the control room. "+
 				"You will hear of them again at %s if any is still undelivered; "+
 				"a message that fails from now on alerts as usual.", problem, time.UnixMilli(notice.QuietUntil).UTC().Format("15:04 UTC"))
 		}
-		return fmt.Sprintf("Spool: the alert about %s was cleared in the control room. "+
+		return fmt.Sprintf("Rulo: the alert about %s was cleared in the control room. "+
 			"You will hear again if it comes back.", problem)
 	}
 	switch notice.Symptom {
 	case "workstation_down":
-		return fmt.Sprintf("Spool: %s's workstation is up again.", notice.LoopName)
+		return fmt.Sprintf("Rulo: %s's workstation is up again.", notice.LoopName)
 	case "cloud_address":
-		return fmt.Sprintf("Spool: the hub's public address passes its check again, so the cloud loop %s is running.", notice.LoopName)
+		return fmt.Sprintf("Rulo: the hub's public address passes its check again, so the cloud loop %s is running.", notice.LoopName)
 	case "cloud_connections":
-		return fmt.Sprintf("Spool: the cloud loop %s's session was handed its connections again.", notice.LoopName)
+		return fmt.Sprintf("Rulo: the cloud loop %s's session was handed its connections again.", notice.LoopName)
 	case "cloud_setup":
-		return fmt.Sprintf("Spool: the cloud loop %s's setup is done, so it is running.", notice.LoopName)
+		return fmt.Sprintf("Rulo: the cloud loop %s's setup is done, so it is running.", notice.LoopName)
 	case "usage_limit":
-		return fmt.Sprintf("Spool: %s took a turn again: the usage limit no longer refuses it.", notice.LoopName)
+		return fmt.Sprintf("Rulo: %s took a turn again: the usage limit no longer refuses it.", notice.LoopName)
 	case "turn_stuck":
-		return fmt.Sprintf("Spool: %s's long turn has ended.", notice.LoopName)
+		return fmt.Sprintf("Rulo: %s's long turn has ended.", notice.LoopName)
 	case "wake_missed":
-		return fmt.Sprintf("Spool: %s has started a turn again.", notice.LoopName)
+		return fmt.Sprintf("Rulo: %s has started a turn again.", notice.LoopName)
 	case "send_failed":
-		return fmt.Sprintf("Spool: %s has no undelivered messages left: each was delivered, resent or dismissed.", notice.LoopName)
+		return fmt.Sprintf("Rulo: %s has no undelivered messages left: each was delivered, resent or dismissed.", notice.LoopName)
 	}
-	return fmt.Sprintf("Spool: %s finished a turn without an error again.", notice.LoopName)
+	return fmt.Sprintf("Rulo: %s finished a turn without an error again.", notice.LoopName)
 }
 
 // DropNotice is the payload of bus.KindMessageDropped: a loop dropped a
@@ -192,6 +192,6 @@ type DropNotice struct {
 
 // Text is the notice as the sender reads it, the same on every surface.
 func (notice DropNotice) Text() string {
-	return fmt.Sprintf("Spool: %s couldn't take this message. Each of the three turns that tried it crashed, "+
+	return fmt.Sprintf("Rulo: %s couldn't take this message. Each of the three turns that tried it crashed, "+
 		"so it won't be tried again. The loop's owner can see why on its page in the control room.", notice.LoopName)
 }

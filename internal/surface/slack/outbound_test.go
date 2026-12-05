@@ -199,7 +199,7 @@ func TestANoticeIsPostedAtMostOnce(t *testing.T) {
 			posts := 0
 			answer.posts = &posts
 			adapter.client.http = &http.Client{Transport: answer}
-			adapter.postNotice(context.Background(), "loop_terra", notice{channel: "D0OWNER", text: "Spool: terra's workstation is up again."})
+			adapter.postNotice(context.Background(), "loop_terra", notice{channel: "D0OWNER", text: "Rulo: terra's workstation is up again."})
 			if posts != 1 {
 				t.Fatalf("the notice was posted %d times, want once", posts)
 			}

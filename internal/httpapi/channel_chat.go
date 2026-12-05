@@ -80,7 +80,7 @@ func startGroupLink(loopRecord *store.Loop) string {
 	if loopRecord.TGBotUsername == "" {
 		return ""
 	}
-	return telegramStartGroupPrefix + url.PathEscape(loopRecord.TGBotUsername) + "?startgroup=spool"
+	return telegramStartGroupPrefix + url.PathEscape(loopRecord.TGBotUsername) + "?startgroup=rulo"
 }
 
 // channelChat is the chat part of a channel's view: its chat, null for
