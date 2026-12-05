@@ -1289,6 +1289,17 @@ ADR-0045 is the whole record. In short:
   `--internal`, and empty. A network named after a custom egress image
   could belong to another tool, so the upgrade leaves it (#1831). Docker
   refuses to remove a volume a container is using.
+- **The bridge measurement holds a token that can rename a repository.**
+  `bridge-measure.yml` publishes a release candidate in a scratch
+  repository and renames that repository to measure attestations across a
+  rename (#1791). Its `BRIDGE_TOKEN` reaches only that one scratch
+  repository, in another owner's account, and with administration rights,
+  because the rename needs them. It lives in the `bridge-measure`
+  environment, whose required reviewer is the operator, so no run reads it
+  without their approval. The run's own token only reads this repository.
+  The v0.9.0 it installs is published v0.9.0 except for one source line,
+  the repository its upgrader names, and the run refuses a build that
+  differs by more.
 
 ### Runner
 

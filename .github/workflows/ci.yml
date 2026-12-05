@@ -612,6 +612,12 @@ jobs:
       - name: the release smoke still stops on what it claims to
         if: needs.changes.outputs.workflows == 'true'
         run: bash scripts/gate-annotate.sh release-smoke-test -- bash scripts/release-smoke-test.sh
+      # The bridge's measurement runs on a dispatch only (#1791); this is
+      # what a PR can see of it: its refusals, and its one-line patch of
+      # v0.9.0 run on the tag's own source.
+      - name: the bridge measurement still patches v0.9.0 by one line only
+        if: needs.changes.outputs.workflows == 'true'
+        run: bash scripts/gate-annotate.sh bridge-measure-test -- bash scripts/bridge-measure-test.sh
       # The queue runs on main's pushes and on label events, so this is what
       # a PR can see of it: its writing steps against a stub `gh`, and its
       # rebase against a real repository (#819).
