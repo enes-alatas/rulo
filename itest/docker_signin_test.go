@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // A hub with no claude of its own signs in to the Claude account with the

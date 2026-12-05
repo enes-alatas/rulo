@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/datadir"
+	"github.com/enes-alatas/rulo/internal/datadir"
 )
 
 // A session keeps the name the hub's MCP server was born with in it

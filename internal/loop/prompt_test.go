@@ -7,7 +7,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // testVersion stands in for the build string the binary reports; the tests

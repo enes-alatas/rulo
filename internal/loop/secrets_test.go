@@ -4,8 +4,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/enes-alatas/spool/internal/claude"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/claude"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // TestBuildExecEnv pins how a wake's env is assembled: nothing to inject

@@ -8,9 +8,9 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/enes-alatas/spool/internal/operator"
-	"github.com/enes-alatas/spool/internal/store"
-	"github.com/enes-alatas/spool/internal/users"
+	"github.com/enes-alatas/rulo/internal/operator"
+	"github.com/enes-alatas/rulo/internal/store"
+	"github.com/enes-alatas/rulo/internal/users"
 )
 
 // The API's trust model (#239). Reaching the port is not evidence of

@@ -6,7 +6,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 type models struct{ db *sql.DB }

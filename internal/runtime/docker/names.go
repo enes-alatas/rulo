@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/enes-alatas/spool/internal/runtime"
+	"github.com/enes-alatas/rulo/internal/runtime"
 )
 
 // The names a hub gives docker objects, and the ones a hub before the

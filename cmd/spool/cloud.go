@@ -11,11 +11,11 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/enes-alatas/spool/internal/claude"
-	"github.com/enes-alatas/spool/internal/httpapi"
-	"github.com/enes-alatas/spool/internal/loop"
-	"github.com/enes-alatas/spool/internal/runtime/cloud"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/claude"
+	"github.com/enes-alatas/rulo/internal/httpapi"
+	"github.com/enes-alatas/rulo/internal/loop"
+	"github.com/enes-alatas/rulo/internal/runtime/cloud"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // newCloudRuntime is the cloud runtime as this hub wires it (ADR-0059): the

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 func pngBytes(t *testing.T, width, height int) []byte {

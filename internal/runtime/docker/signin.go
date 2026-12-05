@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/runtime"
+	"github.com/enes-alatas/rulo/internal/runtime"
 )
 
 // signInLabel marks the containers the hub's own claude auth runs in. None

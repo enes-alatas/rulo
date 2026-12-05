@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/bus"
-	"github.com/enes-alatas/spool/internal/roomtext"
-	"github.com/enes-alatas/spool/internal/store"
-	"github.com/enes-alatas/spool/internal/surface"
+	"github.com/enes-alatas/rulo/internal/bus"
+	"github.com/enes-alatas/rulo/internal/roomtext"
+	"github.com/enes-alatas/rulo/internal/store"
+	"github.com/enes-alatas/rulo/internal/surface"
 )
 
 // The Slack half of the control-room contract posted on #230: a loop is

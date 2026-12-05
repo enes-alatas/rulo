@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/enes-alatas/spool/internal/loop"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/loop"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // The hub brokers a loop's attached http MCP servers (#622, ADR-0045). The

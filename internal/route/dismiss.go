@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/loop"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/loop"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // SendDismiss resolves a loop's own lost send without saying it again: the

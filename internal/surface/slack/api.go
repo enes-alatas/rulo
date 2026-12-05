@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/roomtext"
-	"github.com/enes-alatas/spool/internal/route"
+	"github.com/enes-alatas/rulo/internal/roomtext"
+	"github.com/enes-alatas/rulo/internal/route"
 )
 
 // A minimal Slack Web API client: the handful of JSON-over-HTTP methods a

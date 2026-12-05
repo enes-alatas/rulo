@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/bus"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/bus"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // memPolls keeps ballots and votes as the store does: one choice per voter,

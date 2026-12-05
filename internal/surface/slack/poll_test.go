@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // A click in a single-choice poll picks its option, or takes it back when

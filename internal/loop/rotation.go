@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // Default context-rotation thresholds (ADR-0022), percent of the model's

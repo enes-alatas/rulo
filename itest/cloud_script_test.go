@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/runtime/cloud"
+	"github.com/enes-alatas/rulo/internal/runtime/cloud"
 )
 
 // A cloud loop's setup view says whether its environment runs the setup

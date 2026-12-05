@@ -10,8 +10,8 @@ import (
 	"path/filepath"
 	"syscall"
 
-	"github.com/enes-alatas/spool/internal/githubhelper"
-	"github.com/enes-alatas/spool/internal/version"
+	"github.com/enes-alatas/rulo/internal/githubhelper"
+	"github.com/enes-alatas/rulo/internal/version"
 )
 
 func main() {

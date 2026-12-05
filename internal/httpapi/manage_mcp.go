@@ -10,8 +10,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/enes-alatas/spool/internal/managementtoken"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/managementtoken"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // The management MCP (ADR-0067) is how an operator's own agent looks after

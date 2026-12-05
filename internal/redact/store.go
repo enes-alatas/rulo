@@ -3,7 +3,7 @@ package redact
 import (
 	"context"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // Store wraps inner so that the free text Spool persists — a turn's result,

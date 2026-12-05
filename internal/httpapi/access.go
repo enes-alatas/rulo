@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/enes-alatas/spool/internal/route"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/route"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // Settings → Access, as an owner manages it (#744): each user with the

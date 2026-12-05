@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/store"
-	"github.com/enes-alatas/spool/internal/surface"
+	"github.com/enes-alatas/rulo/internal/store"
+	"github.com/enes-alatas/rulo/internal/surface"
 )
 
 // stalledJoiner is a surface whose platform never answers a join offer:

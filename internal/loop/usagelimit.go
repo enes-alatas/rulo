@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/store"
-	"github.com/enes-alatas/spool/internal/surface"
+	"github.com/enes-alatas/rulo/internal/store"
+	"github.com/enes-alatas/rulo/internal/surface"
 )
 
 // usageLimitFurthest is the furthest off a refusal's reset is taken: the

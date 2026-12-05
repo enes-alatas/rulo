@@ -17,7 +17,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/roomtext"
+	"github.com/enes-alatas/rulo/internal/roomtext"
 )
 
 // Minimal Telegram Bot API client: getMe, getUpdates long-poll, sendMessage.

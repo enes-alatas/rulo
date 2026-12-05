@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/datadir"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/datadir"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // bobLoginToken is the synthetic access token of the login named bob.

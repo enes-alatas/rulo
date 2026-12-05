@@ -1,4 +1,4 @@
-module github.com/enes-alatas/spool
+module github.com/enes-alatas/rulo
 
 go 1.25.0
 

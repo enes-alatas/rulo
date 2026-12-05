@@ -8,9 +8,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/enes-alatas/spool/internal/operator"
-	"github.com/enes-alatas/spool/internal/store"
-	"github.com/enes-alatas/spool/internal/users"
+	"github.com/enes-alatas/rulo/internal/operator"
+	"github.com/enes-alatas/rulo/internal/store"
+	"github.com/enes-alatas/rulo/internal/users"
 )
 
 // Reasons a sign-in or a password change is refused, sent as "code"

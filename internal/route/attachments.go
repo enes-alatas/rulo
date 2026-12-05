@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/attach"
-	"github.com/enes-alatas/spool/internal/loop"
-	"github.com/enes-alatas/spool/internal/runtime"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/attach"
+	"github.com/enes-alatas/rulo/internal/loop"
+	"github.com/enes-alatas/rulo/internal/runtime"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // InboundAttachment is a file a surface saw on an inbound message (#123).

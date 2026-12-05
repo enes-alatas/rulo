@@ -8,9 +8,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/attach"
-	"github.com/enes-alatas/spool/internal/store"
-	"github.com/enes-alatas/spool/internal/users"
+	"github.com/enes-alatas/rulo/internal/attach"
+	"github.com/enes-alatas/rulo/internal/store"
+	"github.com/enes-alatas/rulo/internal/users"
 )
 
 // One loop's timeline: the turn a screenshot of a loop page is of.

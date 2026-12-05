@@ -9,8 +9,8 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/enes-alatas/spool/internal/attach"
-	"github.com/enes-alatas/spool/internal/claude"
+	"github.com/enes-alatas/rulo/internal/attach"
+	"github.com/enes-alatas/rulo/internal/claude"
 )
 
 // HooksPath is the cloud listener's route for the session's hooks, beside

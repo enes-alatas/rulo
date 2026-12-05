@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/enes-alatas/spool/internal/route"
+	"github.com/enes-alatas/rulo/internal/route"
 )
 
 // A download goes only to Slack's file host, since its URL is the event's.

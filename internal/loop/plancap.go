@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // DefaultPlanCapPercent is each window's threshold until the operator sets

@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/claude"
-	"github.com/enes-alatas/spool/internal/runtime"
+	"github.com/enes-alatas/rulo/internal/claude"
+	"github.com/enes-alatas/rulo/internal/runtime"
 )
 
 // cliRuntime is a cloud runtime driving its sessions through cli, a shell

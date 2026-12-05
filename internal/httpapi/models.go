@@ -5,8 +5,8 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/enes-alatas/spool/internal/loop"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/loop"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // The model list (#332): the family aliases and the operator's custom

@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/claude"
-	"github.com/enes-alatas/spool/internal/httpapi"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/claude"
+	"github.com/enes-alatas/rulo/internal/httpapi"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // A CLI that ended on its own, as at its own timeout, takes no code: the

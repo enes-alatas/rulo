@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/attach"
-	"github.com/enes-alatas/spool/internal/redact"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/attach"
+	"github.com/enes-alatas/rulo/internal/redact"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 func (table *memAttachments) Get(_ context.Context, id int64) (*store.Attachment, error) {

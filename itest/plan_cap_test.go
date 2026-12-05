@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/datadir"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/datadir"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // noTurn fails if any loop named in replies takes a turn whose reply

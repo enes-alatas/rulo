@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/managementtoken"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/managementtoken"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // managementTokensPath is where an admin mints, lists and revokes the tokens an

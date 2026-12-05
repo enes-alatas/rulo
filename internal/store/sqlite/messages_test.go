@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // TestMessageConversationRoundTrip pins the conversation contract (ADR-0026):

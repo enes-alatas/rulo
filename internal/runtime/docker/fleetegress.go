@@ -11,7 +11,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/egress"
+	"github.com/enes-alatas/rulo/internal/egress"
 )
 
 // The proxy's file holds the operator's extra hosts (#542) and names every

@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/httpapi"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/httpapi"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // cloudListenerSwitch is the cloud listener as Settings → Cloud opens and

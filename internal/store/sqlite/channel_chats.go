@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // A channel's chat (ADR-0070): the one chat a channel is bound to, which

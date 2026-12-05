@@ -7,8 +7,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/bus"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/bus"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // InboundVote is a voter's whole choice in a poll, as a surface received it

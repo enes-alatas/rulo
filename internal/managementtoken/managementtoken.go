@@ -10,7 +10,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // DefaultLife is how long a token lasts when its owner picks no end at mint

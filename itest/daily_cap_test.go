@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/loop"
+	"github.com/enes-alatas/rulo/internal/loop"
 )
 
 // A loop at its own daily USD cap sleeps at its next quiet boundary until

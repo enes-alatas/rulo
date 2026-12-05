@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/dialguard"
-	"github.com/enes-alatas/spool/internal/loop"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/dialguard"
+	"github.com/enes-alatas/rulo/internal/loop"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // observationsPath is Langfuse's Observations API v2.

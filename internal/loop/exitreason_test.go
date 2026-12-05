@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/enes-alatas/spool/internal/claude"
+	"github.com/enes-alatas/rulo/internal/claude"
 )
 
 // The excerpt starts on a whole line: the store redacts after the cut, so

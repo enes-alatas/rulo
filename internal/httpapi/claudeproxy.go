@@ -8,7 +8,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/enes-alatas/spool/internal/loop"
+	"github.com/enes-alatas/rulo/internal/loop"
 )
 
 // claudeProxyForwards reports whether the Claude proxy forwards a request:

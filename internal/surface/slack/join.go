@@ -5,8 +5,8 @@ import (
 	"errors"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/store"
-	"github.com/enes-alatas/spool/internal/surface"
+	"github.com/enes-alatas/rulo/internal/store"
+	"github.com/enes-alatas/rulo/internal/surface"
 )
 
 // A loop's app joining a public Slack channel on the operator's click

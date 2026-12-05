@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	dockerrt "github.com/enes-alatas/spool/internal/runtime/docker"
+	dockerrt "github.com/enes-alatas/rulo/internal/runtime/docker"
 )
 
 // dockerWorkstationFromBeforeTheRenameMoves is a hub upgraded from v0.9

@@ -3,8 +3,8 @@ package loop
 import (
 	"path"
 
-	"github.com/enes-alatas/spool/internal/runtime"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/runtime"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // WorkstationFilesDir is where a containerized workstation is given the

@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/claude"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/claude"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // cloudUsageEvery is how often, at most, a login's plan usage is read for

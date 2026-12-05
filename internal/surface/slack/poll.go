@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/enes-alatas/spool/internal/route"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/route"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // Polls (ADR-0041): Slack has no poll in its API, so a loop's poll is one

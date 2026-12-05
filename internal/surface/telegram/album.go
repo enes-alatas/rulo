@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/route"
+	"github.com/enes-alatas/rulo/internal/route"
 )
 
 // A person who sends several photos or files together sends an album, and

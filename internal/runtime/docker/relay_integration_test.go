@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/egress"
+	"github.com/enes-alatas/rulo/internal/egress"
 )
 
 // The trace relay on a real daemon (ADR-0064, #1296): two workstations on

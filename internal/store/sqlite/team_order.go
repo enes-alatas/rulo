@@ -6,7 +6,7 @@ import (
 	"errors"
 	"strconv"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // The hub's one order of its teams (#1451). Each team keeps its place in

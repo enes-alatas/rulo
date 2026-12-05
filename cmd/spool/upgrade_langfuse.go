@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/runtime/docker"
+	"github.com/enes-alatas/rulo/internal/runtime/docker"
 )
 
 // The operator's Langfuse names the egress wall in its langfuse.env. A

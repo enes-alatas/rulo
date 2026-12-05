@@ -6,8 +6,8 @@ package main
 import (
 	"os"
 
-	"github.com/enes-alatas/spool/internal/hook"
-	"github.com/enes-alatas/spool/internal/version"
+	"github.com/enes-alatas/rulo/internal/hook"
+	"github.com/enes-alatas/rulo/internal/version"
 )
 
 func main() { os.Exit(hook.Run(version.HelperName(os.Args[0], "hook"), os.Stdin, os.Stderr)) }

@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // The cloud listener (ADR-0056) is how a loop in a Claude Code cloud

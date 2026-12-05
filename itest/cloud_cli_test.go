@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/loop"
+	"github.com/enes-alatas/rulo/internal/loop"
 )
 
 // cloudVMs lists the sessions fakeclaude's --cloud started for loops'

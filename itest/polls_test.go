@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/datadir"
+	"github.com/enes-alatas/rulo/internal/datadir"
 )
 
 // A poll whose close time passed while the hub was down closes as the hub

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // A session keeps the name the hub's MCP server was given in it, and one

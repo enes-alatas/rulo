@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/enes-alatas/spool/internal/runtime/docker"
+	"github.com/enes-alatas/rulo/internal/runtime/docker"
 )
 
 // What a loop that moved left behind (ADR-0074 D3, #1831): its home's old

@@ -6,9 +6,9 @@ import (
 	"os"
 	"path"
 
-	"github.com/enes-alatas/spool/internal/loop"
-	"github.com/enes-alatas/spool/internal/promptschat"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/loop"
+	"github.com/enes-alatas/rulo/internal/promptschat"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // The refusals of a create's skills (#1364).

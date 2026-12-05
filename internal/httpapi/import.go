@@ -4,7 +4,7 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/enes-alatas/spool/internal/promptschat"
+	"github.com/enes-alatas/rulo/internal/promptschat"
 )
 
 // Reasons an import answers with, sent as "code" (ADR-0063).

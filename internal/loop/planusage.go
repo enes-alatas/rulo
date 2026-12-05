@@ -7,8 +7,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/claude"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/claude"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // PlanUsage keeps the newest plan usage each Claude login's loops observed.

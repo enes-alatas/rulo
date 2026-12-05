@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/enes-alatas/spool/internal/runtime"
+	"github.com/enes-alatas/rulo/internal/runtime"
 )
 
 // staleDocker is a docker whose loop workstation runs under the name a hub

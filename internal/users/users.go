@@ -21,7 +21,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // The password rules (ADR-0048): a length, and no composition rules.

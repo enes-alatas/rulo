@@ -11,8 +11,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/enes-alatas/spool/internal/runtime"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/runtime"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // cloudHooksPath is the route a cloud session's hooks post to on the cloud

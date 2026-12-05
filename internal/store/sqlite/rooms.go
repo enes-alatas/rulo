@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // rooms is every loop's view of the surface chats its bot is in (ADR-0038).

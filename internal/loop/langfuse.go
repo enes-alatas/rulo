@@ -12,9 +12,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/enes-alatas/spool/internal/egress"
-	"github.com/enes-alatas/spool/internal/runtime"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/egress"
+	"github.com/enes-alatas/rulo/internal/runtime"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // LoadLangfuse reads the operator's Langfuse settings (ADR-0064). Unset,

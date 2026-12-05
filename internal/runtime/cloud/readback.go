@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/enes-alatas/spool/internal/claude"
+	"github.com/enes-alatas/rulo/internal/claude"
 )
 
 // StopPost is one post of the session's Stop hook: the hook's input, and

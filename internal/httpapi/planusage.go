@@ -8,8 +8,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/loop"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/loop"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // planUsageView is the Claude plan's usage as the hub last observed it: one

@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"slices"
 
-	"github.com/enes-alatas/spool/internal/loop"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/loop"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // onboardingView is the first-run page's read (#580): one fact per pillar,

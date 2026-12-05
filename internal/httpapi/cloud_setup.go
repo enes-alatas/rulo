@@ -18,8 +18,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/roomtext"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/roomtext"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // Settings → Cloud (ADR-0056) is the hub's setup for cloud loops,

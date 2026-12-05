@@ -11,7 +11,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // calls is a stand-in Bot API that records each call's method, text or

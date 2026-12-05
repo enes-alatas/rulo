@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/roomtext"
-	"github.com/enes-alatas/spool/internal/runtime"
+	"github.com/enes-alatas/rulo/internal/roomtext"
+	"github.com/enes-alatas/rulo/internal/runtime"
 )
 
 // DefaultAPIBase is Anthropic's API, where the account's environments are

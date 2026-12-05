@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/runtime"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/runtime"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // loginCheckTimeout bounds one check: a cold container start, the proxy, and

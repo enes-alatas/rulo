@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // CloudSessions reads a cloud loop's session on claude.ai (ADR-0056).

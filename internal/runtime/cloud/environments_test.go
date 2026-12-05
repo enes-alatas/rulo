@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/enes-alatas/spool/internal/runtime"
+	"github.com/enes-alatas/rulo/internal/runtime"
 )
 
 // The list is read as the CLI's /remote-env reads it, page by page on the

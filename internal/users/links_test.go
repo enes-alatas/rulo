@@ -7,7 +7,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // TestALinkCodeLinksOnceWithinItsTime: a code asks the person who sent it

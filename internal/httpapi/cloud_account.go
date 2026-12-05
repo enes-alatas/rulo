@@ -9,9 +9,9 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/enes-alatas/spool/internal/loop"
-	"github.com/enes-alatas/spool/internal/roomtext"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/loop"
+	"github.com/enes-alatas/rulo/internal/roomtext"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // CloudSignIn runs the Claude Code CLI's own login for a Claude login

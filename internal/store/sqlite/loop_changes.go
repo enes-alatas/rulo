@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // loopChanges is the record of who changed which loop (ADR-0048).
