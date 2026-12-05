@@ -5,7 +5,7 @@ description: >-
   but pull_request or push (issues, issue_comment, schedule, workflow_run), or
   when reviewing one.
 metadata:
-  author: Spool maintainers
+  author: Rulo maintainers
 ---
 
 # /prove-event-workflow — proving a workflow PR CI never fires

@@ -5,7 +5,7 @@ description: >-
   editing — or when asked to address review feedback, clean up a PR's commit story, or
   update a PR after a review round.
 metadata:
-  author: Spool maintainers
+  author: Rulo maintainers
 ---
 
 # /review-fix — fold review feedback into the original commits

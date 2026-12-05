@@ -1,11 +1,11 @@
 ---
 name: file-issue
 description: >-
-  Use when filing a GitHub issue for Spool with gh, retitling one, or
+  Use when filing a GitHub issue for Rulo with gh, retitling one, or
   splitting one into sub-issues; before the gh issue create call, not after
   the guard has flagged it.
 metadata:
-  author: Spool maintainers
+  author: Rulo maintainers
 ---
 
 # /file-issue — filing a typed issue

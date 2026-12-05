@@ -1,6 +1,6 @@
 #!/bin/sh
 # This repository's PreToolUse hook (#630): the team's GitHub conventions,
-# which are this team's rather than Spool's, so they live here and not in
+# which are this team's rather than Rulo's, so they live here and not in
 # the hub's hook (internal/hook). A Bash call that sends a gh body is
 # refused, with exit 2 and one line on stderr, when the body
 #   - @-mentions a name in fleet-names: the loops share one GitHub identity,
