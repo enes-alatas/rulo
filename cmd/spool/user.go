@@ -16,10 +16,14 @@ import (
 	"github.com/enes-alatas/spool/internal/users"
 )
 
-const userUsage = "usage: spool user add <name> [--role owner|admin|member] [--data-dir dir]\n" +
-	"       spool user reset <name> [--data-dir dir]\n" +
-	"       spool user list [--data-dir dir]\n" +
-	"       spool user remove <name> [--data-dir dir]\n"
+// userUsage is the subcommand's usage, under the name the binary was run
+// as (ADR-0074).
+func userUsage() string {
+	return fmt.Sprintf("usage: %[1]s user add <name> [--role owner|admin|member] [--data-dir dir]\n"+
+		"       %[1]s user reset <name> [--data-dir dir]\n"+
+		"       %[1]s user list [--data-dir dir]\n"+
+		"       %[1]s user remove <name> [--data-dir dir]\n", runName())
+}
 
 // userCommand manages the hub's users (ADR-0048) and returns the exit code:
 // 0 done, 1 failed, 2 a command line it cannot honour. It opens the data
@@ -28,11 +32,11 @@ const userUsage = "usage: spool user add <name> [--role owner|admin|member] [--d
 // reset or a removal ends the user's sessions there.
 func userCommand(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprint(stderr, userUsage)
+		fmt.Fprint(stderr, userUsage())
 		return 2
 	}
 	verb := args[0]
-	fs := flag.NewFlagSet("user "+verb, flag.ContinueOnError)
+	fs := flag.NewFlagSet(runName()+" user "+verb, flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	dataDir := fs.String("data-dir", defaultDataDir(), "directory holding the fleet whose users to manage")
 	role := fs.String("role", store.RoleMember, "the new user's role: owner, admin or member")
@@ -51,10 +55,10 @@ func userCommand(args []string, stdout, stderr io.Writer) int {
 	wantName := verb != "list"
 	switch {
 	case verb != "add" && verb != "reset" && verb != "list" && verb != "remove":
-		fmt.Fprintf(stderr, "spool user: unknown command %q\n\n%s", verb, userUsage)
+		fmt.Fprintf(stderr, "%s user: unknown command %q\n\n%s", runName(), verb, userUsage())
 		return 2
 	case wantName && len(names) != 1, !wantName && len(names) != 0:
-		fmt.Fprint(stderr, userUsage)
+		fmt.Fprint(stderr, userUsage())
 		return 2
 	}
 
@@ -62,12 +66,12 @@ func userCommand(args []string, stdout, stderr io.Writer) int {
 	// would make a hub nobody started.
 	dbPath := datadir.DBPath(*dataDir)
 	if _, err := os.Stat(dbPath); err != nil {
-		fmt.Fprintf(stderr, "spool user: no fleet has run in %s\n", *dataDir)
+		fmt.Fprintf(stderr, "%s user: no fleet has run in %s\n", runName(), *dataDir)
 		return 1
 	}
 	db, err := sqlite.Open(dbPath)
 	if err != nil {
-		fmt.Fprintf(stderr, "spool user: %v\n", err)
+		fmt.Fprintf(stderr, "%s user: %v\n", runName(), err)
 		return 1
 	}
 	defer db.Close()
@@ -81,14 +85,14 @@ func userCommand(args []string, stdout, stderr io.Writer) int {
 			err = fmt.Errorf("a user named %q already exists", names[0])
 		}
 		if err != nil {
-			fmt.Fprintf(stderr, "spool user add: %v\n", err)
+			fmt.Fprintf(stderr, "%s user add: %v\n", runName(), err)
 			return 1
 		}
 		printOneTimePassword(stdout, names[0], password)
 	case "reset":
 		password, err := hubUsers.Reset(ctx, names[0])
 		if err != nil {
-			fmt.Fprintf(stderr, "spool user reset: %v\n", notFoundAsName(err, names[0]))
+			fmt.Fprintf(stderr, "%s user reset: %v\n", runName(), notFoundAsName(err, names[0]))
 			return 1
 		}
 		printOneTimePassword(stdout, names[0], password)
@@ -99,13 +103,13 @@ func userCommand(args []string, stdout, stderr io.Writer) int {
 			err = hubUsers.Remove(ctx, names[0])
 		}
 		if err != nil {
-			fmt.Fprintf(stderr, "spool user remove: %v\n", notFoundAsName(err, names[0]))
+			fmt.Fprintf(stderr, "%s user remove: %v\n", runName(), notFoundAsName(err, names[0]))
 			return 1
 		}
 		fmt.Fprintf(stdout, "Removed %q; their sessions have ended.\n", names[0])
 		signedOut, err := signOutLoginsOf(ctx, db.ClaudeLogins(), user.ID)
 		if err != nil {
-			fmt.Fprintf(stderr, "spool user remove: their Claude logins are still signed in: %v\n", err)
+			fmt.Fprintf(stderr, "%s user remove: their Claude logins are still signed in: %v\n", runName(), err)
 			return 1
 		}
 		if len(signedOut) > 0 {
@@ -114,7 +118,7 @@ func userCommand(args []string, stdout, stderr io.Writer) int {
 	case "list":
 		all, err := db.Users().List(ctx)
 		if err != nil {
-			fmt.Fprintf(stderr, "spool user list: %v\n", err)
+			fmt.Fprintf(stderr, "%s user list: %v\n", runName(), err)
 			return 1
 		}
 		table := tabwriter.NewWriter(stdout, 0, 0, 2, ' ', 0)
@@ -127,7 +131,7 @@ func userCommand(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(table, "%s\t%s\t%s\n", user.Name, user.Role, password)
 		}
 		if err := table.Flush(); err != nil {
-			fmt.Fprintf(stderr, "spool user list: %v\n", err)
+			fmt.Fprintf(stderr, "%s user list: %v\n", runName(), err)
 			return 1
 		}
 	}

@@ -7,6 +7,7 @@ import (
 	"os"
 
 	"github.com/enes-alatas/spool/internal/hook"
+	"github.com/enes-alatas/spool/internal/version"
 )
 
-func main() { os.Exit(hook.Run(os.Stdin, os.Stderr)) }
+func main() { os.Exit(hook.Run(version.HelperName(os.Args[0], "hook"), os.Stdin, os.Stderr)) }

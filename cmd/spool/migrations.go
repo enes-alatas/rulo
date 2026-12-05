@@ -14,12 +14,12 @@ import (
 // answer for another build rather than a command for the operator.
 func migrationsCommand(args []string, stdout, stderr io.Writer) int {
 	if len(args) > 0 {
-		fmt.Fprintf(stderr, "spool migrations: takes no arguments, got %q\n", args[0])
+		fmt.Fprintf(stderr, "%s migrations: takes no arguments, got %q\n", runName(), args[0])
 		return 2
 	}
 	names, err := sqlite.Migrations()
 	if err != nil {
-		fmt.Fprintf(stderr, "spool migrations: %v\n", err)
+		fmt.Fprintf(stderr, "%s migrations: %v\n", runName(), err)
 		return 1
 	}
 	for _, name := range names {

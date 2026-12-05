@@ -57,6 +57,7 @@ type Runtime struct {
 	egressImage  string // the allowlist proxy's image ("" leaves egress open)
 	mcpPort      string // the hub's loop-facing MCP port, allowlisted on the gateway
 	hook         string // the PreToolUse hook inside the workstation, "" for none
+	runName      string // the name the hub was run as, for what a message says to type
 
 	healthMu  sync.Mutex
 	healthTTL time.Duration
@@ -136,6 +137,9 @@ type Options struct {
 	// workstation (ADR-0042); "" runs none. The default image carries it at
 	// WorkstationHook, and an image without it runs its loop unguarded.
 	Hook string
+	// RunName is the name the hub was run as, rulo or spool, which a
+	// message names when it tells the operator what to type; "" is rulo.
+	RunName string
 
 	// HealthTTL bounds the batched liveness sweep; 0 means the default.
 	HealthTTL time.Duration
@@ -149,12 +153,16 @@ func New(opts Options) *Runtime {
 	if opts.HealthTTL <= 0 {
 		opts.HealthTTL = defaultHealthTTL
 	}
+	if opts.RunName == "" {
+		opts.RunName = "rulo"
+	}
 	return &Runtime{
 		bin:          opts.Bin,
 		defaultImage: opts.DefaultImage,
 		egressImage:  opts.EgressImage,
 		mcpPort:      opts.MCPPort,
 		hook:         opts.Hook,
+		runName:      opts.RunName,
 		healthTTL:    opts.HealthTTL,
 	}
 }
@@ -356,7 +364,7 @@ func (rt *Runtime) provision(ctx context.Context, spec runtime.Spec) error {
 		// existing one is the right move.
 		if !nameInUse(err) {
 			image := workstationImage(spec, rt.defaultImage)
-			return withImageRemedy(err, image, image != rt.defaultImage)
+			return withImageRemedy(err, image, image != rt.defaultImage, rt.runName)
 		}
 		if _, err := rt.command(ctx, startTimeout, "start", containerName(spec.LoopID)); err != nil {
 			return err

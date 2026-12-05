@@ -1,6 +1,6 @@
 # ADR-0074: Spool is renamed Rulo, and what it built keeps working until 1.1
 
-Date: 2026-12-03 · Status: accepted (the operator's decisions of 2026-12-03, recorded on epic #1785 and issue #1786) · Amended: 2026-12-03; 2026-12-04 (§3.4, the egress binary keeps its path until 1.1 and the aux home is renamed outright, #1793); 2026-12-04 (§3.4, a default image falls back to the other name's when only that one is on the host, #1817); 2026-12-04 (§2, `/api/version` names the run name, #1821); 2026-12-04 (§3.4 and D3, how the wall is named and a home is moved, #1808); 2026-12-04 (D3, when the hub joins Langfuse to the new wall, #1809); 2026-12-04 (D3, what the upgrade removes of a moved loop's old state, #1831); 2026-12-05 (§3.5, the hub's other messages that name the product, #1840) · Relates to: ADR-0028, ADR-0048, ADR-0052, ADR-0056, ADR-0057, ADR-0061, ADR-0064, ADR-0073
+Date: 2026-12-03 · Status: accepted (the operator's decisions of 2026-12-03, recorded on epic #1785 and issue #1786) · Amended: 2026-12-03; 2026-12-04 (§3.4, the egress binary keeps its path until 1.1 and the aux home is renamed outright, #1793); 2026-12-04 (§3.4, a default image falls back to the other name's when only that one is on the host, #1817); 2026-12-04 (§2, `/api/version` names the run name, #1821); 2026-12-04 (§3.4 and D3, how the wall is named and a home is moved, #1808); 2026-12-04 (D3, when the hub joins Langfuse to the new wall, #1809); 2026-12-04 (D3, what the upgrade removes of a moved loop's old state, #1831); 2026-12-05 (§3.5, the hub's other messages that name the product, #1840); 2026-12-05 (§2, the hub's text names the command it runs as, #1848) · Relates to: ADR-0028, ADR-0048, ADR-0052, ADR-0056, ADR-0057, ADR-0061, ADR-0064, ADR-0073
 
 ## Context
 
@@ -159,6 +159,22 @@ file name: the endpoint answers without a sign-in, and a name the
 operator chose can carry a host or customer name. The field is added
 beside the others, so a v0.9 upgrader's probe for the tag reads it as
 before.
+
+**Amendment (2026-12-05, #1848):** the hub's own text that names a command
+follows the same rule. Its usage lines, its error prefixes and every "run
+this" hint (`rulo token --data-dir …`, `sudo rulo upgrade`, `rulo images`,
+"start rulo with `--allow-bare`") print the run name, which is only ever
+`rulo` or `spool`. A message in the API takes it from the build's `name`.
+A helper names itself `spool-hook` or `spool-github` when that is the file
+it was run as, and `rulo-hook` or `rulo-github` under any other name. Run
+as `gh`, the github helper names the file its link leads to. The egress
+proxy's errors, which a loop reads, begin `rulo-egress:` on every hub,
+because the proxy is named for the product (the #1808 block). The image's
+own `/spool-egress relay-config` keeps its prefix, since that is the
+command's real path until 1.1 (the #1793 block). Product-name prose stays
+Rulo (#1840). A log line that tells the operator what to run, or names a
+helper the hub didn't find, follows the run name too; the rest of the log
+is left to the mechanical sweep.
 
 ### 3. The inventory
 

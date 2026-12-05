@@ -961,7 +961,7 @@ func (server *Server) prepareLoop(ctx context.Context, req *createLoopReq) (*sto
 	case store.RuntimeBare:
 		if !server.BareAllowed {
 			return nil, refusalf(400, codeBareNotEnabled,
-				"a bare loop runs uncontained on this machine; start spool with `--allow-bare` (or `--runtime bare`) to allow one")
+				"a bare loop runs uncontained on this machine; start %s with `--allow-bare` (or `--runtime bare`) to allow one", server.Build.Command())
 		}
 		if req.Image != "" || req.MemMB != 0 || req.CPUs != 0 {
 			return nil, refusalf(400, "", "image, mem_mb and cpus apply to docker loops only")

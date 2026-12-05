@@ -125,3 +125,30 @@ func TestLineAnswersToTheNameItIsRunAs(t *testing.T) {
 		}
 	}
 }
+
+// A helper names itself as the file it was run as when that is the old
+// name, and by the new name otherwise, never by an operator's own file
+// name (ADR-0074).
+func TestHelperName(t *testing.T) {
+	for arg0, want := range map[string]string{
+		"/usr/local/bin/spool-hook": "spool-hook",
+		"spool-hook":                "spool-hook",
+		"/opt/rulo/rulo-hook":       "rulo-hook",
+		"/opt/acme/acme-hook":       "rulo-hook",
+		"/usr/local/bin/spool":      "rulo-hook",
+	} {
+		if got := HelperName(arg0, "hook"); got != want {
+			t.Errorf("HelperName(%q, hook) = %q, want %q", arg0, got, want)
+		}
+	}
+}
+
+// Command is what a message tells the operator to type: the run name, and
+// rulo when the build was never told one.
+func TestCommand(t *testing.T) {
+	for name, want := range map[string]string{"": "rulo", "rulo": "rulo", "spool": "spool"} {
+		if got := (Info{Name: name}).Command(); got != want {
+			t.Errorf("Info{Name: %q}.Command() = %q, want %q", name, got, want)
+		}
+	}
+}

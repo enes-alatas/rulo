@@ -7,7 +7,7 @@ import (
 	"os"
 )
 
-var errUpgradeUnix = errors.New("spool upgrade runs on a systemd host only")
+var errUpgradeUnix = errors.New(runName() + " upgrade runs on a systemd host only")
 
 func freeBytes(string) (uint64, error) { return 0, errUpgradeUnix }
 

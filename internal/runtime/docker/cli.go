@@ -225,7 +225,7 @@ func noSuchImage(err error) bool {
 // there, and how (#766). A loop's own image (ADR-0017) is one neither
 // `spool images` nor `make image` produces, so its remedy is building or
 // pulling it by name. Any other error passes through unchanged.
-func withImageRemedy(err error, image string, loopsOwn bool) error {
+func withImageRemedy(err error, image string, loopsOwn bool, runName string) error {
 	if !noSuchImage(err) {
 		return err
 	}
@@ -235,8 +235,8 @@ func withImageRemedy(err error, image string, loopsOwn bool) error {
 			"or clear the loop's image field to use the default", image)
 	}
 	return fmt.Errorf("image %q is not in the local Docker, and the hub never pulls one: "+
-		"run `spool images` for the commands that fetch a release's images, "+
-		"or `make image` in a source checkout to build them", image)
+		"run `%s images` for the commands that fetch a release's images, "+
+		"or `make image` in a source checkout to build them", image, runName)
 }
 
 // nameInUse recognizes a docker run losing the container name to an

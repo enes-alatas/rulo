@@ -113,7 +113,7 @@ func (server *Server) guard(next *http.ServeMux) http.Handler {
 		}
 		if caller == nil {
 			server.jsonErrCode(w, http.StatusUnauthorized, "no_operator_token",
-				"this route needs a signed-in session or the operator token — run `spool token` to print it")
+				"this route needs a signed-in session or the operator token — run `%s token` to print it", server.Build.Command())
 			return
 		}
 		// The hub holds a user to their one-time password's change itself,
