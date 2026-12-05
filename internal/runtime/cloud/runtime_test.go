@@ -2,6 +2,9 @@ package cloud
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"os"
 	"strings"
@@ -111,6 +114,57 @@ esac
 	if sent, _ := os.ReadFile(args); string(sent) != "-p second words --cloud session_01Synthetic --output-format json\n" {
 		t.Errorf("the resume sent %q, want a send into the session it ran in", sent)
 	}
+}
+
+// A session Rulo starts keeps its connections as a MAC under "rulo cloud
+// connections". One kept under "spool cloud connections" before the
+// rename is still the same connections, so its session is carried on
+// (ADR-0074).
+func TestConnectionsKeptBeforeTheRenameStillCarryOn(t *testing.T) {
+	args := t.TempDir() + "/args"
+	cloud := cliRuntime(t, `case "$1" in
+--cloud) sleep 30 ;;
+-p) echo "$*" >> `+args+`; echo '{"ok":true}' ;;
+esac
+`)
+	startedSession(t, cloud)
+	current, err := cloud.load("loop-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := connectionsMAC(cloud.HubKey, "rulo cloud connections", nil); current.Connections != want {
+		t.Fatalf("a new session's connections = %q, want the MAC under the rulo label %q", current.Connections, want)
+	}
+	if err := cloud.update("loop-1", func(current *state) {
+		current.Connections = connectionsMAC(cloud.HubKey, "spool cloud connections", nil)
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	proc := startCLI(t, cloud, resumeSpec(testSource))
+	go func() {
+		for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+			if cloud.Stop(context.Background(), "loop-1", "session_01Synthetic", []byte(`{"last_assistant_message":"again"}`), nil, false) == nil {
+				return
+			}
+		}
+	}()
+	if _, result := turnResult(t, proc, "second words"); result.IsError || result.ResultText != "again" {
+		t.Fatalf("the resume of a session kept under the old label: %+v, want it carried on", result)
+	}
+	if sent, _ := os.ReadFile(args); !strings.Contains(string(sent), "--cloud session_01Synthetic") {
+		t.Errorf("the resume sent %q, want a send into the session it ran in", sent)
+	}
+}
+
+// connectionsMAC is a state file's connections for env under label,
+// worked out apart from the runtime's own derivation.
+func connectionsMAC(hubKey []byte, label string, env map[string]string) string {
+	derive := hmac.New(sha256.New, hubKey)
+	derive.Write([]byte(label))
+	mac := hmac.New(sha256.New, derive.Sum(nil))
+	mac.Write(exportLines(env))
+	return hex.EncodeToString(mac.Sum(nil))
 }
 
 // A live session whose login signed in as another account since it
