@@ -199,9 +199,9 @@ const ManagementTokenName = "management_token"
 // shapes replaces every management token in text, known or not (ADR-0067).
 // The hub keeps only a management token's hash, so its value is never a
 // secret the source can name; its shape is what gives it away. The prefix
-// is looked for first, so a line without one costs no regexp.
+// is looked for first, so a line without either costs no regexp.
 func shapes(text string) string {
-	if !strings.Contains(text, store.ManagementTokenPrefix) {
+	if !strings.Contains(text, store.ManagementTokenPrefix) && !strings.Contains(text, store.LegacyManagementTokenPrefix) {
 		return text
 	}
 	return store.ManagementTokenShape.ReplaceAllLiteralString(text, "<redacted:"+ManagementTokenName+">")

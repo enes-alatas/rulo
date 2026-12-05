@@ -28,8 +28,8 @@ func TestManagementTokensKeepOnlyAHash(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !store.IsManagementToken(kept) {
-		t.Fatalf("the minted token %.20s… is not management-token shaped", kept)
+	if !store.IsManagementToken(kept) || !strings.HasPrefix(kept, store.ManagementTokenPrefix) {
+		t.Fatalf("the minted token %.20s… is not a new management token", kept)
 	}
 	revoked := &store.ManagementToken{Name: "revoked", CreatedAt: 11}
 	revokedToken, err := db.ManagementTokens().Mint(ctx, revoked)

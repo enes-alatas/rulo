@@ -4,6 +4,9 @@ package itest
 
 import (
 	"context"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"slices"
@@ -11,6 +14,8 @@ import (
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/enes-alatas/rulo/internal/datadir"
 )
 
 // managedLoop is one loop as list_loops gives it.
@@ -248,7 +253,8 @@ func TestTheManagementMCPTakesOnlyALiveManagementToken(t *testing.T) {
 		"the operator token":   bearer(hub.operatorToken),
 		"a loop's token":       bearer(hubMCPToken(t, hub, "gamma")),
 		"a signed-in session":  {"Cookie": "rulo_operator=" + admin},
-		"a token's shape only": bearer("spool_manage_" + strings.Repeat("A", 43)),
+		"a token's shape only": bearer("rulo_manage_" + strings.Repeat("A", 43)),
+		"an old token's shape": bearer("spool_manage_" + strings.Repeat("A", 43)),
 	} {
 		for _, listener := range []string{hub.baseURL, hub.cloudURL} {
 			if got := post(listener, headers); got != http.StatusUnauthorized {
@@ -285,5 +291,58 @@ func TestTheManagementMCPTakesOnlyALiveManagementToken(t *testing.T) {
 	manageOK(t, agent, "resume_loop", map[string]any{"name": "gamma"}, &struct{}{})
 	if view := hub.loop("gamma"); view.Status != "active" {
 		t.Fatalf("gamma after the kept token's resume: %s, want active", view.Status)
+	}
+}
+
+// A token minted before the rename to Rulo starts spool_manage_, and an
+// upgraded hub takes it until 1.1 (ADR-0074) while minting new ones under
+// rulo_manage_. The row is rewritten to hold the hash of an old-prefixed
+// token, as a v0.9 hub left it; the hub keeps only that hash, so the
+// prefix is all that differs.
+func TestAManagementTokenMintedBeforeTheRenameStillWorks(t *testing.T) {
+	t.Parallel()
+	dataDir := t.TempDir()
+	hub := startServerArgs(t, dataDir, "--runtime", "bare")
+	hub.createLoop("gamma", nil)
+	minted, mintedID := hub.mintManagementToken("", map[string]any{"name": "older-agent"})
+	if !strings.HasPrefix(minted, "rulo_manage_") {
+		t.Fatalf("a new token starts %.12q, want rulo_manage_", minted)
+	}
+	hub.stop()
+
+	legacy := "spool_manage_" + strings.TrimPrefix(minted, "rulo_manage_")
+	sum := sha256.Sum256([]byte(legacy))
+	raw, err := sql.Open("sqlite", "file:"+datadir.DBPath(dataDir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result, err := raw.Exec(`UPDATE management_tokens SET token_hash = ? WHERE id = ?`, hex.EncodeToString(sum[:]), mintedID); err != nil {
+		t.Fatal(err)
+	} else if rows, _ := result.RowsAffected(); rows != 1 {
+		t.Fatalf("rewrote %d token rows, want 1", rows)
+	}
+	raw.Close()
+
+	hub = startServerArgs(t, dataDir, "--runtime", "bare")
+	agent := manageSession(t, hub.baseURL, legacy)
+	manageOK(t, agent, "pause_loop", map[string]any{"name": "gamma"}, &struct{}{})
+	if view := hub.loop("gamma"); view.Status != "paused" {
+		t.Fatalf("gamma after the old token's pause: %s, want paused", view.Status)
+	}
+	if strings.Contains(hub.log(), legacy[len("spool_manage_"):]) {
+		t.Fatal("the old token's value is in the log")
+	}
+	// the new-prefixed twin was never minted: the hash opens for its own token alone
+	req, _ := http.NewRequest(http.MethodPost, hub.baseURL+"/manage/mcp", strings.NewReader(mcpInitialize))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json, text/event-stream")
+	req.Header.Set("Authorization", "Bearer "+minted)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("the rulo_manage_ twin of an old token: %d, want 401", resp.StatusCode)
 	}
 }

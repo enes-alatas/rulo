@@ -7,14 +7,21 @@ import (
 	"regexp"
 )
 
-// ManagementTokenPrefix starts every management token, so a rule can recognise one by
-// its shape where the hub, holding only its hash, can't by its value
-// (ADR-0067).
-const ManagementTokenPrefix = "spool_manage_"
+// ManagementTokenPrefix starts every management token the hub mints, so a rule can
+// recognise one by its shape where the hub, holding only its hash, can't by
+// its value (ADR-0067).
+const ManagementTokenPrefix = "rulo_manage_"
 
-// ManagementTokenShape matches a management token: the prefix and 43 characters of
-// unpadded base64url, the 32 random bytes NewManagementToken writes.
-var ManagementTokenShape = regexp.MustCompile(ManagementTokenPrefix + `[A-Za-z0-9_-]{43}`)
+// LegacyManagementTokenPrefix started the tokens a hub minted before the rename
+// to Rulo. They authenticate until 1.1, and every rule matches them for good,
+// since one can sit in a log or a backup long after it stops working
+// (ADR-0074).
+const LegacyManagementTokenPrefix = "spool_manage_"
+
+// ManagementTokenShape matches a management token: either prefix and 43
+// characters of unpadded base64url, the 32 random bytes NewManagementToken
+// writes.
+var ManagementTokenShape = regexp.MustCompile(`(?:` + ManagementTokenPrefix + `|` + LegacyManagementTokenPrefix + `)[A-Za-z0-9_-]{43}`)
 
 // managementTokenWhole is ManagementTokenShape anchored, for telling a token from a
 // string that merely holds one.

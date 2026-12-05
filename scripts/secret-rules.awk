@@ -79,10 +79,12 @@ BEGIN {
   name[6] = "loop-bot-handle";    regex[6] = "@?[a-z0-9_]+_spool_bot";  only[6] = "body"
   name[7] = "telegram-group-id";  regex[7] = "-100[0-9]{7,}";           only[7] = "body"
 
-  # An operator's management token (ADR-0067): the prefix and 43 characters of
-  # unpadded base64url. After the fleet identifiers only so their numbers
+  # An operator's management token (ADR-0067): either prefix and 43
+  # characters of unpadded base64url. The old prefix stays for good, since a
+  # token minted before the rename can sit in a log long after it ends
+  # (ADR-0074). After the fleet identifiers only so their numbers
   # stay put; it is a credential, and applies everywhere.
-  name[8] = "management-token";   regex[8] = "spool_manage_[a-z0-9_-]{43}"
+  name[8] = "management-token";   regex[8] = "(rulo|spool)_manage_[a-z0-9_-]{43}"
   patterns = 8
 
   # An assigned-secret whose value reads the environment, see envReference().

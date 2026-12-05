@@ -23,6 +23,10 @@ Settings → Management tokens, or over the API:
 The operator API refuses a management token on every route (401): it is not
 a second operator token.
 
+A token starts `rulo_manage_`. One minted before the rename to Rulo starts
+`spool_manage_` and keeps working until 1.1, so an agent set up on an
+older hub carries on as it is.
+
 ## Pointing an agent at the hub
 
 The management MCP is `/manage/mcp`, streamable HTTP, with the token as a
@@ -45,7 +49,7 @@ uses the operator listener:
 
 ```sh
 claude mcp add --transport http rulo-manage http://127.0.0.1:8080/manage/mcp \
-  --header "Authorization: Bearer spool_manage_…"
+  --header "Authorization: Bearer rulo_manage_…"
 ```
 
 An agent in a Claude Code cloud session uses the cloud listener's public

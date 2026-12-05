@@ -181,8 +181,11 @@ token's owner or an admin revokes one.
   token.
 - It ends 90 days after it is minted unless its minter picks another
   date or none, and a removed user's tokens go with them.
-- It is masked by its shape, `spool_manage_` and 43 base64url characters,
+- It is masked by its shape, `rulo_manage_` and 43 base64url characters,
   wherever the redactor runs, and the secret scan fails a committed one.
+  One minted before the rename to Rulo starts `spool_manage_`: it
+  authenticates until 1.1, and the redactor, the hook and the secret scan
+  match that prefix for good (ADR-0074).
 
 **The management MCP** (ADR-0067, #1404) is what a management token
 opens: `/manage/mcp`, on this listener and the cloud listener, never the
