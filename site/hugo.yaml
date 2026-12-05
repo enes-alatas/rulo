@@ -27,8 +27,8 @@ params:
     # The control room's glyph and wordmark (ADR-0027); the wordmark's
     # face and colours are assets/css/custom.css.
     logo:
-      path: images/spool-glyph.svg
-      dark: images/spool-glyph.svg
+      path: images/rulo-glyph.svg
+      dark: images/rulo-glyph.svg
       width: 30
       height: 30
   # One near-black canvas, as the control room has (ADR-0027): no light

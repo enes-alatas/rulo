@@ -12,7 +12,7 @@ whole clip only to hide it. The script follows the query, so a window
 widened past it starts the clip and one narrowed below it pauses it. The
 fallback image is lazy, which a hidden image never loads.
 @param video, poster: paths under static/ */ -}}
-<div class="spool-hero-visual" aria-hidden="true">
+<div class="rulo-hero-visual" aria-hidden="true">
   <video data-src="{{ (.Get "video") | relURL }}" data-poster="{{ (.Get "poster") | relURL }}" muted loop playsinline preload="none"></video>
   <img src="{{ (.Get "poster") | relURL }}" alt="" loading="lazy">
   <script>

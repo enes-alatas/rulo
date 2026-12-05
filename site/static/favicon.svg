@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none">
-  <!-- The spool glyph (web/src/components/Spool.tsx) with heavier strokes, so
+  <!-- The glyph (web/src/components/Rulo.tsx) with heavier strokes, so
        the rings stay apart at 16px. Coloured like the README banner: #24292f
        on a light browser, #d3d3d3 on a dark one. -->
   <style>

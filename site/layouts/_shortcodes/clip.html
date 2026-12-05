@@ -10,7 +10,7 @@ that.
   place before it loads
 @param label: what the clip shows, for a reader who can't see it */ -}}
 {{- $name := .Get "name" -}}
-<figure class="spool-clip">
+<figure class="rulo-clip">
   <video src="{{ printf "media/%s.mp4" $name | relURL }}" poster="{{ printf "media/%s.jpg" $name | relURL }}" width="{{ .Get "width" }}" height="{{ .Get "height" }}" muted loop playsinline preload="metadata" aria-label="{{ .Get "label" }}"></video>
   <script>
     (() => {
