@@ -139,7 +139,7 @@ func TestABareSessionExportsToLangfuse(t *testing.T) {
 		"OTEL_EXPORTER_OTLP_TRACES_PROTOCOL=http/json",
 		"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://127.0.0.1:3000/api/public/otel/v1/traces",
 		"OTEL_EXPORTER_OTLP_TRACES_HEADERS=Authorization=",
-		"OTEL_RESOURCE_ATTRIBUTES=spool.loop.id=" + hub.loop("tern").ID + ",spool.loop.name=tern",
+		"OTEL_RESOURCE_ATTRIBUTES=rulo.loop.id=" + hub.loop("tern").ID + ",rulo.loop.name=tern",
 	} {
 		if !strings.Contains(probed.ResultText, wanted) {
 			t.Errorf("the session lacks %s:\n%s", wanted, probed.ResultText)

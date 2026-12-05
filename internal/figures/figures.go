@@ -18,8 +18,9 @@ import (
 // read, on a slow cadence and never on a loop's turn, folds each into
 // the trace it belongs to, and answers a window from what it has folded.
 // It keeps numbers and names only. An observation is attributed to a
-// loop by its spool.loop.id resource stamp alone, which the relay sets
-// for a docker loop and nothing the loop writes can override.
+// loop by its resource stamp alone, rulo.loop.id or spool.loop.id from
+// before the rename, which the relay sets for a docker loop and nothing
+// the loop writes can override.
 
 // Windows are the windows the figures answer, by name.
 var Windows = map[string]time.Duration{
@@ -52,7 +53,7 @@ type Observation struct {
 	TraceID string
 	// ParentID is the observation this one is a child of, "" for a root.
 	ParentID string
-	// LoopID is the spool.loop.id resource stamp, "" for an observation
+	// LoopID is the loop the resource stamp names, "" for an observation
 	// no loop's stamp is on, which counts for no loop.
 	LoopID string
 	// Type is Langfuse's: AGENT, GENERATION, SPAN, TOOL, …

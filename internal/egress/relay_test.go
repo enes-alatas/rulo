@@ -125,20 +125,25 @@ func (fixture *relayFixture) serve(request *http.Request) *httptest.ResponseReco
 }
 
 // forgedTrace names another loop on its resource, its scope, its span, and
-// the span's event and link.
+// the span's event and link, under the stamp's prefix and the one it had
+// before the rename (ADR-0074).
 const forgedTrace = `{"resourceSpans":[{
 	"resource":{"attributes":[
 		{"key":"service.name","value":{"stringValue":"claude-code"}},
+		{"key":"rulo.loop.id","value":{"stringValue":"loop-b"}},
 		{"key":"spool.loop.id","value":{"stringValue":"loop-b"}},
 		{"key":"spool.loop.name","value":{"stringValue":"beta"}}]},
 	"scopeSpans":[{
-		"scope":{"name":"com.anthropic.claude_code","attributes":[{"key":"spool.loop.id","value":{"stringValue":"loop-b"}}]},
+		"scope":{"name":"com.anthropic.claude_code","attributes":[
+			{"key":"rulo.loop.id","value":{"stringValue":"loop-b"}},
+			{"key":"spool.loop.id","value":{"stringValue":"loop-b"}}]},
 		"spans":[{"traceId":"5b8efff798038103d269b633813fc60c","spanId":"eee19b7ec3c1b174","name":"interaction",
 			"startTimeUnixNano":"1730800000000000000",
 			"attributes":[
 				{"key":"interaction.duration_ms","value":{"intValue":"1234"}},
+				{"key":"rulo.loop.name","value":{"stringValue":"beta"}},
 				{"key":"spool.loop.name","value":{"stringValue":"beta"}}],
-			"events":[{"name":"tool","attributes":[{"key":"spool.loop.id","value":{"stringValue":"loop-b"}}]}],
+			"events":[{"name":"tool","attributes":[{"key":"rulo.loop.id","value":{"stringValue":"loop-b"}}]}],
 			"links":[{"traceId":"5b8efff798038103d269b633813fc60c","spanId":"eee19b7ec3c1b175","attributes":[{"key":"spool.loop.name","value":{"stringValue":"beta"}}]}]}]}]}]}`
 
 func attributes(t *testing.T, holder any) map[string]string {
@@ -188,19 +193,26 @@ func TestRelayStampsTheLoopItCameFrom(t *testing.T) {
 
 	resourceSpan := received.body["resourceSpans"].([]any)[0].(map[string]any)
 	resource := attributes(t, resourceSpan["resource"])
-	if resource["spool.loop.id"] != "loop-a" || resource["spool.loop.name"] != "alpha" {
+	if resource["rulo.loop.id"] != "loop-a" || resource["rulo.loop.name"] != "alpha" {
 		t.Errorf("resource stamp = %v, want loop-a/alpha over the forged loop-b", resource)
+	}
+	for _, key := range []string{"spool.loop.id", "spool.loop.name"} {
+		if value, kept := resource[key]; kept {
+			t.Errorf("resource kept the forged %s = %q, which figures would read", key, value)
+		}
 	}
 	if resource["service.name"] != "claude-code" {
 		t.Errorf("the loop's own resource attributes were lost: %v", resource)
 	}
 	scopeSpan := resourceSpan["scopeSpans"].([]any)[0].(map[string]any)
 	if scope := attributes(t, scopeSpan["scope"]); len(scope) != 0 {
-		t.Errorf("scope kept %v, want every spool.loop.* removed", scope)
+		t.Errorf("scope kept %v, want every rulo.loop.* and spool.loop.* removed", scope)
 	}
 	span := attributes(t, scopeSpan["spans"].([]any)[0])
-	if _, kept := span["spool.loop.name"]; kept {
-		t.Errorf("span kept spool.loop.name: %v", span)
+	for _, key := range []string{"rulo.loop.name", "spool.loop.name"} {
+		if _, kept := span[key]; kept {
+			t.Errorf("span kept %s: %v", key, span)
+		}
 	}
 	if span["interaction.duration_ms"] != "1234" {
 		t.Errorf("span lost its own attributes: %v", span)
@@ -208,7 +220,7 @@ func TestRelayStampsTheLoopItCameFrom(t *testing.T) {
 	spanObject := scopeSpan["spans"].([]any)[0].(map[string]any)
 	for _, name := range []string{"events", "links"} {
 		if kept := attributes(t, spanObject[name].([]any)[0]); len(kept) != 0 {
-			t.Errorf("span %s kept %v, want every spool.loop.* removed", name, kept)
+			t.Errorf("span %s kept %v, want every rulo.loop.* and spool.loop.* removed", name, kept)
 		}
 	}
 }
@@ -223,7 +235,7 @@ func TestRelayTellsTheTwoLoopsApart(t *testing.T) {
 			t.Fatalf("%s: status = %d", loop.id, got)
 		}
 		resourceSpan := fixture.last(t).body["resourceSpans"].([]any)[0].(map[string]any)
-		if got := attributes(t, resourceSpan["resource"])["spool.loop.id"]; got != loop.id {
+		if got := attributes(t, resourceSpan["resource"])["rulo.loop.id"]; got != loop.id {
 			t.Errorf("trace from %s stamped %q", loop.from, got)
 		}
 	}

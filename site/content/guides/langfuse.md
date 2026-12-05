@@ -102,6 +102,11 @@ docker compose -f docker/langfuse/compose.yml \
   in memory, not in the database.
 - **A bare loop's figures are trusted as far as the loop**: it can post
   spans in another loop's name.
+- **A trace names its loop** in the resource attributes `rulo.loop.id`
+  and `rulo.loop.name`. Traces from before the rename to Rulo carry
+  `spool.loop.id` and `spool.loop.name` instead. The figures count both,
+  so a filter of your own in Langfuse needs both to reach back past the
+  upgrade.
 
 ## Turning it off
 

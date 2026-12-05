@@ -256,10 +256,11 @@ can't change them while that file is there (#1388). A docker loop's
 session exports to the relay while an upstream
 and an ingest key are set (#1297). A bare loop's session exports straight
 to the read address, with the ingest key in its environment and its own
-`spool.loop.*` stamp, while the read address is set too, since the relay
+`rulo.loop.*` stamp, while the read address is set too, since the relay
 can't tell one bare loop from another (#1313). The hub reads each loop's
 figures back from the read address with the read key every five minutes,
-by the `spool.loop.id` stamp alone, prices them from the hub's own
+by the `rulo.loop.id` stamp alone (or `spool.loop.id`, on traces stamped
+before the rename, ADR-0074), prices them from the hub's own
 turns, and serves them at `/api/loops/{name}/figures`. The spend comes
 with `cost_turns`, the count of the hub's turns it sums, which is the
 divisor of the spend a turn: Langfuse's trace count lags (#1515). The

@@ -167,8 +167,8 @@ func bareTraceEnv(langfuse store.Langfuse, loop *store.Loop) map[string]string {
 	return map[string]string{
 		"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": strings.TrimRight(langfuse.ReadAddress, "/") + egress.LangfuseTracesPath,
 		"OTEL_EXPORTER_OTLP_TRACES_HEADERS":  "Authorization=" + LangfuseAuthorization(langfuse.IngestKey),
-		"OTEL_RESOURCE_ATTRIBUTES": "spool.loop.id=" + resourceValue.Replace(loop.ID) +
-			",spool.loop.name=" + resourceValue.Replace(loop.Name),
+		"OTEL_RESOURCE_ATTRIBUTES": "rulo.loop.id=" + resourceValue.Replace(loop.ID) +
+			",rulo.loop.name=" + resourceValue.Replace(loop.Name),
 	}
 }
 

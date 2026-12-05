@@ -1053,9 +1053,12 @@ the CLI (ADR-0018).
   workstation that addressed the proxy on another loop's network is
   refused. A loop network is removed only once the proxy has been handed a
   file without it, so a loop given a reused subnet never inherits a removed
-  loop's identity. It sets `spool.loop.id` and `spool.loop.name` on every
-  resource, overwriting what the loop wrote, and removes `spool.loop.*`
-  from scopes, spans, and spans' events and links. A body spelling a
+  loop's identity. It sets `rulo.loop.id` and `rulo.loop.name` on every
+  resource, overwriting what the loop wrote, and removes `rulo.loop.*`
+  and `spool.loop.*`, the stamp's prefix before the rename, from
+  resources, scopes, spans, and spans' events and links. It strips the old
+  prefix for good, since the figures still read it from older traces
+  (ADR-0074). A body spelling a
   field the relay walks another way (`resource_spans`) is refused rather
   than passed on unstamped.
 - **The ingest key stays out of loops and off disk.** The relay sets
@@ -1094,8 +1097,14 @@ the CLI (ADR-0018).
   output. A refresh reads at most 500 pages of up to 64 MiB each. It keeps
   only observations stamped with a loop the hub has, and of each only its
   ids and its parent's, its Claude session ID, durations, tokens, type
-  and name, its `spool.loop.id` stamp, its error class and a tool's
-  success, in memory. It reads no cost from Langfuse.
+  and name, its loop stamp, its error class and a tool's
+  success, in memory. It reads no cost from Langfuse. The stamp is
+  `rulo.loop.id`, or `spool.loop.id` on a trace from before the rename.
+  An honest trace holds one of the two, so one holding both counts for
+  their loop only when they agree, and for no loop when they don't: a
+  forgery under either key, through either relay, costs that
+  observation's attribution and never moves it to another loop
+  (ADR-0074).
   `GET /api/loops/{name}/figures`, which any signed-in user may read,
   serves those sums and never a key.
 
@@ -1109,7 +1118,7 @@ the CLI (ADR-0018).
   accepted three differences from a docker loop on 2026-11-04:
   - its session holds the ingest key, which reads every trace in the
     project, every loop's included, and content wherever it is turned on;
-  - its `spool.loop.*` stamp is the hub's setting, not a wall, so it can
+  - its `rulo.loop.*` stamp is the hub's setting, not a wall, so it can
     rewrite it or post spans in another loop's name, and its attribution
     is trusted no further than the loop;
   - the relay's bounds don't apply to it.

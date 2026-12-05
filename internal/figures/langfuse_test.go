@@ -207,3 +207,36 @@ func TestLangfuseSourceSetsNoProxy(t *testing.T) {
 		t.Error("the read's transport sets a proxy")
 	}
 }
+
+// A trace is attributed by the stamp under either prefix, since traces
+// from before the rename keep spool.loop.id (ADR-0074). A resource holding
+// both counts for their loop when they agree, and for no loop when they
+// don't: one of them was forged, and neither key outranks the other.
+func TestTheStampIsReadUnderEitherPrefix(t *testing.T) {
+	page, err := parsePage([]byte(`{"data": [
+	  {"id": "new", "traceId": "t1", "type": "SPAN", "name": "x", "startTime": "2026-12-05T11:00:00Z",
+	   "metadata": {"resourceAttributes.rulo.loop.id": "L2"}},
+	  {"id": "nested", "traceId": "t1", "type": "SPAN", "name": "x", "startTime": "2026-12-05T11:00:00Z",
+	   "metadata": {"resourceAttributes": {"rulo.loop.id": "L2"}}},
+	  {"id": "old", "traceId": "t2", "type": "SPAN", "name": "x", "startTime": "2026-11-05T11:00:00Z",
+	   "metadata": {"resourceAttributes.spool.loop.id": "L1"}},
+	  {"id": "agreed", "traceId": "t3", "type": "SPAN", "name": "x", "startTime": "2026-12-05T11:00:00Z",
+	   "metadata": {"resourceAttributes.rulo.loop.id": "L1", "resourceAttributes": {"spool.loop.id": "L1"}}},
+	  {"id": "forged", "traceId": "t4", "type": "SPAN", "name": "x", "startTime": "2026-12-05T11:00:00Z",
+	   "metadata": {"resourceAttributes.rulo.loop.id": "L2", "resourceAttributes.spool.loop.id": "L1"}},
+	  {"id": "forged-empty", "traceId": "t5", "type": "SPAN", "name": "x", "startTime": "2026-12-05T11:00:00Z",
+	   "metadata": {"resourceAttributes.rulo.loop.id": "L2", "resourceAttributes.spool.loop.id": ""}}
+	], "meta": {}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"new": "L2", "nested": "L2", "old": "L1", "agreed": "L1", "forged": "", "forged-empty": ""}
+	if len(page.Observations) != len(want) {
+		t.Fatalf("read %d observations, want %d", len(page.Observations), len(want))
+	}
+	for _, observation := range page.Observations {
+		if observation.LoopID != want[observation.ID] {
+			t.Errorf("%s is attributed to %q, want %q", observation.ID, observation.LoopID, want[observation.ID])
+		}
+	}
+}
