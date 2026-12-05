@@ -147,7 +147,7 @@ Closes #1
 EOF
 
 # #631's own shape: the hub, its tier-2 test, docs and the CLI, no room.
-check hub-with-its-tests-and-docs refuse 'feat: a bare loop can be rehomed' $'cmd/spool/main.go\ndocs/ARCHITECTURE.md\ninternal/httpapi/loops.go\nitest/rehome_test.go' <<'EOF'
+check hub-with-its-tests-and-docs refuse 'feat: a bare loop can be rehomed' $'cmd/rulo/main.go\ndocs/ARCHITECTURE.md\ninternal/httpapi/loops.go\nitest/rehome_test.go' <<'EOF'
 Closes #631
 EOF
 

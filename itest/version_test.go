@@ -52,12 +52,12 @@ func TestVersionFlagAndEndpointAgree(t *testing.T) {
 	var served versionView
 	srv.mustJSON("GET", "/api/version", nil, &served)
 
-	out, err := exec.Command(filepath.Join(repoRoot(t), "bin", "spool"), "--version").CombinedOutput()
+	out, err := exec.Command(filepath.Join(repoRoot(t), "bin", "rulo"), "--version").CombinedOutput()
 	if err != nil {
-		t.Fatalf("spool --version: %v (%s)", err, out)
+		t.Fatalf("rulo --version: %v (%s)", err, out)
 	}
 	line := strings.TrimSpace(string(out))
-	if !strings.HasPrefix(line, "spool ") {
+	if !strings.HasPrefix(line, "rulo ") {
 		t.Fatalf("--version prints %q, which does not name the program", line)
 	}
 	for _, field := range []string{served.Version, served.Commit, served.BuiltAt, served.Go} {
@@ -78,8 +78,8 @@ func TestVersionFlagAndEndpointAgree(t *testing.T) {
 func TestVersionEndpointNamesTheCommandNotTheFile(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ runAs, want string }{
-		{"", "spool"}, // bin/spool, as a hub upgraded from v0.9 runs
-		{"/usr/local/bin/rulo", "rulo"},
+		{"", "rulo"},                      // bin/rulo, as a fresh install runs
+		{"/usr/local/bin/spool", "spool"}, // as a hub upgraded from v0.9 runs
 		{"/opt/acme-prod/bin/acme-hub", "rulo"},
 	} {
 		hub := startHubRunAs(t, tc.runAs, t.TempDir(), "127.0.0.1", "", "--runtime", "bare")

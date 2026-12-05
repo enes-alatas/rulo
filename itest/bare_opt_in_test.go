@@ -22,15 +22,15 @@ import (
 // unreachable whether or not this machine has one.
 func TestAutoRuntimeRefusesToFallBackToBare(t *testing.T) {
 	t.Parallel()
-	spoolBin := filepath.Join(repoRoot(t), "bin", "spool")
-	if _, err := os.Stat(spoolBin); err != nil {
-		t.Fatalf("%s missing — run via `make itest`", spoolBin)
+	hubBin := filepath.Join(repoRoot(t), "bin", "rulo")
+	if _, err := os.Stat(hubBin); err != nil {
+		t.Fatalf("%s missing — run via `make itest`", hubBin)
 	}
 	dataDir := t.TempDir()
 
 	// Both ports are the kernel's pick, which --mcp-listen accepts (#344), so
 	// the refusal this test sees is the runtime's and not the listeners'.
-	cmd := exec.Command(spoolBin,
+	cmd := exec.Command(hubBin,
 		"--runtime", "auto",
 		"--data-dir", dataDir,
 		"--listen", "127.0.0.1:0",

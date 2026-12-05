@@ -1,6 +1,6 @@
 // Package egress holds the host allowlist a workstation's outbound traffic is
 // measured against (ADR-0028). It is shared: the hub decides which hosts a
-// workstation may reach, and the proxy binary that enforces it (cmd/spool-egress)
+// workstation may reach, and the proxy binary that enforces it (cmd/rulo-egress)
 // links the same list, so there is exactly one definition of the default.
 package egress
 

@@ -139,11 +139,11 @@ Dependencies point inward: adapters → hub interfaces, never hub → adapter in
 ## Package layout (target)
 
 ```
-cmd/spool/            wiring, flags
+cmd/rulo/             wiring, flags
 cmd/fakeclaude/       stream-json protocol fake for CI (ADR-0009)
-cmd/spool-egress/     the workstation egress proxy (ADR-0028)
-cmd/spool-hook/       the PreToolUse hook pinned on every loop's claude (ADR-0042)
-cmd/spool-github/     git's credential helper and the gh link for a loop holding a github-app (#1054)
+cmd/rulo-egress/      the workstation egress proxy (ADR-0028)
+cmd/rulo-hook/        the PreToolUse hook pinned on every loop's claude (ADR-0042)
+cmd/rulo-github/      git's credential helper and the gh link for a loop holding a github-app (#1054)
 internal/claude/      claude's stream-json protocol: args, stdio, events (runner-internal)
 internal/loop/        loop actors, prompts, trailers (runner)
 internal/runtime/     SandboxRuntime seam + bare/, docker/, cloud/
@@ -229,7 +229,7 @@ The session's GitHub reach is Claude's GitHub App through the account's connecti
 which covers every repository that GitHub user's installations do (ADR-0061).
 Each docker workstation sits on an internal network of its own, shared with
 the proxy alone and with no route off it; its only
-way out is `rulo-egress-proxy`, a container running `cmd/spool-egress` that
+way out is `rulo-egress-proxy`, a container running `cmd/rulo-egress` that
 forwards to the hosts in `internal/egress`, plus the operator's stored extra
 hosts (`/api/settings/egress`) and the loop's team's, and refuses the rest
 (ADR-0028, #542, #1737). The

@@ -78,7 +78,7 @@ func (s *server) signIn(name, password string) (string, meJSON) {
 // hub runs, as an operator at the terminal would.
 func (s *server) spoolUser(args ...string) string {
 	s.t.Helper()
-	out, err := exec.Command(filepath.Join(repoRoot(s.t), "bin", "spool"),
+	out, err := exec.Command(filepath.Join(repoRoot(s.t), "bin", "rulo"),
 		append(append([]string{"user"}, args...), "--data-dir", s.dataDir)...).CombinedOutput()
 	if err != nil {
 		s.t.Fatalf("spool user %v: %v\n%s", args, err, out)

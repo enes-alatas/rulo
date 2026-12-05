@@ -109,13 +109,13 @@ RUN useradd --create-home --shell /bin/bash loop \
 # from before it runs, and a hub after it too, so that it can drive an image
 # from before it (ADR-0074; until 1.1).
 ARG TARGETARCH
-COPY bin/spool-hook-${TARGETARCH} /usr/local/bin/rulo-hook
+COPY bin/rulo-hook-${TARGETARCH} /usr/local/bin/rulo-hook
 
 # rulo-github (#1054): git's credential helper for github.com, and, as the gh
 # link in /usr/local/bin ahead of /usr/bin/gh, the gh that sets GH_TOKEN. Both
 # ask the hub for a fresh token of the github-app the loop holds; for a loop
 # holding none the hub hands no route, and gh passes straight through.
-COPY bin/spool-github-${TARGETARCH} /usr/local/bin/rulo-github
+COPY bin/rulo-github-${TARGETARCH} /usr/local/bin/rulo-github
 RUN ln -s rulo-github /usr/local/bin/gh \
     && ln -s rulo-hook /usr/local/bin/spool-hook \
     && ln -s rulo-github /usr/local/bin/spool-github

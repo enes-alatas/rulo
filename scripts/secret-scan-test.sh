@@ -55,7 +55,7 @@ check 'telegram token in source is caught' 1 'internal/telegram/bot.go:12: teleg
   "$(diff_adding internal/telegram/bot.go 12 "	token := \"$TG\"")"
 
 check 'anthropic key is caught' 1 'anthropic-key' \
-  "$(diff_adding cmd/spool/main.go 4 "const key = \"$ANT\"")"
+  "$(diff_adding cmd/rulo/main.go 4 "const key = \"$ANT\"")"
 
 check 'github token is caught' 1 'github-token' \
   "$(diff_adding .github/workflows/ci.yml 9 "  GH_TOKEN: $GH")"

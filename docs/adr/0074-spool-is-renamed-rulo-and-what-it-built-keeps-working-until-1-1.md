@@ -1,6 +1,6 @@
 # ADR-0074: Spool is renamed Rulo, and what it built keeps working until 1.1
 
-Date: 2026-12-03 · Status: accepted (the operator's decisions of 2026-12-03, recorded on epic #1785 and issue #1786) · Amended: 2026-12-03; 2026-12-04 (§3.4, the egress binary keeps its path until 1.1 and the aux home is renamed outright, #1793); 2026-12-04 (§3.4, a default image falls back to the other name's when only that one is on the host, #1817); 2026-12-04 (§2, `/api/version` names the run name, #1821); 2026-12-04 (§3.4 and D3, how the wall is named and a home is moved, #1808); 2026-12-04 (D3, when the hub joins Langfuse to the new wall, #1809); 2026-12-04 (D3, what the upgrade removes of a moved loop's old state, #1831); 2026-12-05 (§3.5, the hub's other messages that name the product, #1840); 2026-12-05 (§2, the hub's text names the command it runs as, #1848) · Relates to: ADR-0028, ADR-0048, ADR-0052, ADR-0056, ADR-0057, ADR-0061, ADR-0064, ADR-0073
+Date: 2026-12-03 · Status: accepted (the operator's decisions of 2026-12-03, recorded on epic #1785 and issue #1786) · Amended: 2026-12-03; 2026-12-04 (§3.4, the egress binary keeps its path until 1.1 and the aux home is renamed outright, #1793); 2026-12-04 (§3.4, a default image falls back to the other name's when only that one is on the host, #1817); 2026-12-04 (§2, `/api/version` names the run name, #1821); 2026-12-04 (§3.4 and D3, how the wall is named and a home is moved, #1808); 2026-12-04 (D3, when the hub joins Langfuse to the new wall, #1809); 2026-12-04 (D3, what the upgrade removes of a moved loop's old state, #1831); 2026-12-05 (§3.5, the hub's other messages that name the product, #1840); 2026-12-05 (§2, the hub's text names the command it runs as, #1848); 2026-12-05 (§3.2, a checkout builds rulo and links the old names, #1802) · Relates to: ADR-0028, ADR-0048, ADR-0052, ADR-0056, ADR-0057, ADR-0061, ADR-0064, ADR-0073
 
 ## Context
 
@@ -67,8 +67,8 @@ that exists only inside a hash.
 ### 2. The upgrade bridge
 
 A v0.9 binary's `spool upgrade` is old code, and it fixes six things the
-first Rulo release must meet (`cmd/spool/upgrade.go`,
-`cmd/spool/upgrade_release.go`):
+first Rulo release must meet (`cmd/rulo/upgrade.go`,
+`cmd/rulo/upgrade_release.go`):
 
 1. It downloads `spool_<tag>_<os>_<arch>.tar.gz` from
    `github.com/enes-alatas/spool/releases`, and asks
@@ -139,7 +139,7 @@ its own, and the Rulo upgrader reads either prefix for good. A v0.9
 `spool upgrade` meets the new scripts the same way it meets the binary:
 it installs the target's own pair at `/usr/local/sbin/spool-{backup,restore}.sh`
 (check 5), runs that backup, and takes only `spool-data-*` and
-`spool-keys-*` from what it prints (`cmd/spool/upgrade.go`, `backupFiles`).
+`spool-keys-*` from what it prints (`cmd/rulo/upgrade.go`, `backupFiles`).
 A backup script that always wrote `rulo-*` would fail every v0.9 hub's
 upgrade at its backup, before the new build runs. This is a seventh thing
 the first Rulo release must meet:
@@ -189,8 +189,8 @@ operator's own agent).
 
 | Name | Where | Held by | Fate |
 |---|---|---|---|
-| Default data dir `~/.spool` (`.spool` with no home) | `cmd/spool/main.go` `defaultDataDir` | host | **R**: default `~/.rulo`; use `~/.spool` when only it exists, and log it. Never move a live data dir. |
-| `spool.db`, `spool.db-wal`, `spool.db-shm` | `internal/datadir`, `cmd/spool/{main,user,upgrade,upgrade_manual}.go`, backup scripts | host | **R**: open `rulo.db`, or `spool.db` when only it exists; WAL and SHM follow the file opened. Nothing renames an existing database: a hub that has a `spool.db` keeps it until 1.1. |
+| Default data dir `~/.spool` (`.spool` with no home) | `cmd/rulo/main.go` `defaultDataDir` | host | **R**: default `~/.rulo`; use `~/.spool` when only it exists, and log it. Never move a live data dir. |
+| `spool.db`, `spool.db-wal`, `spool.db-shm` | `internal/datadir`, `cmd/rulo/{main,user,upgrade,upgrade_manual}.go`, backup scripts | host | **R**: open `rulo.db`, or `spool.db` when only it exists; WAL and SHM follow the file opened. Nothing renames an existing database: a hub that has a `spool.db` keeps it until 1.1. |
 | `<loop home>/.claude/.spool-bin`, `~/.spool-mcp.json` | `internal/claude/keychain.go`, `internal/runtime/docker/docker.go` | hub, rewritten each run | **N**. |
 | Temporary dirs `spool-mcp-*`, `spool-aux-*`, `spool-login-check-*`, `spool-cli-*`, `spool-start-*`, `spool-cloud-*`, `spool-upgrade-*`, `.spool-upgrade-*`, `.spool-backup.*`, `.spool-restore.*` | bare, claude, cloud, upgrade, scripts | hub | **N**. |
 | Sealed key check `"spool hub key"` | `internal/store/sqlite/seal.go` | host (sealed in the db) | **R, for good** (D6): a database created by Rulo seals `"rulo hub key"`; one created before keeps `"spool hub key"`, and the hub accepts either, because changing an existing check fails that hub at start. |
@@ -201,16 +201,16 @@ operator's own agent).
 | Name | Where | Held by | Fate |
 |---|---|---|---|
 | Binaries `spool`, `spool-hook`, `spool-github` | `cmd/`, release archive, unit `ExecStart` | host | **R**: ship `rulo`, `rulo-hook` and `rulo-github`. The hub finds its helpers beside it under either name. The old archive (section 2) carries the old names, so a host upgraded from v0.9 keeps its binaries where its unit names them. A fresh install gets no `spool` link. |
-| Subcommands `spool token/user/images/upgrade/migrations` | `cmd/spool/main.go` | host, operators' runbooks | **R**: the same subcommands under both names (section 2). |
+| Subcommands `spool token/user/images/upgrade/migrations` | `cmd/rulo/main.go` | host, operators' runbooks | **R**: the same subcommands under both names (section 2). |
 | Version line `spool <tag>` | `internal/version` | the v0.9 upgrader | **R**: follows the name the binary was run as (section 2). |
 | Install dirs `/opt/spool`, `/usr/local/bin/spool*` | docs, unit | host | **R**: the upgrade installs over whatever `ExecStart` names and never moves an install. New installs use `rulo` paths. |
 | Systemd unit `spool` (`spool.service`), user and group `spool`, `/home/spool` | docs, `--unit` default | host | **R**: `--unit` defaults to `rulo` and falls back to `spool` when that is the unit installed. The upgrade reads `User=` from the unit, so it never renames a user. |
-| `/usr/local/sbin/spool-backup.sh`, `spool-restore.sh` | `cmd/spool/upgrade.go`, backup units | host | **R**: install `rulo-*.sh`, and keep the old paths as links until 1.1, because the operator's backup unit names them. |
+| `/usr/local/sbin/spool-backup.sh`, `spool-restore.sh` | `cmd/rulo/upgrade.go`, backup units | host | **R**: install `rulo-*.sh`, and keep the old paths as links until 1.1, because the operator's backup unit names them. |
 | `spool-backup.service`, `spool-backup.timer`, `/etc/default/spool-backup`, `SPOOL_BACKUP_KEEP` | docs only (`site/.../backup.md`) | host (operator's own units) | **R**: new docs use the new names, and the upgrade notes say the old units keep working. The script takes `--keep`; nothing in code reads `SPOOL_BACKUP_KEEP`. |
 | `/var/backups/spool`, `<parent>/spool-backups` | `--backup-dir` defaults | host | **R**: default to the new dir, but use the old one when only it exists, so retention sees one history. |
 | Archives `spool-data-<ts>.tar.gz`, `spool-keys-<ts>.tar`, `spool-volumes-<ts>.tar.gz` | backup and restore scripts, `upgrade.go` | host and offsite | **R**: restore reads both prefixes for good, and `--keep` prunes both. Backups taken before the rename restore after it. |
-| `:spool-previous` image tag | `cmd/spool/upgrade.go` | docker | **R**: the rollback looks for either tag. |
-| Release repo `enes-alatas/spool`, `upgradeRepo` | `cmd/spool/upgrade.go` | every installed binary | **R** (D4): see section 2. |
+| `:spool-previous` image tag | `cmd/rulo/upgrade.go` | docker | **R**: the rollback looks for either tag. |
+| Release repo `enes-alatas/spool`, `upgradeRepo` | `cmd/rulo/upgrade.go` | every installed binary | **R** (D4): see section 2. |
 | Release archive `spool_<tag>_<os>_<arch>.tar.gz` and its member names | `scripts/release-build.sh`, `upgrade_release.go` | every installed binary | **R**: both archives until 1.1 (section 2). |
 
 **Amendment (2026-12-03, #1792):** the scripts' paths in the repository,
@@ -223,6 +223,19 @@ that command installing nothing, and a link in git would install the
 link's text. The release archives already carry them as `<prog>-backup.sh`
 and `<prog>-restore.sh`, so a `rulo` archive holds `rulo-*.sh`. New docs
 fetch the same file and install it as `rulo-backup.sh`.
+
+**Amendment (2026-12-05, #1802):** a checkout builds `bin/rulo`,
+`bin/rulo-hook` and `bin/rulo-github` from `cmd/rulo*`, with `bin/spool`,
+`bin/spool-hook` and `bin/spool-github` as links to them until 1.1. A v0.9
+hub's `spool upgrade --from-source` runs `make build` and installs
+`bin/spool` and `bin/spool-hook`. A unit that runs a checkout's own
+`bin/spool` goes on running the new build, and the build answers to
+`spool` there, because the link keeps that name. `make image` with no
+`IMAGE_NAME` tags each image under both names until 1.1. The v0.9
+upgrader runs it bare and its hub goes on using `spool-*`, while a hub
+run as `rulo` takes `rulo-*` first (the #1817 block), so one build must
+refresh both. `rulo upgrade` passes `IMAGE_NAME`, so it builds only the
+name its hub runs as. Images built for tests keep their names.
 
 #### 3.3 Environment variables
 
@@ -245,7 +258,7 @@ fetch the same file and install it as `rulo-backup.sh`.
 | `spool.ws.posture` (its value names the loop network) | `docker.go`, `cli.go` | docker | **R**: read either label. The posture comparison must not count the rename itself as a mismatch. Otherwise every workstation is replaced at once, which is safe while its volume is kept, but still a needless restart. |
 | `spool.egress.spec`, `spool.egress.wall=<net>`, `spool.egress=network/loop-network/proxy` | `internal/runtime/docker/egress.go` | docker | **R**: `spool.egress.wall` is how a re-created proxy finds the loop networks to re-attach to, so it is read under both names. |
 | Short-lived helpers `spool-resolve-*`, `spool-login-check-*`, `spool-sign-in-*` and their labels | `resolve.go`, `logincheck.go`, `signin.go` | docker (only after a crash) | **N**, with the cleanup sweep reading both labels for one release. |
-| Local images `spool-workstation`, `spool-egress` (defaults of `--workstation-image`, `--egress-image`) | `cmd/spool/images.go`, `main.go`, unit flags, `loops.image` | docker, host unit, db | **R**: the defaults and `images`' tags follow the name the binary was run as (section 2, check 6), so a fresh `rulo` install writes only `rulo-*` and a hub upgraded by v0.9 keeps `spool-*`. A unit or loop that names the old image keeps it. |
+| Local images `spool-workstation`, `spool-egress` (defaults of `--workstation-image`, `--egress-image`) | `cmd/rulo/images.go`, `main.go`, unit flags, `loops.image` | docker, host unit, db | **R**: the defaults and `images`' tags follow the name the binary was run as (section 2, check 6), so a fresh `rulo` install writes only `rulo-*` and a hub upgraded by v0.9 keeps `spool-*`. A unit or loop that names the old image keeps it. |
 | Egress network `spool-egress`, proxy `spool-egress-proxy`, loop networks `spool-egress-loop-<loop>`, **derived from the egress image's name** | `egress.go` (`egressPrefix`) | docker; Langfuse joins the wall network | **N at 1.0** (D3): decoupled from the image's name and renamed `rulo-egress*`. Each workstation moves at its loop's next wake, the wall fails closed throughout, and Langfuse is joined to the new wall. |
 | Paths in the images: `/usr/local/bin/spool-hook`, `/usr/local/bin/spool-github` (and `gh` linked to it), `/spool-egress` and `relay-config`, `/run/spool-relay/relay.json`, `/spool-egress-fleet.json`, `/tmp/spool-aux` | `docker/*/Dockerfile`, `docker.go`, `relay.go`, `fleetegress.go`, `resolve.go` | docker (an image the operator pulls separately from the binary) | **R**: the new images ship the old paths as links to the new ones until 1.1, so a new hub can drive an old image and an old hub can drive a new one. |
 | `/home/loop/.spool/files` | `internal/loop/attachments.go` | loop volume, and paths quoted in past envelopes | **R** (D3): moved to `.rulo/files` with the volume, leaving `.spool/files` as a link, because past envelopes quote that path. New loops get `.rulo/files` only. |
@@ -373,8 +386,8 @@ but tests, which move with it.
 | Settings → Egress's gateway reason, "reach Spool on this one port" | `internal/httpapi/egress.go` | hub | **N**. |
 | prompts.chat refusals ("Spool reads …", "Spool imports a team of at most …") | `internal/promptschat` | hub | **N**. |
 | The ignore file an imported skill gets, "installed by Spool" | `internal/httpapi/skills.go` | loop workspaces | **N**: new installs; a file already written keeps its comment, which nothing reads. |
-| Cloud sign-in's Keychain error, "which Spool doesn't read or remove" | `cmd/spool/cloudsignin.go` | host | **N**. |
-| The version warning, "the one Spool was verified against" | `cmd/spool/main.go` | host log | **N**. |
+| Cloud sign-in's Keychain error, "which Spool doesn't read or remove" | `cmd/rulo/cloudsignin.go` | host | **N**. |
+| The version warning, "the one Spool was verified against" | `cmd/rulo/main.go` | host log | **N**. |
 
 #### 3.6 A cloud loop
 
@@ -411,7 +424,7 @@ script. That is how the operator learns to re-paste it.
 | Session cookie `spool_operator` | `internal/httpapi/guard.go` | browser | **R**: read either cookie and set the new one, so the rename signs nobody out. |
 | localStorage `spool.fleet.layout`, sessionStorage `spool.mission.<loop>` | `web/src/teams.ts`, `web/src/pages/LoopDetail.tsx` | browser | **R** for the layout (read the old key once and move it), **N** for the session key. |
 | `<title>`, the wordmark, `.spool-glyph` and other CSS names | `web/` | none | **N** (#1787). |
-| Docs links compiled into the binary and the bundle (`docsSite` in `cmd/spool/docs.go`, `DOCS_SITE` in `web/src/docs.ts`) | binary, bundle | every installed build | **N** for new builds. See 3.9 for the old ones. |
+| Docs links compiled into the binary and the bundle (`docsSite` in `cmd/rulo/docs.go`, `DOCS_SITE` in `web/src/docs.ts`) | binary, bundle | every installed build | **N** for new builds. See 3.9 for the old ones. |
 
 #### 3.9 Distribution and automation
 

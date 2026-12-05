@@ -39,9 +39,9 @@ func TestPromptNamesTheBuildThatWokeTheLoop(t *testing.T) {
 	}
 
 	// and it is the same string the operator sees at a terminal
-	out, err := exec.Command(filepath.Join(repoRoot(t), "bin", "spool"), "--version").CombinedOutput()
+	out, err := exec.Command(filepath.Join(repoRoot(t), "bin", "rulo"), "--version").CombinedOutput()
 	if err != nil {
-		t.Fatalf("spool --version: %v (%s)", err, out)
+		t.Fatalf("rulo --version: %v (%s)", err, out)
 	}
 	if !strings.Contains(string(out), served.Version) {
 		t.Errorf("--version prints %q, which is not the version the loop was told (%q)", strings.TrimSpace(string(out)), served.Version)

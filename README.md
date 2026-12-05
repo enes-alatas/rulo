@@ -36,7 +36,7 @@ You need Linux, macOS or Windows with [WSL2](https://learn.microsoft.com/windows
 ```bash
 git clone https://github.com/enes-alatas/spool && cd spool
 make build image
-./bin/spool
+./bin/rulo
 ```
 
 On its first start, Rulo prints a one-time password for the user `admin`. Open http://127.0.0.1:8080, sign in with it, and choose your own. **Set up your fleet** then takes you through three cards: sign in with Claude, create a loop, and attach a Telegram bot or a Slack app, or skip that and talk to the loop in the control room.

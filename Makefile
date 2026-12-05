@@ -15,15 +15,20 @@ LDFLAGS  := -X main.buildVersion=$(VERSION) -X main.buildCommit=$(COMMIT) -X mai
 .PHONY: build dev test race itest perf-docker lint secret-scan workflow-lint fakeclaude egress hook vet vet-darwin e2e-context e2e-m1 ui ui-dev ui-shots site-shots ui-smoke ui-align demo site-video image image-multiarch site clean
 
 build: ui
-	$(GO) build -ldflags "$(LDFLAGS)" -o bin/spool ./cmd/spool
-	$(GO) build -o bin/spool-hook ./cmd/spool-hook
-	$(GO) build -o bin/spool-github ./cmd/spool-github
+	$(MAKE) server
 
-# backend-only build (uses whatever is in web/dist, placeholder included)
+# backend-only build (uses whatever is in web/dist, placeholder included).
+# bin/spool, bin/spool-hook and bin/spool-github are links to the rulo
+# builds until 1.1 (ADR-0074): a v0.9 hub's `spool upgrade --from-source`
+# runs make build and installs bin/spool, and a unit that runs a checkout's
+# own bin/spool keeps running the new build under the name it has.
 server:
-	$(GO) build -ldflags "$(LDFLAGS)" -o bin/spool ./cmd/spool
-	$(GO) build -o bin/spool-hook ./cmd/spool-hook
-	$(GO) build -o bin/spool-github ./cmd/spool-github
+	$(GO) build -ldflags "$(LDFLAGS)" -o bin/rulo ./cmd/rulo
+	$(GO) build -o bin/rulo-hook ./cmd/rulo-hook
+	$(GO) build -o bin/rulo-github ./cmd/rulo-github
+	ln -sfn rulo bin/spool
+	ln -sfn rulo-hook bin/spool-hook
+	ln -sfn rulo-github bin/spool-github
 
 fakeclaude:
 	$(GO) build -o bin/fakeclaude ./cmd/fakeclaude
@@ -33,17 +38,17 @@ fakeclaude:
 # both the local build and the multi-arch one.
 egress:
 	CGO_ENABLED=0 GOOS=linux GOARCH=$$($(GO) env GOARCH) \
-	    $(GO) build -o bin/spool-egress-$$($(GO) env GOARCH) ./cmd/spool-egress
+	    $(GO) build -o bin/rulo-egress-$$($(GO) env GOARCH) ./cmd/rulo-egress
 
-# The PreToolUse hook (ADR-0042) and spool-github (#1054) for the workstation
+# The PreToolUse hook (ADR-0042) and rulo-github (#1054) for the workstation
 # image, built static, for Linux, and arch-suffixed as the egress proxy is.
-# bin/spool-hook and bin/spool-github, built with the hub, are the host's own
+# bin/rulo-hook and bin/rulo-github, built with the hub, are the host's own
 # for bare loops.
 hook:
 	CGO_ENABLED=0 GOOS=linux GOARCH=$$($(GO) env GOARCH) \
-	    $(GO) build -o bin/spool-hook-$$($(GO) env GOARCH) ./cmd/spool-hook
+	    $(GO) build -o bin/rulo-hook-$$($(GO) env GOARCH) ./cmd/rulo-hook
 	CGO_ENABLED=0 GOOS=linux GOARCH=$$($(GO) env GOARCH) \
-	    $(GO) build -o bin/spool-github-$$($(GO) env GOARCH) ./cmd/spool-github
+	    $(GO) build -o bin/rulo-github-$$($(GO) env GOARCH) ./cmd/rulo-github
 
 # tier 2 (docs/QUALITY.md): real binary + fakeclaude over HTTP. The docker
 # workstation suites run against a real daemon and the fakeclaude image;
@@ -99,29 +104,33 @@ CLAUDE_CODE_CACHEBUST ?= $(shell date +%s)
 # scripts/release-images.sh passes it, and so can a build of your own.
 CLAUDE_CODE_VERSION ?=
 # The images are named as the hub's --workstation-image and --egress-image
-# defaults are (ADR-0074): spool-* for the bin/spool this checkout builds,
-# and rulo-* when `rulo upgrade` builds for a hub run as rulo.
-IMAGE_NAME ?= spool
+# defaults are (ADR-0074). `rulo upgrade` names the one the hub runs as in
+# IMAGE_NAME. Unset, the images are tagged under both names until 1.1: a
+# v0.9 hub's `spool upgrade --from-source` runs a bare make image and goes
+# on using spool-*, and a hub run as rulo prefers rulo-*, so one build
+# must refresh both.
+IMAGE_NAME ?=
+IMAGE_NAMES = $(if $(IMAGE_NAME),$(IMAGE_NAME),rulo spool)
 
 image: egress hook
-	docker build -t $(IMAGE_NAME)-workstation -f docker/workstation/Dockerfile \
+	docker build $(foreach name,$(IMAGE_NAMES),-t $(name)-workstation) -f docker/workstation/Dockerfile \
 	    --build-arg CLAUDE_CODE_CACHEBUST=$(CLAUDE_CODE_CACHEBUST) \
 	    --build-arg CLAUDE_CODE_VERSION=$(CLAUDE_CODE_VERSION) .
-	docker build -t $(IMAGE_NAME)-egress -f docker/egress/Dockerfile bin
+	docker build $(foreach name,$(IMAGE_NAMES),-t $(name)-egress) -f docker/egress/Dockerfile bin
 
 image-multiarch:
-	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 $(GO) build -o bin/spool-egress-amd64 ./cmd/spool-egress
-	CGO_ENABLED=0 GOOS=linux GOARCH=arm64 $(GO) build -o bin/spool-egress-arm64 ./cmd/spool-egress
-	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 $(GO) build -o bin/spool-hook-amd64 ./cmd/spool-hook
-	CGO_ENABLED=0 GOOS=linux GOARCH=arm64 $(GO) build -o bin/spool-hook-arm64 ./cmd/spool-hook
-	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 $(GO) build -o bin/spool-github-amd64 ./cmd/spool-github
-	CGO_ENABLED=0 GOOS=linux GOARCH=arm64 $(GO) build -o bin/spool-github-arm64 ./cmd/spool-github
+	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 $(GO) build -o bin/rulo-egress-amd64 ./cmd/rulo-egress
+	CGO_ENABLED=0 GOOS=linux GOARCH=arm64 $(GO) build -o bin/rulo-egress-arm64 ./cmd/rulo-egress
+	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 $(GO) build -o bin/rulo-hook-amd64 ./cmd/rulo-hook
+	CGO_ENABLED=0 GOOS=linux GOARCH=arm64 $(GO) build -o bin/rulo-hook-arm64 ./cmd/rulo-hook
+	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 $(GO) build -o bin/rulo-github-amd64 ./cmd/rulo-github
+	CGO_ENABLED=0 GOOS=linux GOARCH=arm64 $(GO) build -o bin/rulo-github-arm64 ./cmd/rulo-github
 	docker buildx build --platform linux/amd64,linux/arm64 \
-	    -t $(IMAGE_NAME)-workstation -f docker/workstation/Dockerfile \
+	    $(foreach name,$(IMAGE_NAMES),-t $(name)-workstation) -f docker/workstation/Dockerfile \
 	    --build-arg CLAUDE_CODE_CACHEBUST=$(CLAUDE_CODE_CACHEBUST) \
 	    --build-arg CLAUDE_CODE_VERSION=$(CLAUDE_CODE_VERSION) .
 	docker buildx build --platform linux/amd64,linux/arm64 \
-	    -t $(IMAGE_NAME)-egress -f docker/egress/Dockerfile bin
+	    $(foreach name,$(IMAGE_NAMES),-t $(name)-egress) -f docker/egress/Dockerfile bin
 
 # gofmt (fails on diff) + vet + golangci-lint when installed (CI pins it)
 lint:
@@ -198,7 +207,7 @@ site-video: build
 	bash scripts/site-video.sh
 
 dev: server
-	./bin/spool --listen 127.0.0.1:8080 --data-dir ./.data
+	./bin/rulo --listen 127.0.0.1:8080 --data-dir ./.data
 
 test:
 	$(GO) test ./...

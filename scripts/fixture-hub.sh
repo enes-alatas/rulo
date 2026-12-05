@@ -19,7 +19,7 @@
 #
 # Everything here is thrown away: a hub on a temp data directory, on a port of
 # its own so a dev server on :8080 is untouched, killed and deleted on any
-# exit. It serves bin/spool as built, so run it after `make build`: what the
+# exit. It serves bin/rulo as built, so run it after `make build`: what the
 # command sees is what ships, not a vite dev server.
 set -euo pipefail
 
@@ -61,7 +61,7 @@ go build -o "$dir/fakeclaude" ./cmd/fakeclaude
 # poll, 45 seconds in, marks them down whatever docker the host runs. A day
 # between polls keeps a long walk, the demo recording say, on the fixture's
 # state rather than on the host's.
-./bin/spool --data-dir "$dir" \
+./bin/rulo --data-dir "$dir" \
 	--listen "127.0.0.1:$port" --mcp-listen "127.0.0.1:$((port + 1))" \
 	--runtime bare --egress-image "" --claude-bin "$dir/fakeclaude" \
 	--workstation-health-sec 86400 \

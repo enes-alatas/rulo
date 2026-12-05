@@ -15,6 +15,6 @@ FROM scratch
 # Links the published image to this repository on GitHub's registry (ADR-0052).
 LABEL org.opencontainers.image.source="https://github.com/enes-alatas/spool"
 ARG TARGETARCH
-COPY spool-egress-${TARGETARCH} /spool-egress
+COPY rulo-egress-${TARGETARCH} /spool-egress
 EXPOSE 3128
 ENTRYPOINT ["/spool-egress"]

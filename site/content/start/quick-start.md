@@ -13,9 +13,9 @@ You need Linux, macOS or Windows with [WSL2](https://learn.microsoft.com/windows
    make build image
    ```
 
-   That builds `bin/spool`, the control room inside it, and the two Docker images a loop runs in.
+   That builds `bin/rulo`, the control room inside it, and the two Docker images a loop runs in.
 
-2. **Start it and sign in.** Run `./bin/spool`. On its first start it prints a one-time password for the user `admin`. Open http://127.0.0.1:8080, sign in as `admin` with that password, and choose your own. Missed the password? `./bin/spool user reset admin` prints a new one.
+2. **Start it and sign in.** Run `./bin/rulo`. On its first start it prints a one-time password for the user `admin`. Open http://127.0.0.1:8080, sign in as `admin` with that password, and choose your own. Missed the password? `./bin/rulo user reset admin` prints a new one.
 
    The control room opens on **Set up your fleet**: three cards, in the order below. Each checks itself and turns done on its own.
 
@@ -37,4 +37,4 @@ You need Linux, macOS or Windows with [WSL2](https://learn.microsoft.com/windows
 
 - **From a release,** with no Go, Node or `make`: [From a release](../from-a-release/).
 - **On a server, as a service,** with TLS and backups: [Run a hub](../../run-a-hub/).
-- **Without Docker.** `./bin/spool --runtime bare` runs each loop as a plain process under your own account and your own `claude` login, *uncontained*. It needs no `make image` and no step 3. Read [What contains a loop](../../security/containment/) before you choose that.
+- **Without Docker.** `./bin/rulo --runtime bare` runs each loop as a plain process under your own account and your own `claude` login, *uncontained*. It needs no `make image` and no step 3. Read [What contains a loop](../../security/containment/) before you choose that.

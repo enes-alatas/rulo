@@ -32,7 +32,7 @@ DATA="$(mktemp -d)"
 # not need it, and the wait loop below calls that with plain curl.
 api() { curl -sf -H "Authorization: Bearer $(cat "$DATA/operator-token")" "$@"; }
 
-BIN="${BIN:-./bin/spool}"
+BIN="${BIN:-./bin/rulo}"
 MODEL="${MODEL:-claude-haiku-4-5-20251001}"
 # ~15k tokens of filler per message; 200k window / 15k ≈ 14 messages to fill.
 FILLER_WORDS="${FILLER_WORDS:-11000}"

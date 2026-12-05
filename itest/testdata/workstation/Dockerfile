@@ -10,7 +10,7 @@ RUN useradd --create-home --shell /bin/bash loop \
 COPY fakeclaude /usr/local/bin/claude
 # the hook under its new name, and the old one as a link, as the default
 # image carries them (ADR-0074)
-COPY spool-hook /usr/local/bin/rulo-hook
+COPY rulo-hook /usr/local/bin/rulo-hook
 RUN ln -s rulo-hook /usr/local/bin/spool-hook
 ENV FAKECLAUDE_STATE=/home/loop/.fakeclaude-state
 USER loop

@@ -33,7 +33,7 @@ either: hooks from every source run together.
    `--mcp-config` in `internal/claude`. This mirrors `--strict-mcp-config`:
    what the hub configures, the workspace cannot take away. Managed policy
    settings still outrank it; those are the operator's own machine policy.
-2. **The hook is `spool-hook`, a small stdlib binary** (`cmd/spool-hook`,
+2. **The hook is `spool-hook`, a small stdlib binary** (`cmd/rulo-hook`,
    rules in `internal/hook`). `spool` takes flags, not subcommands, and a
    workstation should not carry the hub. A bare loop runs the one built next
    to the `spool` binary, or the `--hook-bin` path. A hub that has neither
