@@ -6,7 +6,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // userLinks is the hub's users' links to the people they are on the

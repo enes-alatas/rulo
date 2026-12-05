@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/datadir"
-	"github.com/enes-alatas/spool/internal/store/sqlite"
+	"github.com/enes-alatas/rulo/internal/datadir"
+	"github.com/enes-alatas/rulo/internal/store/sqlite"
 )
 
 // The synthetic secrets the hub key test stores.

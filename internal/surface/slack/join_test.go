@@ -8,7 +8,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/enes-alatas/spool/internal/surface"
+	"github.com/enes-alatas/rulo/internal/surface"
 )
 
 // Slack failing to give a join offer is kept as an offer is, so a slow or

@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/enes-alatas/spool/internal/store"
-	"github.com/enes-alatas/spool/internal/store/sqlite"
+	"github.com/enes-alatas/rulo/internal/store"
+	"github.com/enes-alatas/rulo/internal/store/sqlite"
 )
 
 // revokeRecorder is a sign-in source that keeps every account it was asked

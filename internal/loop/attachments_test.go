@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 func TestPresentAttachmentsByRuntime(t *testing.T) {

@@ -3,7 +3,7 @@ package httpapi
 import (
 	"testing"
 
-	"github.com/enes-alatas/spool/internal/loop"
+	"github.com/enes-alatas/rulo/internal/loop"
 )
 
 // A first wake's phases (#662): ensuring the workstation outranks the

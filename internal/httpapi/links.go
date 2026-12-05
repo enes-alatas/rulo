@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/bus"
-	"github.com/enes-alatas/spool/internal/route"
-	"github.com/enes-alatas/spool/internal/store"
-	"github.com/enes-alatas/spool/internal/users"
+	"github.com/enes-alatas/rulo/internal/bus"
+	"github.com/enes-alatas/rulo/internal/route"
+	"github.com/enes-alatas/rulo/internal/store"
+	"github.com/enes-alatas/rulo/internal/users"
 )
 
 // The routes a signed-in user links their own surface identities with

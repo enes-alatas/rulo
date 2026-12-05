@@ -23,9 +23,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/redact"
-	"github.com/enes-alatas/spool/internal/roomtext"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/redact"
+	"github.com/enes-alatas/rulo/internal/roomtext"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // DefaultAPI is GitHub's REST API, where installation tokens are minted.

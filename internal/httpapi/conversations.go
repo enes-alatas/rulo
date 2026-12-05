@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // privateConversationView is one of a loop's private conversations as its

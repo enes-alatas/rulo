@@ -8,10 +8,10 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/enes-alatas/spool/internal/bus"
-	"github.com/enes-alatas/spool/internal/route"
-	"github.com/enes-alatas/spool/internal/store"
-	"github.com/enes-alatas/spool/internal/users"
+	"github.com/enes-alatas/rulo/internal/bus"
+	"github.com/enes-alatas/rulo/internal/route"
+	"github.com/enes-alatas/rulo/internal/store"
+	"github.com/enes-alatas/rulo/internal/users"
 )
 
 // Reasons a change to the hub's users is refused, sent as "code"

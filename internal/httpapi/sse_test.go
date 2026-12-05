@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/bus"
-	"github.com/enes-alatas/spool/internal/route"
-	"github.com/enes-alatas/spool/internal/surface"
+	"github.com/enes-alatas/rulo/internal/bus"
+	"github.com/enes-alatas/rulo/internal/route"
+	"github.com/enes-alatas/rulo/internal/surface"
 )
 
 // actingClient is a stream's response writer that, like a client acting

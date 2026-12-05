@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // A write whose subject vanished between the lookup and the write asked for

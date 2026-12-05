@@ -3,8 +3,8 @@ package httpapi
 import (
 	"testing"
 
-	"github.com/enes-alatas/spool/internal/loop"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/loop"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 func TestPlanUsageOf(t *testing.T) {

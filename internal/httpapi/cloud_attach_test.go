@@ -12,10 +12,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/enes-alatas/spool/internal/attach"
-	"github.com/enes-alatas/spool/internal/route"
-	"github.com/enes-alatas/spool/internal/runtime/cloud"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/attach"
+	"github.com/enes-alatas/rulo/internal/route"
+	"github.com/enes-alatas/rulo/internal/runtime/cloud"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // attachServer is hookServer's hub with a router that keeps files, and

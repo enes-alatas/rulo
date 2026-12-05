@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/enes-alatas/spool/internal/datadir"
+	"github.com/enes-alatas/rulo/internal/datadir"
 )
 
 func TestLoadMintsOncePrivate(t *testing.T) {

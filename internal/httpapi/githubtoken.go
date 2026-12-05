@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // GitHubTokenHandler serves a loop a fresh installation token for the

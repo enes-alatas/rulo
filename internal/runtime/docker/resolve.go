@@ -8,8 +8,8 @@ import (
 	"os/exec"
 	"strings"
 
-	"github.com/enes-alatas/spool/internal/claude"
-	"github.com/enes-alatas/spool/internal/runtime"
+	"github.com/enes-alatas/rulo/internal/claude"
+	"github.com/enes-alatas/rulo/internal/runtime"
 )
 
 // auxHome is the HOME inside a container run outside a loop's turns, for

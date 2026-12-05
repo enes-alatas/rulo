@@ -12,8 +12,8 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/enes-alatas/spool/internal/roomtext"
-	"github.com/enes-alatas/spool/internal/route"
+	"github.com/enes-alatas/rulo/internal/roomtext"
+	"github.com/enes-alatas/rulo/internal/route"
 )
 
 // Socket Mode (ADR-0034) is how a loop's app hears from Slack without a

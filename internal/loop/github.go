@@ -3,8 +3,8 @@ package loop
 import (
 	"strings"
 
-	"github.com/enes-alatas/spool/internal/githubhelper"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/githubhelper"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // GitHubTokenPath is where the loop listener serves a fresh installation

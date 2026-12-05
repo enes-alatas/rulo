@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // teams are the hub's teams (ADR-0066). A loop's team is its own loops.team

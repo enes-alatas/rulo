@@ -9,9 +9,9 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/attach"
-	"github.com/enes-alatas/spool/internal/route"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/attach"
+	"github.com/enes-alatas/rulo/internal/route"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // cloudAttachPath is the route a cloud session's send_message hook posts

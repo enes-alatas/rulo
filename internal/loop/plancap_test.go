@@ -8,8 +8,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/enes-alatas/spool/internal/store"
-	"github.com/enes-alatas/spool/internal/store/sqlite"
+	"github.com/enes-alatas/rulo/internal/store"
+	"github.com/enes-alatas/rulo/internal/store/sqlite"
 )
 
 func TestCapOf(t *testing.T) {

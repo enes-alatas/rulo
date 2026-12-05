@@ -5,8 +5,8 @@ import (
 	"log/slog"
 	"testing"
 
-	"github.com/enes-alatas/spool/internal/route"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/route"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // reactionStore knows one message by l1's bot's id for it, two teammates'

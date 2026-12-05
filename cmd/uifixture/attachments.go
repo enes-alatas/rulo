@@ -10,8 +10,8 @@ import (
 	"image/png"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/attach"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/attach"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // A file that came with a fixture message, in one of the states the room

@@ -5,7 +5,7 @@ import (
 	"os/exec"
 	"sync"
 
-	"github.com/enes-alatas/spool/internal/claude"
+	"github.com/enes-alatas/rulo/internal/claude"
 )
 
 // workstationProc is claude running inside a workstation: the stream-json

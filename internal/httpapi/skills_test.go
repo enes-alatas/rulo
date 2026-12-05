@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/enes-alatas/spool/internal/loop"
-	"github.com/enes-alatas/spool/internal/promptschat"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/loop"
+	"github.com/enes-alatas/rulo/internal/promptschat"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 var oneSkill = []promptschat.Skill{{Dir: "headers", Files: []promptschat.SkillFile{

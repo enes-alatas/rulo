@@ -5,9 +5,9 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/enes-alatas/spool/internal/egress"
-	"github.com/enes-alatas/spool/internal/loop"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/egress"
+	"github.com/enes-alatas/rulo/internal/loop"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // codeLangfuseInvalid refuses a Langfuse setting the hub can't act on,

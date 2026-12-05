@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/enes-alatas/spool/internal/route"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/route"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // pollStore holds one poll, message 7, which l1's bot sent to chat -100 as

@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // connections keeps each connection's config as its kind's JSON, so a kind

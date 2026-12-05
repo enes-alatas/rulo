@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/bus"
-	"github.com/enes-alatas/spool/internal/runtime"
-	"github.com/enes-alatas/spool/internal/store"
-	"github.com/enes-alatas/spool/internal/store/sqlite"
+	"github.com/enes-alatas/rulo/internal/bus"
+	"github.com/enes-alatas/rulo/internal/runtime"
+	"github.com/enes-alatas/rulo/internal/store"
+	"github.com/enes-alatas/rulo/internal/store/sqlite"
 )
 
 // resolvingRuntime answers ResolveModel from a table; nothing else of the

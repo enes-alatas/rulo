@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/datadir"
+	"github.com/enes-alatas/rulo/internal/datadir"
 )
 
 // remembered is the note a rehomed loop's auto-memory holds on the host.

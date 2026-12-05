@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // managementTokens is the tokens an operator's agent holds (ADR-0067), each kept

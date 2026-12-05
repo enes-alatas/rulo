@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/enes-alatas/spool/internal/store"
-	"github.com/enes-alatas/spool/internal/store/sqlite"
+	"github.com/enes-alatas/rulo/internal/store"
+	"github.com/enes-alatas/rulo/internal/store/sqlite"
 )
 
 // TestANameInUseIsRefused: a new loop's name that is, ignoring case,

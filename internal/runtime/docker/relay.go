@@ -12,7 +12,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/enes-alatas/spool/internal/egress"
+	"github.com/enes-alatas/rulo/internal/egress"
 )
 
 // RelaySettings is what the hub's Langfuse settings give the trace relay

@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/bus"
+	"github.com/enes-alatas/rulo/internal/bus"
 )
 
 // serveSSE streams bus items to one client until it leaves: those filter

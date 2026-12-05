@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // adaCloudToken is the access token fakeclaude's sign-in gives the login

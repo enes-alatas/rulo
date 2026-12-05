@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/datadir"
+	"github.com/enes-alatas/rulo/internal/datadir"
 )
 
 // pollChoices reads the votes the hub holds in a poll, as

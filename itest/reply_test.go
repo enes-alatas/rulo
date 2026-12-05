@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/loop"
+	"github.com/enes-alatas/rulo/internal/loop"
 )
 
 // messageRef renders a stored message's reply reference the way an envelope

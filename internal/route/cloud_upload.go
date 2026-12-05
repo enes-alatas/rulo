@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/attach"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/attach"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // A cloud loop's files are on Anthropic's VM, which the hub can't read.

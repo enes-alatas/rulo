@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/bus"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/bus"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // Rooms (ADR-0038): the surface chats a loop's bot is in, each bound

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // cloudLoopJSON is what a cloud loop's view carries for the control room.

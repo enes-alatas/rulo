@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/enes-alatas/spool/internal/version"
+	"github.com/enes-alatas/rulo/internal/version"
 )
 
 // The images a release was built with, each a registry reference by digest

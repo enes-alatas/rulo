@@ -18,7 +18,7 @@ import (
 	"testing"
 )
 
-const module = "github.com/enes-alatas/spool"
+const module = "github.com/enes-alatas/rulo"
 
 // adapters implement a seam: only cmd/ wiring may import them, and each maps
 // to what it may never import itself.

@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/datadir"
-	"github.com/enes-alatas/spool/internal/route"
+	"github.com/enes-alatas/rulo/internal/datadir"
+	"github.com/enes-alatas/rulo/internal/route"
 )
 
 // sentPoll is one sendPoll call: the poll a bot sent, by its id for the

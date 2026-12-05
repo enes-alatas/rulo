@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/enes-alatas/spool/internal/runtime"
+	"github.com/enes-alatas/rulo/internal/runtime"
 )
 
 // A bare loop may send only a file inside its own working directory (#123,

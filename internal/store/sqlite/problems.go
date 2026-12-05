@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 type problems struct{ db *sql.DB }

@@ -4,8 +4,8 @@ import (
 	"context"
 	"strings"
 
-	"github.com/enes-alatas/spool/internal/route"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/route"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // namesInUse is every name a group mention can mean on the hub, lower-cased:

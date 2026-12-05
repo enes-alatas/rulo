@@ -4,9 +4,9 @@ import (
 	"context"
 	"strings"
 
-	"github.com/enes-alatas/spool/internal/store"
-	"github.com/enes-alatas/spool/internal/surface"
-	"github.com/enes-alatas/spool/internal/surface/outbound"
+	"github.com/enes-alatas/rulo/internal/store"
+	"github.com/enes-alatas/rulo/internal/surface"
+	"github.com/enes-alatas/rulo/internal/surface/outbound"
 )
 
 // Notices: what the hub itself says through a loop's app, in its own voice

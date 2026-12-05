@@ -12,8 +12,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/store"
-	"github.com/enes-alatas/spool/internal/surface"
+	"github.com/enes-alatas/rulo/internal/store"
+	"github.com/enes-alatas/rulo/internal/surface"
 )
 
 // A channel's chat (ADR-0070): the one Telegram group or Slack channel a

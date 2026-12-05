@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // A connection attached to a team is held by every loop in it, those that

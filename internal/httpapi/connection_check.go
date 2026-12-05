@@ -20,9 +20,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/dialguard"
-	"github.com/enes-alatas/spool/internal/githubapp"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/dialguard"
+	"github.com/enes-alatas/rulo/internal/githubapp"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // A connection check (#1323) tells an admin, right after a save, whether

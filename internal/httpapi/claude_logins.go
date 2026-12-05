@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/loop"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/loop"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // The hub's Claude logins (ADR-0060). Any signed-in user may add one,

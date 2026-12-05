@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/runtime"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/runtime"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // Rehoming moves a bare loop into a docker workstation (#624). The move is a

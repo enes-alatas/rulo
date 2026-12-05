@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/loop"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/loop"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // The hub reads each loop's figures back from the operator's Langfuse

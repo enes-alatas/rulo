@@ -11,8 +11,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/enes-alatas/spool/internal/egress"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/egress"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // ComposeLangfuseReadAddress is where a native hub reads the bundled

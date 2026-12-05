@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // Manager owns all loop actors and boot recovery.

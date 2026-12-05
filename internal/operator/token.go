@@ -28,7 +28,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/enes-alatas/spool/internal/datadir"
+	"github.com/enes-alatas/rulo/internal/datadir"
 )
 
 // TokenFile is where the token lives, directly under the data directory the

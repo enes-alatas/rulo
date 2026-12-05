@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/claude"
-	"github.com/enes-alatas/spool/internal/roomtext"
+	"github.com/enes-alatas/rulo/internal/claude"
+	"github.com/enes-alatas/rulo/internal/roomtext"
 )
 
 // A cloud turn's transcript carries no rate-limit event (ADR-0059), so the

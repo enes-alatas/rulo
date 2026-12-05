@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // asOnAMac makes the hub's fakeclaude store a sign-in as 2.1.316 does on

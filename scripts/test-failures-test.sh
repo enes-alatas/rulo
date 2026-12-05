@@ -29,8 +29,8 @@ check() {
 }
 
 check "a green run annotates nothing" "" <<'LOG'
-ok  	github.com/enes-alatas/spool/itest	339.385s
-ok  	github.com/enes-alatas/spool/internal/runtime/docker	0.036s
+ok  	github.com/enes-alatas/rulo/itest	339.385s
+ok  	github.com/enes-alatas/rulo/internal/runtime/docker	0.036s
 LOG
 
 check "a failed test is named with its first message" \
@@ -39,7 +39,7 @@ check "a failed test is named with its first message" \
     queue_test.go:41: want 2 envelopes, got 1
     queue_test.go:44: and another
 FAIL
-FAIL	github.com/enes-alatas/spool/itest	339.385s
+FAIL	github.com/enes-alatas/rulo/itest	339.385s
 LOG
 
 check "a failed test with no message is still named" \
@@ -72,14 +72,14 @@ panic: test timed out after 20m0s
 		TestQueue/slack (19m58s)
 
 goroutine 1 [running]:
-FAIL	github.com/enes-alatas/spool/itest	1200.012s
+FAIL	github.com/enes-alatas/rulo/itest	1200.012s
 LOG
 
 check "a build failure is named with its error" \
-	$'::error title=tier 2::itest/edits_test.go:12:2: undefined: seedSlackLink\n::error title=tier 2::FAIL\tgithub.com/enes-alatas/spool/itest [build failed]' <<'LOG'
-# github.com/enes-alatas/spool/itest
+	$'::error title=tier 2::itest/edits_test.go:12:2: undefined: seedSlackLink\n::error title=tier 2::FAIL\tgithub.com/enes-alatas/rulo/itest [build failed]' <<'LOG'
+# github.com/enes-alatas/rulo/itest
 itest/edits_test.go:12:2: undefined: seedSlackLink
-FAIL	github.com/enes-alatas/spool/itest [build failed]
+FAIL	github.com/enes-alatas/rulo/itest [build failed]
 LOG
 
 check "a line cannot end its annotation or start a command" \

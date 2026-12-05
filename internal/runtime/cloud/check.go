@@ -10,7 +10,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/runtime"
+	"github.com/enes-alatas/rulo/internal/runtime"
 )
 
 // A cloud loop's setup is by hand, on claude.ai, so the hub can't read it

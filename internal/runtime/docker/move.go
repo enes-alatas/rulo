@@ -7,7 +7,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/runtime"
+	"github.com/enes-alatas/rulo/internal/runtime"
 )
 
 // A loop's home moves from the volume a hub before the rename made,

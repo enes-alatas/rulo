@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/enes-alatas/spool/internal/bus"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/bus"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // memReactions keeps reactions as the store's key does: one per reactor,

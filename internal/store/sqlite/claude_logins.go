@@ -7,7 +7,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // claudeLogins keeps each Claude login's sign-in as a store.CloudAccount

@@ -20,12 +20,12 @@ import (
 	"time"
 	"unicode/utf16"
 
-	"github.com/enes-alatas/spool/internal/bus"
-	"github.com/enes-alatas/spool/internal/roomtext"
-	"github.com/enes-alatas/spool/internal/route"
-	"github.com/enes-alatas/spool/internal/store"
-	"github.com/enes-alatas/spool/internal/surface"
-	"github.com/enes-alatas/spool/internal/surface/outbound"
+	"github.com/enes-alatas/rulo/internal/bus"
+	"github.com/enes-alatas/rulo/internal/roomtext"
+	"github.com/enes-alatas/rulo/internal/route"
+	"github.com/enes-alatas/rulo/internal/store"
+	"github.com/enes-alatas/rulo/internal/surface"
+	"github.com/enes-alatas/rulo/internal/surface/outbound"
 )
 
 const (

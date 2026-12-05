@@ -20,4 +20,4 @@ linters:
         - fmt.Fprint
         - fmt.Fprintf
         - fmt.Fprintln
-        - (*github.com/enes-alatas/spool/internal/store/sqlite.DB).Close
+        - (*github.com/enes-alatas/rulo/internal/store/sqlite.DB).Close

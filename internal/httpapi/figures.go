@@ -3,7 +3,7 @@ package httpapi
 import (
 	"net/http"
 
-	"github.com/enes-alatas/spool/internal/figures"
+	"github.com/enes-alatas/rulo/internal/figures"
 )
 
 // codeFiguresWindow refuses a figures window the route doesn't answer.

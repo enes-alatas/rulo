@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/runtime"
+	"github.com/enes-alatas/rulo/internal/runtime"
 )
 
 // Health reports a workstation's liveness from a short-TTL cache filled by

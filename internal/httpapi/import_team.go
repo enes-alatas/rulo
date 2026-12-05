@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/promptschat"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/promptschat"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // createTeamReq is a team the operator read in its draft and chose to

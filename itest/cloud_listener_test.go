@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/datadir"
-	"github.com/enes-alatas/spool/internal/runtime/cloud"
+	"github.com/enes-alatas/rulo/internal/datadir"
+	"github.com/enes-alatas/rulo/internal/runtime/cloud"
 )
 
 // The cloud listener (ADR-0056) is off unless the operator turns it on: a

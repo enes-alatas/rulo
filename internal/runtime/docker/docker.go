@@ -29,8 +29,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/claude"
-	"github.com/enes-alatas/spool/internal/runtime"
+	"github.com/enes-alatas/rulo/internal/claude"
+	"github.com/enes-alatas/rulo/internal/runtime"
 )
 
 const (

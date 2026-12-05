@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // LinkCodeTTL is how long a link code links: long enough to switch to a

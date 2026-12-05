@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/datadir"
+	"github.com/enes-alatas/rulo/internal/datadir"
 )
 
 // A hub no systemd unit runs (#1311, ADR-0057's amendment of 2026-11-04):

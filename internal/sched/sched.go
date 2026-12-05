@@ -8,8 +8,8 @@ import (
 	"math/rand"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/bus"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/bus"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // recheckInterval is the longest Run waits before it reads the schedule

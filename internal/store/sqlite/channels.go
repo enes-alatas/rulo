@@ -6,7 +6,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // channels holds the hub's channels. Every channel is opt-in, so its

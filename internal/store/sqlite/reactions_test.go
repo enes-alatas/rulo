@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 func emojis(reactions []*store.Reaction) []string {

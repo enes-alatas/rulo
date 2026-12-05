@@ -14,7 +14,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/enes-alatas/spool/internal/claude"
+	"github.com/enes-alatas/rulo/internal/claude"
 )
 
 // ErrUnsupported is what a runtime returns for an operation its kind of

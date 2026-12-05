@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/enes-alatas/spool/internal/runtime"
+	"github.com/enes-alatas/rulo/internal/runtime"
 )
 
 func TestExecArgvCarriesNoEnvValues(t *testing.T) {

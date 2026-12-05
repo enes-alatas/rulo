@@ -10,7 +10,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/enes-alatas/spool/internal/egress"
+	"github.com/enes-alatas/rulo/internal/egress"
 )
 
 // The egress wall (ADR-0028). Workstations sit on an internal network the

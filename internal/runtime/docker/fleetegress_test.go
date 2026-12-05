@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/enes-alatas/spool/internal/egress"
-	"github.com/enes-alatas/spool/internal/runtime"
+	"github.com/enes-alatas/rulo/internal/egress"
+	"github.com/enes-alatas/rulo/internal/runtime"
 )
 
 // fakeDocker is a docker CLI that logs each call's subcommand in a file and

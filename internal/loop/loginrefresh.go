@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // RefreshWindow is how long before its expiry a Claude login's access

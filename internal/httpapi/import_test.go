@@ -13,7 +13,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/enes-alatas/spool/internal/promptschat"
+	"github.com/enes-alatas/rulo/internal/promptschat"
 )
 
 // botFixture answers every fetch with the promptschat package's fixture

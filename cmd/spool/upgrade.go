@@ -20,8 +20,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/datadir"
-	"github.com/enes-alatas/spool/internal/store/sqlite"
+	"github.com/enes-alatas/rulo/internal/datadir"
+	"github.com/enes-alatas/rulo/internal/store/sqlite"
 )
 
 // `spool upgrade` (ADR-0057): one root-run command that upgrades the hub a

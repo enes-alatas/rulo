@@ -12,9 +12,9 @@ import (
 	"sort"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/githubapp"
-	"github.com/enes-alatas/spool/internal/loop"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/githubapp"
+	"github.com/enes-alatas/rulo/internal/loop"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // Connections (ADR-0043): the org's tool credentials and configs, each

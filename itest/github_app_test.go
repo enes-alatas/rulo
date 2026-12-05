@@ -23,7 +23,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/githubapp"
+	"github.com/enes-alatas/rulo/internal/githubapp"
 )
 
 // fakeGitHubApps stands in for GitHub's API: it mints an installation

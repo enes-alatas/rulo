@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 func teamOrderOf(t *testing.T, db *DB) []string {

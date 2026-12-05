@@ -7,7 +7,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // TestTraffic pins what counts as a surface carrying a message each way

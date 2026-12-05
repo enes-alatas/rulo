@@ -13,7 +13,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/enes-alatas/spool/internal/attach"
+	"github.com/enes-alatas/rulo/internal/attach"
 )
 
 // attachPost is one post send_message's hook made, as the hub's route

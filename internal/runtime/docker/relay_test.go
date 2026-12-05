@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/enes-alatas/spool/internal/egress"
+	"github.com/enes-alatas/rulo/internal/egress"
 )
 
 // relayDocker is a docker CLI whose proxy is on the wall's network and two

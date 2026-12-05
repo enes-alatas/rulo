@@ -24,7 +24,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/enes-alatas/spool/internal/egress"
+	"github.com/enes-alatas/rulo/internal/egress"
 )
 
 func main() {

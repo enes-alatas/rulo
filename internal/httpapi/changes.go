@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // loopChange is what a route that changes a loop, or acts on it, adds to

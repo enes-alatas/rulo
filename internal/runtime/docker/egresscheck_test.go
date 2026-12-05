@@ -9,7 +9,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/enes-alatas/spool/internal/runtime"
+	"github.com/enes-alatas/rulo/internal/runtime"
 )
 
 // A burst of wakes checks the wall once, not once per loop one after

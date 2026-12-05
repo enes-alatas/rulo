@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/runtime/cloud"
+	"github.com/enes-alatas/rulo/internal/runtime/cloud"
 )
 
 // A cloud environment set up before the rename keeps working until the

@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/dialguard"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/dialguard"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 const checkFixtureSecret = "fixture-check-secret-0000"

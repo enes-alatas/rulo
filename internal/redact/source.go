@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // StoreSource reads every secret Spool holds out of the store: the

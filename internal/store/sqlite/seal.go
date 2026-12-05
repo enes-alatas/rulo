@@ -17,8 +17,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/datadir"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/datadir"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // Secrets are sealed at rest (ADR-0046, #623): every credential the store

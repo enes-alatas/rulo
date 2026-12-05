@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/enes-alatas/spool/internal/loop"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/loop"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // ErrDMUnavailable refuses a dm:<name> send to a person who has never

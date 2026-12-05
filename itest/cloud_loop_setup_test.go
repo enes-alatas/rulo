@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/runtime/cloud"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/runtime/cloud"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // A cloud loop's setup view shows what to paste into its environment: the

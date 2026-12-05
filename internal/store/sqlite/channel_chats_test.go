@@ -7,7 +7,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // withTelegramBot gives each loop a Telegram bot, the surface the chats in

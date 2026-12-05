@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/enes-alatas/spool/internal/store/sqlite"
+	"github.com/enes-alatas/rulo/internal/store/sqlite"
 )
 
 // migrationsCommand is the hidden `spool migrations`: the migrations this

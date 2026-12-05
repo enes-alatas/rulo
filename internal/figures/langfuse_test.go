@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/enes-alatas/spool/internal/dialguard"
-	"github.com/enes-alatas/spool/internal/loop"
-	"github.com/enes-alatas/spool/internal/store"
+	"github.com/enes-alatas/rulo/internal/dialguard"
+	"github.com/enes-alatas/rulo/internal/loop"
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // fixturePage is an Observations API v2 page in the shape #1300's probe
