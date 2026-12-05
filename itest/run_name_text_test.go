@@ -16,14 +16,14 @@ import (
 // command that doesn't exist on one of them. A binary under any other
 // file name says rulo, never its file name.
 var runNameCases = []struct{ runAs, want, other string }{
-	{"", "spool", "rulo"}, // bin/spool, as a hub upgraded from v0.9 runs
-	{"/usr/local/bin/rulo", "rulo", "spool"},
+	{"", "rulo", "spool"},                     // bin/rulo, as a fresh install runs
+	{"/usr/local/bin/spool", "spool", "rulo"}, // as a hub upgraded from v0.9 runs
 	{"/opt/acme-prod/bin/acme-hub", "rulo", "spool"},
 }
 
 func TestTheUsageNamesTheCommandItRunsAs(t *testing.T) {
 	t.Parallel()
-	hubBin := filepath.Join(repoRoot(t), "bin", "spool")
+	hubBin := filepath.Join(repoRoot(t), "bin", "rulo")
 	if _, err := os.Stat(hubBin); err != nil {
 		t.Fatalf("%s missing — run via `make itest`", hubBin)
 	}

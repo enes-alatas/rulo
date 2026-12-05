@@ -28,7 +28,7 @@ import (
 // and the check that a request to it reaches this hub.
 
 // CloudListener is the cloud listener as Settings → Cloud switches it
-// (ADR-0056). cmd/spool owns the socket; httpapi may only ask.
+// (ADR-0056). cmd/rulo owns the socket; httpapi may only ask.
 type CloudListener interface {
 	// Listening is the address the listener serves on, "" while it is
 	// off, and whether --cloud-listen opened it: a listener the flag

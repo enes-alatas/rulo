@@ -70,11 +70,11 @@ for platform in $platforms; do
 	bins="$stage/bin_${goos}_${goarch}"
 	mkdir -p "$bins"
 	CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch "$go" build -trimpath -ldflags "$ldflags" \
-		-o "$bins/hub" ./cmd/spool
+		-o "$bins/hub" ./cmd/rulo
 	CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch "$go" build -trimpath \
-		-o "$bins/hook" ./cmd/spool-hook
+		-o "$bins/hook" ./cmd/rulo-hook
 	CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch "$go" build -trimpath \
-		-o "$bins/github" ./cmd/spool-github
+		-o "$bins/github" ./cmd/rulo-github
 	# one build, two archives: the binary answers to the name it is run as
 	# (ADR-0074), so the spool archive is the rulo one under the old names
 	for prog in rulo spool; do

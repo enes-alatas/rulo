@@ -33,7 +33,7 @@ MPTCP listener and not through a plain one.
    default of every main package in the module, and the test binaries
    with it. A build's `go version -m` shows
    `multipathtcp=0` in its `DefaultGODEBUG`.
-2. **A test holds it.** `TestHubListenersAreNotMPTCP` (`cmd/spool`)
+2. **A test holds it.** `TestHubListenersAreNotMPTCP` (`cmd/rulo`)
    fails if a zero `net.ListenConfig`, the one `net.Listen` uses, would
    open MPTCP.
 3. **An operator can still choose otherwise** at run time with

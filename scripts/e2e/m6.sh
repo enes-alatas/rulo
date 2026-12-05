@@ -17,7 +17,7 @@ DATA="$(mktemp -d)"
 api() { curl -sf -H "Authorization: Bearer $(cat "$DATA/operator-token")" "$@"; }
 
 REPO="$(mktemp -d)"
-BIN="${BIN:-./bin/spool}"
+BIN="${BIN:-./bin/rulo}"
 MODEL="${MODEL:-claude-haiku-4-5-20251001}"
 
 log() { echo "[m6] $*"; }

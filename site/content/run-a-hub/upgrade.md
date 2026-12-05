@@ -249,8 +249,10 @@ A hub built from source upgrades in its checkout instead of from a
 download: `git fetch --tags origin && git checkout vX.Y.Z`, then
 `make build` and `make image` in place of the download and `images`
 lines, with the hub still running, so the outage is only the backup and
-the start. A checkout's build is `bin/spool`, with the images
-`spool-workstation` and `spool-egress`, and it installs the backup
+the start. A checkout's build is `bin/rulo`, with `bin/spool` a link to it
+until 1.1, and `make image` tags the images under both names
+(`rulo-workstation` and `spool-workstation`, `rulo-egress` and
+`spool-egress`). It installs the backup
 scripts from `scripts/spool-backup.sh` and `scripts/spool-restore.sh`
 (`git show origin/main:scripts/$s`). Don't fall back to `make server`:
 it skips the web UI and embeds whatever older build is left in

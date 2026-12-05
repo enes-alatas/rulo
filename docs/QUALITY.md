@@ -212,7 +212,7 @@ window regardless of loop count (ADR-0018).
   Steps that run the base branch's script in a job holding a write token
   (pr-guards' label step) stay as they are.
 - **The browser smoke** (`make ui-smoke`, a step of `checks`, #356): a tier-1 web
-  gate that opens the room as it ships. `make build` is served by `bin/spool` on
+  gate that opens the room as it ships. `make build` is served by `bin/rulo` on
   a hub `cmd/uifixture` seeded (`scripts/fixture-hub.sh`), and headless Chromium
   walks it: login, Fleet, a channel's chat, a loop page with no "Loading…"
   left, Rules, Settings, the old Access address landing on Settings → Users

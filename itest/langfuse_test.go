@@ -290,7 +290,7 @@ func TestTheBundledLangfusesFileTurnsTracesOn(t *testing.T) {
 	if err := os.WriteFile(envFile, []byte("LANGFUSE_PUBLIC_KEY="+public+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(filepath.Join(repoRoot(t), "bin", "spool"),
+	cmd := exec.Command(filepath.Join(repoRoot(t), "bin", "rulo"),
 		"--runtime", "bare", "--data-dir", dataDir, "--claude-bin", filepath.Join(repoRoot(t), "bin", "fakeclaude"),
 		"--listen", "127.0.0.1:0", "--mcp-listen", "127.0.0.1:0", "--langfuse-env", envFile)
 	cmd.Env = append(os.Environ(), "HOME="+t.TempDir())

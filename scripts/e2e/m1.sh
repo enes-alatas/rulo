@@ -16,7 +16,7 @@ DATA="$(mktemp -d)"
 # not need it, and the wait loop below calls that with plain curl.
 api() { curl -sf -H "Authorization: Bearer $(cat "$DATA/operator-token")" "$@"; }
 
-BIN="${BIN:-./bin/spool}"
+BIN="${BIN:-./bin/rulo}"
 MODEL="${MODEL:-claude-haiku-4-5-20251001}"
 
 log() { echo "[m1] $*"; }

@@ -73,7 +73,7 @@ func TestTheHubSealsItsSecretsUnderItsKey(t *testing.T) {
 	if err := os.Rename(keyPath, keyPath+".away"); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(filepath.Join(repoRoot(t), "bin", "spool"),
+	cmd := exec.Command(filepath.Join(repoRoot(t), "bin", "rulo"),
 		"--runtime", "bare", "--data-dir", dataDir, "--claude-bin", filepath.Join(repoRoot(t), "bin", "fakeclaude"),
 		"--listen", "127.0.0.1:0", "--mcp-listen", "127.0.0.1:0")
 	cmd.Env = append(os.Environ(), "HOME="+t.TempDir())

@@ -200,7 +200,7 @@ func TestACompactedCloudSessionIsHandedItsPromptAgain(t *testing.T) {
 }
 
 // hubCLIDir is where the hub at dataDir makes its cloud CLI runs, as
-// cmd/spool names it.
+// cmd/rulo names it.
 func hubCLIDir(dataDir string) string {
 	if abs, err := filepath.Abs(dataDir); err == nil {
 		dataDir = abs

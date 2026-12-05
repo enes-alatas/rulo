@@ -1,10 +1,10 @@
 # Single-letter names that predate scripts/shortnames, per file (#1012).
 # Lower a count as you rename; never raise one. Lower: go run ./scripts/shortnames -write
-1 cmd/spool/cloudsignin.go
-1 cmd/spool/main.go
-20 cmd/spool/upgrade.go
-3 cmd/spool/upgrade_release.go
-2 cmd/spool/upgrade_test.go
+1 cmd/rulo/cloudsignin.go
+1 cmd/rulo/main.go
+20 cmd/rulo/upgrade.go
+3 cmd/rulo/upgrade_release.go
+2 cmd/rulo/upgrade_test.go
 3 cmd/uifixture/attachments.go
 1 cmd/uifixture/seed.go
 3 internal/attach/attach.go

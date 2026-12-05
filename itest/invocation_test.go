@@ -23,9 +23,9 @@ import (
 // this test can then prove is untouched.
 func TestAMistypedSubcommandIsRefused(t *testing.T) {
 	t.Parallel()
-	spoolBin := filepath.Join(repoRoot(t), "bin", "spool")
-	if _, err := os.Stat(spoolBin); err != nil {
-		t.Fatalf("%s missing — run via `make itest`", spoolBin)
+	hubBin := filepath.Join(repoRoot(t), "bin", "rulo")
+	if _, err := os.Stat(hubBin); err != nil {
+		t.Fatalf("%s missing — run via `make itest`", hubBin)
 	}
 
 	cases := []struct {
@@ -48,7 +48,7 @@ func TestAMistypedSubcommandIsRefused(t *testing.T) {
 				args[i] = a
 			}
 
-			cmd := exec.Command(spoolBin, args...)
+			cmd := exec.Command(hubBin, args...)
 			cmd.Env = append(os.Environ(), "HOME="+home)
 			out, err := cmd.CombinedOutput()
 
@@ -88,9 +88,9 @@ func TestAMistypedSubcommandIsRefused(t *testing.T) {
 func TestAHubThatCannotBindExitsNonZero(t *testing.T) {
 	t.Parallel()
 	root := repoRoot(t)
-	spoolBin := filepath.Join(root, "bin", "spool")
-	if _, err := os.Stat(spoolBin); err != nil {
-		t.Fatalf("%s missing — run via `make itest`", spoolBin)
+	hubBin := filepath.Join(root, "bin", "rulo")
+	if _, err := os.Stat(hubBin); err != nil {
+		t.Fatalf("%s missing — run via `make itest`", hubBin)
 	}
 	held, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -109,7 +109,7 @@ func TestAHubThatCannotBindExitsNonZero(t *testing.T) {
 					args[i+1] = taken
 				}
 			}
-			out, err := exec.Command(spoolBin, args...).CombinedOutput()
+			out, err := exec.Command(hubBin, args...).CombinedOutput()
 			if exit, ok := err.(*exec.ExitError); !ok || exit.ExitCode() != 1 {
 				t.Errorf("spool with %s on a taken port: err=%v, want exit status 1; output:\n%s", flag, err, out)
 			}
@@ -127,10 +127,10 @@ func TestAHubThatCannotBindExitsNonZero(t *testing.T) {
 // real subcommand and the only one.
 func TestTokenSubcommandStillWorks(t *testing.T) {
 	t.Parallel()
-	spoolBin := filepath.Join(repoRoot(t), "bin", "spool")
+	hubBin := filepath.Join(repoRoot(t), "bin", "rulo")
 	dataDir := t.TempDir()
 
-	cmd := exec.Command(spoolBin, "token", "--data-dir", dataDir)
+	cmd := exec.Command(hubBin, "token", "--data-dir", dataDir)
 	cmd.Env = append(os.Environ(), "HOME="+t.TempDir())
 	out, err := cmd.Output()
 	if err != nil {

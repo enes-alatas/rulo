@@ -8,10 +8,10 @@
 # hand (CONVENTIONS.md).
 
 # Where a loop, a person or the network reaches the hub.
-# cmd/spool binds the listeners, checks --trusted-host, prints the operator
+# cmd/rulo binds the listeners, checks --trusted-host, prints the operator
 # token and admin password on first start, and runs `rulo user` and
 # `rulo token`.
-cmd/spool/*
+cmd/rulo/*
 internal/httpapi/*
 internal/route/*
 internal/surface/*
@@ -28,9 +28,9 @@ internal/loop/actor.go
 # helper that fetches the token with the loop's hub token.
 internal/loop/github.go
 internal/githubhelper/*
-cmd/spool-egress/*
-cmd/spool-hook/*
-cmd/spool-github/*
+cmd/rulo-egress/*
+cmd/rulo-hook/*
+cmd/rulo-github/*
 docker/*
 
 # Where a credential rests, and what keeps one out of the record.

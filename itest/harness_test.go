@@ -129,13 +129,13 @@ func startHub(t *testing.T, dataDir, mcpHost, home string, extraArgs ...string) 
 }
 
 // startHubRunAs is startHub with argv[0] set to runAs, the name the binary
-// answers to (ADR-0074); "" keeps bin/spool's own path.
+// answers to (ADR-0074); "" keeps bin/rulo's own path.
 func startHubRunAs(t *testing.T, runAs, dataDir, mcpHost, home string, extraArgs ...string) *server {
 	t.Helper()
 	root := repoRoot(t)
-	spoolBin := filepath.Join(root, "bin", "spool")
+	hubBin := filepath.Join(root, "bin", "rulo")
 	fakeBin := filepath.Join(root, "bin", "fakeclaude")
-	for _, b := range []string{spoolBin, fakeBin} {
+	for _, b := range []string{hubBin, fakeBin} {
 		if _, err := os.Stat(b); err != nil {
 			t.Fatalf("%s missing — run via `make itest`", b)
 		}
@@ -168,7 +168,7 @@ func startHubRunAs(t *testing.T, runAs, dataDir, mcpHost, home string, extraArgs
 		"--langfuse-env", filepath.Join(dataDir, "no-langfuse.env"),
 	)
 	args = append(args, extraArgs...)
-	cmd := exec.Command(spoolBin, args...)
+	cmd := exec.Command(hubBin, args...)
 	if runAs != "" {
 		cmd.Args[0] = runAs
 	}

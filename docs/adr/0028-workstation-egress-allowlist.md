@@ -71,7 +71,7 @@ by asking the agent nicely (#193).
    The operator approved both changes on 2026-10-16, after confirming that
    neither touches the proxy's job or the cloud runtime.
 
-2. **The proxy is ours, in Go, stdlib-only.** `cmd/spool-egress` is an ordinary
+2. **The proxy is ours, in Go, stdlib-only.** `cmd/rulo-egress` is an ordinary
    forward proxy: `CONNECT host:port` for TLS, absolute-form requests for plain
    HTTP. It matches the requested host name *and port* against the allowlist
    *before* dialing and refuses everything else with `403` and a body naming the host,

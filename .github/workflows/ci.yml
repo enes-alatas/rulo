@@ -397,7 +397,7 @@ jobs:
         working-directory: web
 
       # The browser smoke (#356). The steps above read the source; this opens
-      # the room as it ships, `make build` served by bin/spool on a hub
+      # the room as it ships, `make build` served by bin/rulo on a hub
       # cmd/uifixture seeded, and walks it: login, each page, the stream. A
       # page that renders blank or never leaves "Loading…" fails here. On a
       # failure the Playwright trace is kept as an artifact, so the reason is
