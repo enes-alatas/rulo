@@ -19,7 +19,7 @@ type versionView struct {
 	Go      string `json:"go"`
 }
 
-// TestVersionEndpointNamesTheBuild: the running binary can say which Spool it
+// TestVersionEndpointNamesTheBuild: the running binary can say which Rulo it
 // is, so a bug report and a "runtime update warranted" ping name the same
 // build (#222). The suite runs the binary `make server` produced, so the
 // linker's values are the ones under test; a build that lost them would still

@@ -42,7 +42,7 @@ func TestImagesPrintsAPullAndATagForEachImage(t *testing.T) {
 	}
 }
 
-// What a release prints on stdout is what `spool upgrade` reads from a
+// What a release prints on stdout is what `rulo upgrade` reads from a
 // candidate: the parser here takes it, and so does v0.6.0's, which allows
 // no comment line (#1149). The header goes to stderr.
 func TestImagesStdoutIsWhatAnUpgradeReads(t *testing.T) {

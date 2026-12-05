@@ -47,7 +47,7 @@ const (
 // idle CPU and RSS, wake overhead, and boot recovery. It measures the hub
 // process, with the subprocesses it has reaped in its idle CPU: the claude
 // processes still running, fakeclaude's here, are the loops' cost, not
-// Spool's. The loops are bare; TestPerfSmokeOnDockerWorkstations
+// Rulo's. The loops are bare; TestPerfSmokeOnDockerWorkstations
 // measures the same on docker ones.
 func TestPerfSmokeAtTheScaleEnvelope(t *testing.T) {
 	if _, err := os.Stat("/proc/self/stat"); err != nil {

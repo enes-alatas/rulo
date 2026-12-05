@@ -106,7 +106,7 @@ func channelEvent(user, text, ts string) json.RawMessage {
 
 // Slack writes a mention as the user's id in brackets. A loop's app becomes
 // @ and the loop's name, which is what the router addresses by; a sender
-// Spool knows becomes their handle; everything else reads as Slack shows it.
+// Rulo knows becomes their handle; everything else reads as Slack shows it.
 func TestReadableMarkup(t *testing.T) {
 	adapter, _, _ := inboundFixture(t)
 	cases := []struct{ in, want string }{
@@ -215,7 +215,7 @@ func TestAppHearsOnlyTheChannelsBound(t *testing.T) {
 	}
 }
 
-// A sender Spool does not allow reaches nobody and is registered nowhere,
+// A sender Rulo does not allow reaches nobody and is registered nowhere,
 // in a channel or a DM (ADR-0051). A link code they send the app in a DM,
 // and their YES, make them an allowed sender, under the name Slack gives.
 func TestAStrangerIsRegisteredOnlyByALink(t *testing.T) {

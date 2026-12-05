@@ -286,11 +286,11 @@ func (s *server) port(rawURL string) string {
 	return port
 }
 
-// boundAddrs is where a hub says it listens, from its "spool listening" line.
+// boundAddrs is where a hub says it listens, from its "rulo listening" line.
 type boundAddrs struct{ addr, mcpAddr, cloudAddr string }
 
 // watchListening passes a hub's output through to out and reports the
-// addresses on its "spool listening" line, the one place a port of 0 is
+// addresses on its "rulo listening" line, the one place a port of 0 is
 // resolved (#344). Close the returned writer once the hub has exited; copied
 // closes once the last of its output has reached out.
 func watchListening(out io.Writer) (io.WriteCloser, <-chan boundAddrs, <-chan struct{}) {
@@ -305,7 +305,7 @@ func watchListening(out io.Writer) (io.WriteCloser, <-chan boundAddrs, <-chan st
 		for scanner.Scan() {
 			line := scanner.Text()
 			_, _ = fmt.Fprintln(out, line)
-			if said || !strings.Contains(line, `msg="spool listening"`) {
+			if said || !strings.Contains(line, `msg="rulo listening"`) {
 				continue
 			}
 			var bound boundAddrs

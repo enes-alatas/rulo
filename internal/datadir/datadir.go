@@ -1,11 +1,11 @@
-// Package datadir owns Spool's data directory: where it is, what the
+// Package datadir owns Rulo's data directory: where it is, what the
 // database in it is called, and the file permissions on it.
 //
-// Everything Spool keeps lives under one directory: the database, with bot
+// Everything Rulo keeps lives under one directory: the database, with bot
 // tokens and injected secrets in it; the loop homes, with transcripts and
 // checked-out repositories; the worktrees. A default umask creates that
 // directory world-readable, which on a shared host means every other local
-// account can read a working bot token without going near Spool (#149).
+// account can read a working bot token without going near Rulo (#149).
 package datadir
 
 import (
@@ -16,20 +16,20 @@ import (
 	"path/filepath"
 )
 
-// DirMode and FileMode are what Spool's own data should be: reachable by the
+// DirMode and FileMode are what Rulo's own data should be: reachable by the
 // account that runs the server, by nobody else.
 const (
 	DirMode  fs.FileMode = 0o700
 	FileMode fs.FileMode = 0o600
 )
 
-// ownedFiles are the entries directly under the data directory that Spool
+// ownedFiles are the entries directly under the data directory that Rulo
 // writes and that carry secrets. The two sidecars are the right ones because
 // sqlite.Open asks for journal_mode(WAL); a different journal mode would
 // leave a different file next to the database, so that pragma and this list
 // have to move together.
 //
-// server.log is the exception: Spool writes to stderr and the operator
+// server.log is the exception: Rulo writes to stderr and the operator
 // redirects it, so its mode comes from their umask rather than from us — but
 // it is where the tokens surfaced in the incident, and covering it costs one
 // line here.
@@ -116,7 +116,7 @@ func isFile(path string) bool {
 }
 
 // Secure creates the data directory private and narrows it, and the files
-// Spool owns inside it, if a previous run or a wider umask left them readable
+// Rulo owns inside it, if a previous run or a wider umask left them readable
 // to others.
 //
 // The directory mode is the load-bearing half. Denying traversal to everyone
@@ -140,7 +140,7 @@ func Secure(dir string, log *slog.Logger) error {
 			// server.log is not ours to chmod. One `sudo spool` in a box's
 			// history leaves it root-owned; that must not kill every later
 			// start.
-			log.Warn("could not tighten permissions on spool data", "err", err)
+			log.Warn("could not tighten permissions on the hub's data", "err", err)
 		}
 	}
 	return nil
@@ -148,7 +148,7 @@ func Secure(dir string, log *slog.Logger) error {
 
 // tighten clears any permission bit outside want, leaving a mode that is
 // already at least as narrow alone. A missing path is not a problem: the file
-// is one Spool has not written yet, and it will be created with the right
+// is one Rulo has not written yet, and it will be created with the right
 // mode.
 func tighten(path string, want fs.FileMode, log *slog.Logger) error {
 	info, err := os.Stat(path)
@@ -166,7 +166,7 @@ func tighten(path string, want fs.FileMode, log *slog.Logger) error {
 	if err := os.Chmod(path, narrowed); err != nil {
 		return fmt.Errorf("chmod %s: %w", filepath.Base(path), err)
 	}
-	log.Warn("tightened permissions on spool data",
+	log.Warn("tightened permissions on the hub's data",
 		"path", path, "was", fmt.Sprintf("%#o", was), "now", fmt.Sprintf("%#o", narrowed))
 	return nil
 }

@@ -53,7 +53,7 @@ func (s *server) thread(session, conversation string) string {
 // A loop's private conversations are served per person (#720): an admin
 // lists everyone the loop holds one with and reads each thread by name; a
 // member lists and reads only their own; a thread keeps the messages its
-// person wrote under an older name; each carries the Spool user its person
+// person wrote under an older name; each carries the Rulo user its person
 // is linked to, and no user field for a person nobody is linked as (#1111);
 // and a name the caller may not read answers an empty thread, as a name
 // nobody answers to does.

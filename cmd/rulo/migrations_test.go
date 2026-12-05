@@ -8,8 +8,8 @@ import (
 	"github.com/enes-alatas/rulo/internal/store/sqlite"
 )
 
-// `spool migrations` prints every migration the build carries, one a line,
-// each a name `spool upgrade` reads as one.
+// `rulo migrations` prints every migration the build carries, one a line,
+// each a name `rulo upgrade` reads as one.
 func TestMigrationsPrintsOneNameALine(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := migrationsCommand(nil, &stdout, &stderr); code != 0 {

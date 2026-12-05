@@ -1,4 +1,4 @@
-// Package redact keeps the secret values Spool holds out of everything Spool
+// Package redact keeps the secret values Rulo holds out of everything Rulo
 // writes down: log lines, stored transcripts and API responses.
 //
 // The rule "secrets never in code, logs, or API responses" used to be a thing
@@ -8,11 +8,11 @@
 // (Handler), a store decorator (Store) and the API's JSON writer each ask the
 // same Redactor, and a new call site inherits it by construction.
 //
-// What it catches is the secrets Spool itself holds — the operator's Claude
+// What it catches is the secrets Rulo itself holds — the operator's Claude
 // token, each loop's bot token, hub MCP token and per-loop secrets, and the
 // operator token and hub key in the data directory — and, by its shape,
 // any management token, which the hub keeps only as a hash (ADR-0067). It cannot
-// catch a credential a loop invents or reads from somewhere Spool has never
+// catch a credential a loop invents or reads from somewhere Rulo has never
 // seen (#30 is that problem), and it matches values literally, so a value
 // that survives only in an escaped or re-encoded form goes through, beyond
 // the few encodings it matches as well (base64, hex, percent-encoding).
@@ -41,7 +41,7 @@ type Secret struct {
 	Value string
 }
 
-// Source supplies every secret Spool currently holds. The redactor reads it
+// Source supplies every secret Rulo currently holds. The redactor reads it
 // rather than being told, because secrets change while the process runs and a
 // redactor working from a value it was handed at startup silently stops
 // covering the ones added since.
@@ -53,7 +53,7 @@ type Source interface {
 // two-character secret would match inside ordinary words and turn every
 // transcript into placeholders, which reads as a bug and gets the redactor
 // switched off — a worse outcome than not covering a credential that short.
-// Nothing Spool mints is anywhere near this bound.
+// Nothing Rulo mints is anywhere near this bound.
 const MinLength = 8
 
 // Redactor replaces known secret values with <redacted:name>. It is safe for

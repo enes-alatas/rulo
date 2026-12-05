@@ -9,7 +9,7 @@ import (
 )
 
 // The base flags every claude run needs; stream-json output is the whole
-// contract between Spool and the CLI, so pin them.
+// contract between Rulo and the CLI, so pin them.
 var base = []string{
 	"-p", "--verbose",
 	"--input-format", "stream-json",
@@ -202,7 +202,7 @@ func TestTheHookIsPinnedOn(t *testing.T) {
 }
 
 // The mcp-config gives claude the hub's server, under the name the session
-// was born with, and every server Spool configured besides, each in the
+// was born with, and every server Rulo configured besides, each in the
 // CLI's own shape for its transport. A configured server named like either
 // of the hub's is dropped, never let in to stand in for it or to give the
 // session the hub's tools under both names.

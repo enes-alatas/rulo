@@ -14,7 +14,7 @@ import (
 	"github.com/enes-alatas/rulo/internal/datadir"
 )
 
-// signedInAs adds a user with role through `spool user`, signs them in and
+// signedInAs adds a user with role through `rulo user`, signs them in and
 // sets their own password, and returns the session cookie.
 func (s *server) signedInAs(name, role string) string {
 	s.t.Helper()

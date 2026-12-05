@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds Spool's docs site (ADR-0071) into OUT, with the Hugo site/hugo.pin
+# Builds Rulo's docs site (ADR-0071) into OUT, with the Hugo site/hugo.pin
 # names, then checks the output loads nothing from another origin.
 #
 #   scripts/site-build.sh [OUT]          (default: site/public)

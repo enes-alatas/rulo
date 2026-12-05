@@ -5,7 +5,7 @@
 # issue (scripts/advisories.sh), and the routine in docs/QUALITY.md turns
 # the issue into a PR the same day.
 #
-# What it files: an advisory govulncheck finds Spool's code calling (the
+# What it files: an advisory govulncheck finds Rulo's code calling (the
 # Go standard library included, which Dependabot does not watch), and every
 # advisory against a runtime dependency of the control room. Dev tooling is
 # listed in the run's summary and left to Dependabot alerts.

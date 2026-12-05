@@ -28,7 +28,7 @@ type Opts struct {
 	MCPConfigPath string
 	// PreToolUseHook is the command claude runs before each Bash call, pinned
 	// on through --settings so no settings file of the loop's can turn it
-	// off (ADR-0042). Empty runs no hook of Spool's.
+	// off (ADR-0042). Empty runs no hook of Rulo's.
 	PreToolUseHook string
 	ExtraArgs      []string
 }
@@ -36,7 +36,7 @@ type Opts struct {
 // AgentTools are the CLI's names for the tool that spawns a subagent: Agent,
 // as the 2.1.303 CLI's own source names it, and Task, its alias there and
 // its name in older CLIs. Both are denied, since no run has shown which one
-// the CLI Spool is verified against (TestedVersion) answers to, and denying
+// the CLI Rulo is verified against (TestedVersion) answers to, and denying
 // a name the CLI doesn't have is harmless. A rename lands here and nowhere
 // else (#855).
 var AgentTools = []string{"Agent", "Task"}
@@ -156,7 +156,7 @@ type MCPServerConfig struct {
 
 // MCPConfigJSON renders the --mcp-config contents pointing claude at the
 // hub's MCP endpoint as the loop it runs (ADR-0026), under hubServer, the
-// name the session was born with, and at every other server Spool
+// name the session was born with, and at every other server Rulo
 // configured for it. A server named like either of the hub's is dropped:
 // the hub's endpoint is the one a loop sends through.
 func MCPConfigJSON(hubServer, url, token string, servers []MCPServerConfig) string {

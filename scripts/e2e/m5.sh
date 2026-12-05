@@ -5,7 +5,7 @@
 #   TG_TOKEN_A=123:abc TG_TOKEN_B=456:def bash scripts/e2e/m5.sh
 #
 # This script is interactive: it tells you what to do in Telegram and checks
-# what arrives on the Spool side.
+# what arrives on the Rulo side.
 set -euo pipefail
 
 [[ -n "${TG_TOKEN_A:-}" && -n "${TG_TOKEN_B:-}" ]] || {

@@ -7,7 +7,7 @@ import (
 )
 
 // Every migration this build carries matches the pattern another build's
-// `spool upgrade` reads its list against, and a migrated database reports
+// `rulo upgrade` reads its list against, and a migrated database reports
 // each of them applied, read without migrating it again.
 func TestMigrationsMatchTheirPatternAndReadBack(t *testing.T) {
 	names, err := Migrations()

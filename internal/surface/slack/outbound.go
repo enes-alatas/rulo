@@ -556,7 +556,7 @@ var mentioned = regexp.MustCompile(`(^|[^\w@])@([A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]
 
 // slackText is a loop's text as Slack mrkdwn. Slack reads &, < and > as
 // markup, so they are escaped. An @ that names a loop's app or a sender
-// Spool knows becomes Slack's mention of them, which notifies a person
+// Rulo knows becomes Slack's mention of them, which notifies a person
 // where a bare @name would not.
 func (adapter *Adapter) slackText(ctx context.Context, text string) string {
 	text = escape(text)

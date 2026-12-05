@@ -1,4 +1,4 @@
-// Package version reports which Spool this is: the build's git description,
+// Package version reports which Rulo this is: the build's git description,
 // its commit, when it was built and which Go compiled it.
 //
 // The value comes from the build, not from a constant anyone has to remember

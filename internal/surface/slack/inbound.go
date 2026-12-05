@@ -105,7 +105,7 @@ func (adapter *Adapter) ingestLoop(ctx context.Context, link *link, envelopes <-
 	}
 }
 
-// ingest takes one event: a human's message, from someone Spool allows,
+// ingest takes one event: a human's message, from someone Rulo allows,
 // in the loop's owner DM or its channel, with the files it shares, a
 // person's edit or deletion of one the hub holds, and the app's bot user
 // joining or leaving a channel. Everything else is dropped here: the join
@@ -427,8 +427,8 @@ func (adapter *Adapter) ingestDM(ctx context.Context, link *link, loopRecord *st
 	}
 }
 
-// allowedSender is the event's sender if Spool allows them, and nil
-// otherwise. Workspace membership admits nobody: a sender Spool does not
+// allowedSender is the event's sender if Rulo allows them, and nil
+// otherwise. Workspace membership admits nobody: a sender Rulo does not
 // allow is a stranger, whose DM may be a link code, or the YES that
 // confirms one, and is otherwise answered with nothing: no pending
 // record, no reply, and the text kept nowhere (ADR-0051).
@@ -459,7 +459,7 @@ func (adapter *Adapter) allowedSender(ctx context.Context, loopRecord *store.Loo
 }
 
 // eventSender is the sender gate for a reaction or a click on a poll: the
-// sender if Spool allows them, and nil otherwise. Anyone else's is dropped
+// sender if Rulo allows them, and nil otherwise. Anyone else's is dropped
 // and counted, as their message is, and logged once an hour a sender
 // (#788).
 func (adapter *Adapter) eventSender(ctx context.Context, link *link, userID string) *store.SlackSender {
@@ -627,7 +627,7 @@ var markup = regexp.MustCompile(`<([^<>|]*)(?:\|([^<>]*))?>`)
 
 // readable turns a message's Slack markup into the text a loop reads. A
 // mention of a loop's app becomes @ and the loop's name, which is how the
-// router finds whom a message addresses; a mention of a sender Spool knows
+// router finds whom a message addresses; a mention of a sender Rulo knows
 // becomes their handle. Slack escapes &, < and > in text, and the escapes
 // are undone last, so a literal "&lt;" someone typed is not read as markup.
 func (adapter *Adapter) readable(ctx context.Context, text string) string {

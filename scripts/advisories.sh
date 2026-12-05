@@ -9,7 +9,7 @@
 #   --npm  npm audit --omit=dev --json, in web/ (what the shipped room carries)
 #
 # What is filed:
-# - Go: an advisory govulncheck finds Spool's code calling, the findings
+# - Go: an advisory govulncheck finds Rulo's code calling, the findings
 #   whose trace starts at a function. One that is only imported or required
 #   is what `govulncheck ./...` in CI does not fail on either, and Dependabot
 #   alerts cover go.mod.
@@ -18,7 +18,7 @@
 #
 # An issue is the chore form's three headings and exactly one type label,
 # the gate every filing passes (ADR-0014). It carries the advisory's ids,
-# versions and links, never a call path: whether Spool is exploitable is an
+# versions and links, never a call path: whether Rulo is exploitable is an
 # assessment for the operator, in private, not for a public issue.
 #
 # Once per advisory, ever: each body carries a marker, and an issue holding

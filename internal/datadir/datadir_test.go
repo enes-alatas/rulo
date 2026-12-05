@@ -81,7 +81,7 @@ func TestSecureNeverWidens(t *testing.T) {
 	}
 }
 
-// A file Spool has not written yet is not an error — it will be created with
+// A file Rulo has not written yet is not an error — it will be created with
 // the right mode when it appears.
 func TestSecureSkipsAbsentFiles(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "spool")
@@ -102,7 +102,7 @@ func statPerm(t *testing.T, path string) os.FileMode {
 	return info.Mode().Perm()
 }
 
-// A file Spool cannot chmod must not stop it starting. The realistic case is
+// A file Rulo cannot chmod must not stop it starting. The realistic case is
 // server.log left root-owned by one `sudo spool`; the test reaches it by
 // symlinking to a file owned by root, because chmod follows the link and
 // fails with EPERM exactly as it would on the real thing. The directory is

@@ -12,7 +12,7 @@ import (
 // privateConversationView is one of a loop's private conversations as its
 // page lists them (#720): owner_dm, or dm:<name> under the person's name of
 // now; the person's id on their surface, which outlives a rename; the
-// Spool user they are linked to, left out for a person no user is linked
+// Rulo user they are linked to, left out for a person no user is linked
 // as (#1111); and when the newest message in it was said.
 type privateConversationView struct {
 	Conversation string `json:"conversation"`

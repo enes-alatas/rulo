@@ -16,7 +16,7 @@ type oneTimeJSON struct {
 	OneTimePassword    string `json:"one_time_password"`
 }
 
-// An owner manages the hub's users on the API, as `spool user` does at the
+// An owner manages the hub's users on the API, as `rulo user` does at the
 // terminal: lists them, adds one with a one-time password shown once,
 // resets one, changes a role and removes one. A reset or a removal ends the
 // user's sessions. Granting admin or owner, or resetting anyone, takes

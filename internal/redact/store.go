@@ -6,7 +6,7 @@ import (
 	"github.com/enes-alatas/rulo/internal/store"
 )
 
-// Store wraps inner so that the free text Spool persists — a turn's result,
+// Store wraps inner so that the free text Rulo persists — a turn's result,
 // a raw claude event (which carries the assistant's words and every tool
 // input), a chat message, a failed send's error — cannot carry a known secret
 // value into the database.

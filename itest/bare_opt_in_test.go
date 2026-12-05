@@ -54,7 +54,7 @@ func TestAutoRuntimeRefusesToFallBackToBare(t *testing.T) {
 			t.Errorf("the refusal never mentions %q:\n%s", want, out)
 		}
 	}
-	if strings.Contains(string(out), "spool listening") {
+	if strings.Contains(string(out), "rulo listening") {
 		t.Errorf("the hub started anyway:\n%s", out)
 	}
 }

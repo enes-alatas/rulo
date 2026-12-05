@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// hubUnit is what `spool upgrade` reads out of the systemd unit that runs
+// hubUnit is what `rulo upgrade` reads out of the systemd unit that runs
 // the hub (ADR-0057): the binary it starts and the flags that say
 // where the rest is, so any layout upgrades the same (#885).
 type hubUnit struct {

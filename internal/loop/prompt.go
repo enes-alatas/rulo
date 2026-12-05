@@ -52,7 +52,7 @@ type Peer struct {
 	Paused bool
 }
 
-// Person is a human Spool knows: an allowlisted sender on a surface.
+// Person is a human Rulo knows: an allowlisted sender on a surface.
 type Person struct {
 	// Username is their handle without the @ ("" when they have none —
 	// then Display is all there is to go on).
@@ -696,7 +696,7 @@ type Prompt struct {
 //
 // A resumed session keeps the system prompt it was created with, so a rule
 // added, a mission edited or a peer joining since then is invisible to it
-// however faithfully Spool re-passes --append-system-prompt (#162). This is
+// however faithfully Rulo re-passes --append-system-prompt (#162). This is
 // the whole answer: the loop is bound by the current text from its very next
 // turn, and the system prompt catches up at whatever rotation the loop was
 // going to have anyway, since every fresh session is spawned with the text
@@ -744,7 +744,7 @@ func StandingInstructionsPreamble(loopRecord *store.Loop, cat Catalog, rules []*
 // which is the only way the two can agree.
 //
 // An empty version yields nothing at all. A loop that cannot be told which
-// Spool it runs on is better off not being told a blank.
+// Rulo it runs on is better off not being told a blank.
 func versionLine(hubVersion string) string {
 	if hubVersion == "" {
 		return ""

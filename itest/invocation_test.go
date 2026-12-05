@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// Spool takes flags, not subcommands, and Go's flag package stops parsing at
+// Rulo takes flags, not subcommands, and Go's flag package stops parsing at
 // the first non-flag argument instead of complaining. `spool serve --data-dir
 // X` therefore used to discard every flag after `serve` and run the default
 // fleet — the operator's own — minting and printing that fleet's operator
@@ -63,7 +63,7 @@ func TestAMistypedSubcommandIsRefused(t *testing.T) {
 			if strings.Contains(string(out), "Operator token") {
 				t.Errorf("a token was minted and printed by a refused invocation:\n%s", out)
 			}
-			if strings.Contains(string(out), "spool listening") {
+			if strings.Contains(string(out), "rulo listening") {
 				t.Errorf("the hub started on a command line it should have refused:\n%s", out)
 			}
 
@@ -116,14 +116,14 @@ func TestAHubThatCannotBindExitsNonZero(t *testing.T) {
 			if !strings.Contains(string(out), taken) {
 				t.Errorf("the log does not name the address it could not bind, %s:\n%s", taken, out)
 			}
-			if strings.Contains(string(out), "spool listening") {
+			if strings.Contains(string(out), "rulo listening") {
 				t.Errorf("the hub said it was listening:\n%s", out)
 			}
 		})
 	}
 }
 
-// The refusal must not cost a working invocation anything: `spool token` is a
+// The refusal must not cost a working invocation anything: `rulo token` is a
 // real subcommand and the only one.
 func TestTokenSubcommandStillWorks(t *testing.T) {
 	t.Parallel()

@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// TestedVersion is the CLI version Spool's stream-json handling was verified
+// TestedVersion is the CLI version Rulo's stream-json handling was verified
 // against. Other versions are allowed but logged. Release images pin the
 // same one, in docker/workstation/claude-code.version, and a test holds the
 // two together (#1235).

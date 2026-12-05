@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// A sender Spool does not allow is told nothing, in a DM or the channel,
+// A sender Rulo does not allow is told nothing, in a DM or the channel,
 // and registered nowhere (ADR-0051): a reply to a stranger is spam, and
 // tells them the app is there. An allowed sender is turned away from no
 // loop's DM (ADR-0049), so nothing tells them a loop is not theirs.

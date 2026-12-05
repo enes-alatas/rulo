@@ -1,4 +1,4 @@
-# Publishes Spool's docs site on GitHub Pages (ADR-0071 items 3 and 4):
+# Publishes Rulo's docs site on GitHub Pages (ADR-0071 items 3 and 4):
 # the root from the latest release's own site/, /next/ from main, each built
 # by scripts/site-pages.sh in a step of its own. Either failing stops the
 # deploy, and the live site stays as it was.

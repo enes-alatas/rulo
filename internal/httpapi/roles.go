@@ -271,7 +271,7 @@ func (reader *privateReader) readable(msgs []*store.Message) []*store.Message {
 // stream's next item. The bus only marks it stale, which costs no store
 // read; the stream reloads it in its own goroutine before it writes the next
 // item, so no store read happens in Bus.Publish with bus.mu held (#721).
-// `spool user` changes users, and a session runs out, with no bus to tell,
+// `rulo user` changes users, and a session runs out, with no bus to tell,
 // so the stream also reloads once streamAccessTTL has passed.
 type streamAccess struct {
 	server *Server
