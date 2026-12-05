@@ -35,7 +35,11 @@ const (
 	// cannot set a header on an EventSource stream and should not hold a
 	// credential in reachable storage. HttpOnly keeps it out of script,
 	// SameSite=Strict keeps it off any request another site originates.
-	SessionCookie = "spool_operator"
+	SessionCookie = "rulo_operator"
+	// LegacySessionCookie is the cookie's name before the rename. It is
+	// still read until 1.1, and a request it signs in is given SessionCookie
+	// in its place, so the rename signs nobody out (ADR-0074).
+	LegacySessionCookie = "spool_operator"
 
 	loginPath      = "/api/login"
 	logoutPath     = "/api/logout"
@@ -111,6 +115,9 @@ func (server *Server) guard(next *http.ServeMux) http.Handler {
 			server.jsonErr(w, http.StatusInternalServerError, "%v", err)
 			return
 		}
+		if value, legacy := sessionCookie(r); caller != nil && legacy && r.Header.Get("Authorization") == "" {
+			setSessionCookie(w, r, value, int(users.SessionIdle.Seconds()))
+		}
 		if caller == nil {
 			server.jsonErrCode(w, http.StatusUnauthorized, "no_operator_token",
 				"this route needs a signed-in session or the operator token — run `%s token` to print it", server.Build.Command())
@@ -167,21 +174,34 @@ func (server *Server) identify(r *http.Request) (*caller, error) {
 		}
 		return nil, nil
 	}
-	cookie, err := r.Cookie(SessionCookie)
-	if err != nil || cookie.Value == "" {
+	value, _ := sessionCookie(r)
+	if value == "" {
 		return nil, nil
 	}
-	if operator.Matches(server.OperatorToken, cookie.Value) {
+	if operator.Matches(server.OperatorToken, value) {
 		return &caller{}, nil
 	}
-	_, user, err := server.Users.Session(r.Context(), cookie.Value, server.OperatorToken)
+	_, user, err := server.Users.Session(r.Context(), value, server.OperatorToken)
 	if errors.Is(err, users.ErrSessionNotFound) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	return &caller{user: user, session: cookie.Value}, nil
+	return &caller{user: user, session: value}, nil
+}
+
+// sessionCookie is the session cookie's value, read from SessionCookie or,
+// when the request has none, from LegacySessionCookie, which legacy
+// reports. "" for neither.
+func sessionCookie(r *http.Request) (value string, legacy bool) {
+	if cookie, err := r.Cookie(SessionCookie); err == nil && cookie.Value != "" {
+		return cookie.Value, false
+	}
+	if cookie, err := r.Cookie(LegacySessionCookie); err == nil && cookie.Value != "" {
+		return cookie.Value, true
+	}
+	return "", false
 }
 
 // crossSiteRefusal is why the guard refuses r as a browser's cross-site

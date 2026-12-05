@@ -592,3 +592,75 @@ func TestAUserSessionIsHeldToTheChange(t *testing.T) {
 		t.Fatalf("a wrong password = %d %s", got.Code, got.Body)
 	}
 }
+
+// TestACookieFromBeforeTheRenameKeepsItsSession: a browser signed in before
+// the rename holds spool_operator. It stays signed in, and the response
+// moves its session to rulo_operator and drops the old name. Signing out
+// with both names ends both sessions (ADR-0074).
+func TestACookieFromBeforeTheRenameKeepsItsSession(t *testing.T) {
+	userStore := testUsers(t)
+	oneTime, err := userStore.Add(t.Context(), "dana", "admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := &Server{OperatorToken: testToken, ListenAddr: "127.0.0.1:8080", Users: userStore, Bus: bus.New()}
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST "+loginPath, server.handleLogin)
+	mux.HandleFunc("POST "+logoutPath, server.handleLogout)
+	mux.HandleFunc("GET "+mePath, server.handleMe)
+	handler := server.guard(mux)
+	call := func(method, path, body string, cookies ...*http.Cookie) *httptest.ResponseRecorder {
+		t.Helper()
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		req.Host = "127.0.0.1:8080"
+		if body != "" {
+			req.Header.Set("Content-Type", "application/json")
+		}
+		for _, cookie := range cookies {
+			req.AddCookie(cookie)
+		}
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, req)
+		return recorder
+	}
+	signIn := func() string {
+		t.Helper()
+		login := call("POST", loginPath, `{"username":"dana","password":"`+oneTime+`"}`)
+		if login.Code != http.StatusOK {
+			t.Fatalf("sign-in = %d %s", login.Code, login.Body)
+		}
+		return login.Result().Cookies()[0].Value
+	}
+
+	old := signIn()
+	me := call("GET", mePath, "", &http.Cookie{Name: "spool_operator", Value: old})
+	if me.Code != http.StatusOK || !strings.Contains(me.Body.String(), `"name":"dana"`) {
+		t.Fatalf("/api/me with the old cookie = %d %s; want dana, signed in", me.Code, me.Body)
+	}
+	set := map[string]*http.Cookie{}
+	for _, cookie := range me.Result().Cookies() {
+		set[cookie.Name] = cookie
+	}
+	if moved := set["rulo_operator"]; moved == nil || moved.Value != old || moved.MaxAge <= 0 || !moved.HttpOnly ||
+		moved.SameSite != http.SameSiteStrictMode {
+		t.Errorf("rulo_operator set as %+v; want the old cookie's session, HttpOnly and SameSite=Strict", moved)
+	}
+	if dropped := set["spool_operator"]; dropped == nil || dropped.MaxAge >= 0 {
+		t.Errorf("spool_operator set as %+v; want it dropped", dropped)
+	}
+	if again := call("GET", mePath, "", &http.Cookie{Name: "rulo_operator", Value: old}); again.Code != http.StatusOK ||
+		len(again.Result().Cookies()) != 0 {
+		t.Errorf("/api/me with the moved cookie = %d, setting %v; want 200 and nothing set", again.Code, again.Result().Cookies())
+	}
+
+	current, stale := signIn(), signIn()
+	if out := call("POST", logoutPath, "", &http.Cookie{Name: "rulo_operator", Value: current},
+		&http.Cookie{Name: "spool_operator", Value: stale}); out.Code != http.StatusNoContent {
+		t.Fatalf("sign-out = %d %s", out.Code, out.Body)
+	}
+	for name, session := range map[string]string{"rulo_operator": current, "spool_operator": stale} {
+		if got := call("GET", mePath, "", &http.Cookie{Name: name, Value: session}); got.Code != http.StatusUnauthorized {
+			t.Errorf("%s's session after signing out with both = %d; want 401", name, got.Code)
+		}
+	}
+}

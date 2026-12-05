@@ -39,7 +39,7 @@ func (s *server) asCookie(method, path, cookie string, body any) (*http.Response
 	s.t.Helper()
 	headers := map[string]string{"Content-Type": "application/json"}
 	if cookie != "" {
-		headers["Cookie"] = "spool_operator=" + cookie
+		headers["Cookie"] = "rulo_operator=" + cookie
 	}
 	raw, _ := json.Marshal(body)
 	if body == nil {
@@ -61,7 +61,7 @@ func (s *server) signIn(name, password string) (string, meJSON) {
 		s.t.Fatal(err)
 	}
 	for _, cookie := range resp.Cookies() {
-		if cookie.Name == "spool_operator" {
+		if cookie.Name == "rulo_operator" {
 			// The browser keeps the cookie as long as an unused session
 			// lives, past a phone closing it (#799).
 			if cookie.MaxAge != 14*24*60*60 {

@@ -35,7 +35,7 @@ func TestAPIRefusesWhatIsNotTheOperator(t *testing.T) {
 	resp, _ = s.raw("POST", "/api/loops", strings.NewReader(`{"name":"evil"}`), map[string]string{
 		"Content-Type": "text/plain;charset=UTF-8",
 		"Origin":       "http://attacker.example",
-		"Cookie":       "spool_operator=" + s.operatorToken,
+		"Cookie":       "rulo_operator=" + s.operatorToken,
 	})
 	if resp.StatusCode != http.StatusForbidden {
 		t.Errorf("cross-origin POST /api/loops = %d, want 403", resp.StatusCode)
@@ -93,7 +93,7 @@ func TestOperatorCookieLogin(t *testing.T) {
 	}
 	var session *http.Cookie
 	for _, c := range resp.Cookies() {
-		if c.Name == "spool_operator" {
+		if c.Name == "rulo_operator" {
 			session = c
 		}
 	}
@@ -128,7 +128,7 @@ func TestOperatorCookieLogin(t *testing.T) {
 	}
 	cleared := false
 	for _, c := range resp.Cookies() {
-		if c.Name == "spool_operator" && c.MaxAge < 0 {
+		if c.Name == "rulo_operator" && c.MaxAge < 0 {
 			cleared = true
 		}
 	}
@@ -155,7 +155,7 @@ func TestATokenSessionEndsWithTheToken(t *testing.T) {
 	}
 	var cookie string
 	for _, c := range resp.Cookies() {
-		if c.Name == "spool_operator" {
+		if c.Name == "rulo_operator" {
 			cookie = c.Name + "=" + c.Value
 		}
 	}
@@ -211,5 +211,44 @@ func TestHealthSaysOnlyThatTheHubIsUp(t *testing.T) {
 	}
 	if len(fields) != 1 || fields["ok"] != true {
 		t.Errorf("health = %s, want exactly {\"ok\":true}", body)
+	}
+}
+
+// A browser signed in before the rename holds spool_operator. After the
+// upgrade, a restart onto the new build, it is still signed in, and the
+// hub moves its session to rulo_operator and drops the old cookie
+// (ADR-0074).
+func TestACookieFromBeforeTheRenameStaysSignedIn(t *testing.T) {
+	t.Parallel()
+	dataDir := t.TempDir()
+	hub := startServer(t, dataDir)
+	resp, body := hub.raw("POST", "/api/login", strings.NewReader(`{"token":"`+hub.operatorToken+`"}`),
+		map[string]string{"Content-Type": "application/json"})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("login = %d, want 200 (%s)", resp.StatusCode, body)
+	}
+	var session string
+	for _, cookie := range resp.Cookies() {
+		if cookie.Name == "rulo_operator" {
+			session = cookie.Value
+		}
+	}
+	if session == "" {
+		t.Fatal("login set no rulo_operator cookie")
+	}
+	hub.stop()
+
+	hub = startServer(t, dataDir)
+	resp, body = hub.raw("GET", "/api/loops", nil, map[string]string{"Cookie": "spool_operator=" + session})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("the old cookie after the upgrade = %d, want 200 (%s)", resp.StatusCode, body)
+	}
+	moved, dropped := false, false
+	for _, cookie := range resp.Cookies() {
+		moved = moved || (cookie.Name == "rulo_operator" && cookie.Value == session && cookie.MaxAge > 0)
+		dropped = dropped || (cookie.Name == "spool_operator" && cookie.MaxAge < 0)
+	}
+	if !moved || !dropped {
+		t.Fatalf("the response set %v; want the session moved to rulo_operator and spool_operator dropped", resp.Cookies())
 	}
 }

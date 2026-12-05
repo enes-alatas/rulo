@@ -29,7 +29,7 @@ func (s *server) openStream(session string) *sseStream {
 	if err != nil {
 		s.t.Fatal(err)
 	}
-	req.Header.Set("Cookie", "spool_operator="+session)
+	req.Header.Set("Cookie", "rulo_operator="+session)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil || resp.StatusCode != http.StatusOK {
 		s.t.Fatalf("open stream: %v %v", resp, err)
