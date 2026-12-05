@@ -24,8 +24,13 @@ import (
 type block map[string]any
 
 // voteAction prefixes a vote button's action_id. Its value is the option's
-// index.
-const voteAction = "spool_vote_"
+// index. A poll posted before the rename has legacyVoteAction on its
+// buttons, and a click on one counts for good: the poll may stay open
+// past any release (ADR-0074).
+const (
+	voteAction       = "rulo_vote_"
+	legacyVoteAction = "spool_vote_"
+)
 
 // pollBlocks renders a poll's post: the question, then each option with
 // how many chose it, and a button to choose it while the poll is open.
@@ -41,7 +46,7 @@ func pollBlocks(question string, poll *store.Poll, votes []*store.Vote) []block 
 	}
 	blocks := []block{{"type": "section", "text": mrkdwn(question)}}
 	for i, option := range poll.Options {
-		section := block{"type": "section", "block_id": "spool_option_" + strconv.Itoa(i),
+		section := block{"type": "section", "block_id": "rulo_option_" + strconv.Itoa(i),
 			"text": mrkdwn(fmt.Sprintf("%s  `%d`", escape(option), counts[i]))}
 		if poll.ClosedAt == 0 {
 			section["accessory"] = block{"type": "button", "action_id": voteAction + strconv.Itoa(i),
@@ -209,7 +214,7 @@ func (adapter *Adapter) ingestInteraction(ctx context.Context, link *link, paylo
 		return
 	}
 	for _, action := range clicked.Actions {
-		if !strings.HasPrefix(action.ActionID, voteAction) {
+		if !strings.HasPrefix(action.ActionID, voteAction) && !strings.HasPrefix(action.ActionID, legacyVoteAction) {
 			continue
 		}
 		option, err := strconv.Atoi(action.Value)

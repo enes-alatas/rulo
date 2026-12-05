@@ -51,14 +51,14 @@ func TestAPollPostShowsTheCounts(t *testing.T) {
 	}
 	open := render()
 	for _, want := range []string{`"ship friday?"`, "ship \\u0026lt;now\\u0026gt;  `2`", "wait  `0`",
-		`"action_id":"spool_vote_0","text":{"text":"Vote"`, `"action_id":"spool_vote_1"`, "Pick one option."} {
+		`"block_id":"rulo_option_0"`, `"action_id":"rulo_vote_0","text":{"text":"Vote"`, `"action_id":"rulo_vote_1"`, "Pick one option."} {
 		if !strings.Contains(open, want) {
 			t.Errorf("the open poll's post lacks %s: %s", want, open)
 		}
 	}
 	poll.ClosedAt = 100
 	closed := render()
-	if strings.Contains(closed, "spool_vote_") || !strings.Contains(closed, "Poll closed.") || !strings.Contains(closed, "`2`") {
+	if strings.Contains(closed, "rulo_vote_") || !strings.Contains(closed, "Poll closed.") || !strings.Contains(closed, "`2`") {
 		t.Errorf("the closed poll's post: %s", closed)
 	}
 }
@@ -78,12 +78,13 @@ func TestAClickOnAPollIsAVote(t *testing.T) {
 		t.Fatal(err)
 	}
 	heard := &link{loopID: "loop_terra", pollEdits: make(chan struct{}, 1)}
-	click := func(user string, option string) {
+	clickAs := func(action, user, option string) {
 		payload, _ := json.Marshal(map[string]any{"type": "block_actions", "user": map[string]any{"id": user},
 			"container": map[string]any{"type": "message", "channel_id": "C0FLEET", "message_ts": "1.7"},
-			"actions":   []map[string]any{{"action_id": voteAction + option, "value": option}}})
+			"actions":   []map[string]any{{"action_id": action + option, "value": option}}})
 		adapter.ingestInteraction(ctx, heard, payload)
 	}
+	click := func(user, option string) { clickAs("rulo_vote_", user, option) }
 	tally := func() map[string][]int {
 		votes, err := db.Polls().Votes(ctx, []int64{msg.ID})
 		if err != nil {
@@ -105,6 +106,12 @@ func TestAClickOnAPollIsAVote(t *testing.T) {
 	if got := tally(); !slices.Equal(got["slack:U0ALICE"], []int{}) {
 		t.Fatalf("a second click on alice's pick left %v, want it taken back", got)
 	}
+	// a button on a poll posted before the rename (ADR-0074)
+	clickAs("spool_vote_", "U0ALICE", "0")
+	if got := tally(); !slices.Equal(got["slack:U0ALICE"], []int{0}) {
+		t.Fatalf("a click on a poll posted before the rename left %v, want alice's vote for option 0", got)
+	}
+	clickAs("spool_vote_", "U0ALICE", "0")
 
 	if _, err := db.Polls().Close(ctx, msg.ID, 100); err != nil {
 		t.Fatal(err)
