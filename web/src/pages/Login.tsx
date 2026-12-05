@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { api } from '../api'
 import { tokenSubmittable } from '../forms'
 import { loginError } from '../session'
-import { SpoolGlyph } from '../components/Spool'
+import { RuloGlyph } from '../components/Rulo'
 import { Copyable } from '../components/Copyable'
 import { useHostBinaryName } from '../version'
 
@@ -55,7 +55,7 @@ export default function Login({ onSignedIn }: { onSignedIn: () => void }) {
     <div className="login">
       <form className="login-card" onSubmit={submit}>
         <div className="wordmark">
-          <SpoolGlyph size={30} />
+          <RuloGlyph size={30} />
           <span className="wordmark-text">rulo</span>
         </div>
 

@@ -1,7 +1,7 @@
 import type { PrivateConversation } from './api'
 
 // Who a loop holds a private conversation with, as the room names them. A
-// member's is the Spool user they are linked as, when the hub knows one
+// member's is the Rulo user they are linked as, when the hub knows one
 // (#1110): their surface may know them only by an id. An owner DM from
 // before #703 comes back with no name (#720), every one the owner never
 // wrote in since: it is still the owner's.

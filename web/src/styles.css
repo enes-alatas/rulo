@@ -1,4 +1,4 @@
-/* Spool control room — one near-black canvas, white for identity, colour only
+/* Rulo control room — one near-black canvas, white for identity, colour only
    where the system is telling the operator something (ADR-0027).
 
    Units (ADR-0027): every font-size is a rem, so the whole room scales
@@ -269,7 +269,7 @@ textarea {
   line-height: 34px;
   transform: translateY(-0.03em);
 }
-.wordmark .spool-glyph {
+.wordmark .rulo-glyph {
   color: var(--text);
   filter: drop-shadow(0 0 7px color-mix(in srgb, var(--text) 20%, transparent));
 }
@@ -639,11 +639,11 @@ textarea {
   }
 }
 
-/* ---- spool glyph ---- */
-.spool-glyph {
+/* ---- glyph ---- */
+.rulo-glyph {
   display: inline-block;
 }
-.spool-glyph.spinning {
+.rulo-glyph.spinning {
   animation: wind 1.6s linear infinite;
 }
 @keyframes wind {
@@ -652,7 +652,7 @@ textarea {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .spool-glyph.spinning {
+  .rulo-glyph.spinning {
     animation: none;
   }
   /* the cursor still marks where the text is arriving; it just stops

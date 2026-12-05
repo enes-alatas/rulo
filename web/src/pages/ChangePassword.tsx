@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { api } from '../api'
 import { newPasswordProblem, passwordError, PASSWORD_MAX, PASSWORD_MIN } from '../session'
-import { SpoolGlyph } from '../components/Spool'
+import { RuloGlyph } from '../components/Rulo'
 import { useSignOut } from '../components/Session'
 
 // A user signed in with a one-time password chooses their own before
@@ -39,7 +39,7 @@ export default function ChangePassword({ name, onChanged }: { name: string; onCh
     <div className="login">
       <form className="login-card" onSubmit={submit}>
         <div className="wordmark">
-          <SpoolGlyph size={30} />
+          <RuloGlyph size={30} />
           <span className="wordmark-text">rulo</span>
         </div>
 

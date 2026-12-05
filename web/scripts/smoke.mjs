@@ -382,7 +382,7 @@ try {
   await setup.getByRole('button', { name: 'Turn on' }).click()
   await see(setup.getByText(`The cloud listener is on, at ${cloudListen}.`), 'the listener on')
   await setup.getByRole('button', { name: 'Next' }).click()
-  await setup.getByLabel('Public address').fill('https://Spool.invalid/')
+  await setup.getByLabel('Public address').fill('https://Rulo.invalid/')
   await setup.getByRole('button', { name: 'Check', exact: true }).click()
   await see(setup.locator('.cloud-check .bad'), 'the stage the check stopped at')
   await see(setup.getByRole('button', { name: 'Check again' }), 'the address as the hub stored it')

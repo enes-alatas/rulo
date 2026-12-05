@@ -1,4 +1,4 @@
-// Typed client for the Spool REST API.
+// Typed client for the Rulo REST API.
 
 // A problem the hub's health check found with a loop (ADR-0053), open
 // since since (Unix ms) until the signal clears or an admin acknowledges it.
@@ -137,7 +137,7 @@ export interface LoopView {
   // the day rather than deriving one.
   cost_day: string
   // Context occupancy: what the latest turn carried into the model, against
-  // that model's window. The limit is 0 when the model is unknown to Spool,
+  // that model's window. The limit is 0 when the model is unknown to Rulo,
   // in which case there is no honest percentage to show.
   context_tokens: number
   context_limit_tokens: number
@@ -1097,7 +1097,7 @@ export interface PrivateConversation {
   name: string
   person_id: string
   last_at: number
-  // The Spool user the person is linked as (#1111); absent for one no user
+  // The Rulo user the person is linked as (#1111); absent for one no user
   // is, and from a hub before #1111.
   user?: string
 }
@@ -1166,9 +1166,9 @@ export interface LoopChange {
   loop: string
 }
 
-// Which build this Spool is, mirrored from internal/version.Info. Served
+// Which build this Rulo is, mirrored from internal/version.Info. Served
 // unauthenticated, because an operator filing a bug should not need a token
-// to say which Spool it was.
+// to say which Rulo it was.
 export interface VersionInfo {
   version: string
   commit: string

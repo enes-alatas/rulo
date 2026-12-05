@@ -1,11 +1,11 @@
-// The spool glyph: a thread spool seen from the side. Spins while busy.
+// Rulo's glyph: a thread spool seen from the side. Spins while busy.
 // Drawn to the README banner's proportions (#456): hairline rings, the inner
 // one about 0.36 of the outer, and spokes running from rim to hub. The stroke
 // is heavier than the banner's own ratio, which would vanish at 26px.
-export function SpoolGlyph({ size = 18, spinning = false }: { size?: number; spinning?: boolean }) {
+export function RuloGlyph({ size = 18, spinning = false }: { size?: number; spinning?: boolean }) {
   return (
     <svg
-      className={`spool-glyph${spinning ? ' spinning' : ''}`}
+      className={`rulo-glyph${spinning ? ' spinning' : ''}`}
       width={size}
       height={size}
       viewBox="0 0 20 20"

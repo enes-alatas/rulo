@@ -2,7 +2,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { api } from './api'
 import { useGlobalStream } from './stream'
-import { SpoolGlyph } from './components/Spool'
+import { RuloGlyph } from './components/Rulo'
 import { useMay } from './components/Session'
 import { loopsNeedingClaudeToken, missingTokenNotice } from './claudeToken'
 import {
@@ -59,7 +59,7 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <Link to="/" className="wordmark">
-          <SpoolGlyph spinning={busy} size={30} />
+          <RuloGlyph spinning={busy} size={30} />
           <span className="wordmark-text">rulo</span>
         </Link>
 

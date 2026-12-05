@@ -24,7 +24,7 @@ describe('privateLabel', () => {
   })
 })
 
-describe('a member linked as a Spool user', () => {
+describe('a member linked as a Rulo user', () => {
   it('is named by the user, not the surface id', () => {
     const ezgi = { ...conv('dm:8976442770', '8976442770'), user: 'Ezgi' }
     expect(privateLabel(ezgi)).toBe('Ezgi · private')
