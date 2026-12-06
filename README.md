@@ -41,7 +41,7 @@ make build image
 
 On its first start, Rulo prints a one-time password for the user `admin`. Open http://127.0.0.1:8080, sign in with it, and choose your own. **Set up your fleet** then takes you through three cards: sign in with Claude, create a loop, and attach a Telegram bot or a Slack app, or skip that and talk to the loop in the control room.
 
-[Quick start](https://enes-alatas.github.io/spool/start/quick-start/) on the docs site has each step in full. [From a release](https://enes-alatas.github.io/spool/start/from-a-release/) installs the built binary with no Go, Node or `make`, and [Run a hub](https://enes-alatas.github.io/spool/run-a-hub/) runs Rulo on a server as a service.
+[Quick start](https://rulo.sh/start/quick-start/) on the docs site has each step in full. [From a release](https://rulo.sh/start/from-a-release/) installs the built binary with no Go, Node or `make`, and [Run a hub](https://rulo.sh/run-a-hub/) runs Rulo on a server as a service.
 
 ## Security in brief
 
@@ -50,16 +50,16 @@ On its first start, Rulo prints a one-time password for the user `admin`. Open h
 - **Signed in.** The control room asks for a username and password, and scripts use the operator token (`rulo token`). Binding to localhost is not a boundary on its own.
 - **Secrets sealed.** Claude logins, bot tokens and connection secrets, and the setup-token if you still use one, are sealed under `hub.key` in the data directory. Back it up apart from `rulo.db`.
 
-[What contains a loop](https://enes-alatas.github.io/spool/security/containment/) has the whole picture, including what containment does not do. [SECURITY.md](SECURITY.md) says how to report a vulnerability.
+[What contains a loop](https://rulo.sh/security/containment/) has the whole picture, including what containment does not do. [SECURITY.md](SECURITY.md) says how to report a vulnerability.
 
 ## Docs
 
-The [docs site](https://enes-alatas.github.io/spool/) has the rest:
+The [docs site](https://rulo.sh/) has the rest:
 
-- **[Start](https://enes-alatas.github.io/spool/start/):** the quick start, [your first loop](https://enes-alatas.github.io/spool/start/your-first-loop/) and how Rulo works, and the [chat surfaces](https://enes-alatas.github.io/spool/start/chat-surfaces/).
-- **[Guides](https://enes-alatas.github.io/spool/guides/):** [teams and channels](https://enes-alatas.github.io/spool/guides/teams-and-channels/), who can talk to your loops, connections, cloud loops, Claude logins, management tokens and Langfuse.
-- **[Run a hub](https://enes-alatas.github.io/spool/run-a-hub/):** as a service, backed up and upgraded.
-- **[Security](https://enes-alatas.github.io/spool/security/):** what contains a loop, and what doesn't.
-- **[Reference](https://enes-alatas.github.io/spool/reference/):** [flags](https://enes-alatas.github.io/spool/reference/flags/), Settings and release-specific steps.
+- **[Start](https://rulo.sh/start/):** the quick start, [your first loop](https://rulo.sh/start/your-first-loop/) and how Rulo works, and the [chat surfaces](https://rulo.sh/start/chat-surfaces/).
+- **[Guides](https://rulo.sh/guides/):** [teams and channels](https://rulo.sh/guides/teams-and-channels/), who can talk to your loops, connections, cloud loops, Claude logins, management tokens and Langfuse.
+- **[Run a hub](https://rulo.sh/run-a-hub/):** as a service, backed up and upgraded.
+- **[Security](https://rulo.sh/security/):** what contains a loop, and what doesn't.
+- **[Reference](https://rulo.sh/reference/):** [flags](https://rulo.sh/reference/flags/), Settings and release-specific steps.
 
 Working on Rulo itself? [CONTRIBUTING.md](CONTRIBUTING.md) has the development commands and the project docs.

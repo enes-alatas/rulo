@@ -115,10 +115,10 @@ death and orchestrator restarts (m1), tick scheduling and trailer clamping
 
 Running a hub:
 
-- [The docs site](https://enes-alatas.github.io/spool/): install on a server, back up, restore and upgrade;
+- [The docs site](https://rulo.sh/): install on a server, back up, restore and upgrade;
   Claude logins, management tokens, cloud loops and Langfuse
-- [Security](https://enes-alatas.github.io/spool/security/) on the docs site: what contains a loop, and the hub's own secrets
-- [Chat surfaces](https://enes-alatas.github.io/spool/start/chat-surfaces/) on the docs site: Telegram and Slack in full
+- [Security](https://rulo.sh/security/) on the docs site: what contains a loop, and the hub's own secrets
+- [Chat surfaces](https://rulo.sh/start/chat-surfaces/) on the docs site: Telegram and Slack in full
 - `SECURITY.md`: what is supported, how to report a vulnerability privately,
   and which properties of the design are known rather than bugs
 
