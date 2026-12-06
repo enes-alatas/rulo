@@ -1,8 +1,8 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/spool-banner-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="docs/assets/spool-banner-light.svg">
-    <img src="docs/assets/spool-banner-light.svg" alt="Spool" width="440">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/rulo-banner-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/rulo-banner-light.svg">
+    <img src="docs/assets/rulo-banner-light.svg" alt="Rulo" width="370">
   </picture>
 </p>
 
