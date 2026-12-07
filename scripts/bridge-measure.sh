@@ -48,6 +48,9 @@ scratch=$owner/spool
 from=v0.9.0 # the release every hub that takes the bridge runs
 
 failed=0
+# a phase's scratch directory, global so its EXIT trap still finds it
+# after the phase's function has returned
+work=""
 pass() { echo "bridge: PASS $*"; }
 fail() { echo "bridge: FAIL $*"; failed=1; }
 die() { echo "bridge: $*" >&2; exit 1; }
@@ -163,7 +166,7 @@ patch_source() {
 }
 
 measure() {
-	local arch work rel patched loop_id ws marker out backup data_file keys_file
+	local arch rel patched loop_id ws marker out backup data_file keys_file
 	[ "$(uname -s)" = Linux ] || die "Linux only"
 	case $(uname -m) in x86_64) arch=amd64 ;; aarch64) arch=arm64 ;; *) die "no archive for $(uname -m)" ;; esac
 	if id spool > /dev/null 2>&1 || [ -e /opt/spool ] || [ -e /etc/systemd/system/spool.service ]; then
@@ -317,7 +320,7 @@ measure() {
 
 rename() {
 	: "${BRIDGE_TOKEN:?BRIDGE_TOKEN is needed to rename $scratch}"
-	local work arch archive
+	local arch archive
 	work=$(mktemp -d)
 	case $(uname -m) in x86_64) arch=amd64 ;; aarch64) arch=arm64 ;; esac
 	archive=spool_${tag}_linux_$arch.tar.gz
@@ -341,8 +344,13 @@ rename() {
 	summary "### After the rename to $owner/rulo"$'\n'
 	measured "gh attestation verify --repo $scratch (the name a v0.9 upgrader passes)" \
 		gh attestation verify "$work/$archive" --repo "$scratch"
-	measured "gh attestation verify --repo $owner/rulo" \
-		gh attestation verify "$work/$archive" --repo "$owner/rulo"
+	# A release signed before the rename names the old repository in its
+	# certificate, so the new name refuses it: anything after the rename
+	# verifies such a release under the old name (ADR-0074; the upgrader's
+	# attestedRepos tries both). Run 3 measured it (#1791).
+	refuses() { ! "$@"; }
+	measured "gh attestation verify --repo $owner/rulo refuses a release signed before the rename" \
+		refuses gh attestation verify "$work/$archive" --repo "$owner/rulo"
 	# what each answer was, so a failure names its cause: a redirect that
 	# never came, or the anonymous rate limit runners share (#1875)
 	latest() { # curl args...
