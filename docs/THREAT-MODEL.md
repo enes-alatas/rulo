@@ -996,7 +996,10 @@ the CLI (ADR-0018).
   login's usage and cap: a contained loop on `default` can cap every
   bare and cloud loop, and a bare loop, which runs on the host's own
   login, can cap every loop on `default`. Resume now lifts each such cap
-  until its window resets; pausing the loop ends it (ADR-0047).
+  until its window resets; pausing the loop ends it (ADR-0047). After the
+  operator says a login's reading is out of date, the first reading that
+  follows, from whichever of its loops reports first, sets that login's
+  usage for the window, lower or not (ADR-0047, #1870).
 - **Inside, the loop is root in all but name.** sudo is passwordless, and
   the hook guards against slips, not an adversary (ADR-0042).
 - **Docker's other default capabilities are kept.** Only `NET_RAW` is

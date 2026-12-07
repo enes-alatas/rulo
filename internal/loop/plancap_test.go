@@ -235,3 +235,76 @@ func TestPlanCapIsJudgedPerLogin(t *testing.T) {
 		t.Fatal("after a restart, Cap again on ada did not keep ada capped and bloom not")
 	}
 }
+
+// TestAReadingOutOfDateLiftsTheCap: when the operator says a login's reading
+// is out of date, its usage is cleared and its Resume now hold ended, so its
+// cap holds no more; another login's stays. The first observation after is
+// taken as it comes, lower or not, one made before is dropped, and then the
+// usage only rises again (#1870).
+func TestAReadingOutOfDateLiftsTheCap(t *testing.T) {
+	db, err := sqlite.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ctx := context.Background()
+	if err := db.ClaudeLogins().Create(ctx, &store.ClaudeLogin{Name: "ada", CreatedAt: 1}); err != nil {
+		t.Fatal(err)
+	}
+	usage := NewPlanUsage(db.Settings(), db.ClaudeLogins())
+	observe := func(login string, used float64, at int64) {
+		t.Helper()
+		if err := usage.Observe(ctx, login, store.PlanUsageRecord{
+			SevenDay: &store.PlanUsageWindow{Utilization: used, ResetsAt: 1 << 50}, At: at, Source: "stream",
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sevenDay := func(login string) *store.PlanUsageWindow {
+		t.Helper()
+		record, err := PlanUsageOf(ctx, db.Settings(), db.ClaudeLogins(), login)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return record.SevenDay
+	}
+	observe("", 0.95, 1000)
+	observe("ada", 0.95, 1000)
+	planCap := NewPlanCap(db.Settings(), db.ClaudeLogins(), nil)
+	if err := planCap.Refresh(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := planCap.Resume(ctx, "", 2000); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := planCap.ReadingOutOfDate(ctx, usage, "", 3000); err != nil {
+		t.Fatal(err)
+	}
+	if got := sevenDay(""); got != nil {
+		t.Fatalf("the default's seven_day = %+v after its reading was out of date; want none", got)
+	}
+	if got := planCap.At("", 3000); got.Holds(3000) || got.ResumedUntil != 0 {
+		t.Fatalf("the default's cap = %+v; want none, and no Resume now hold", got)
+	}
+	if !planCap.Holds("ada", 3000) {
+		t.Fatal("clearing the default's reading lifted ada's cap")
+	}
+
+	observe("", 0.95, 2500)
+	if got := sevenDay(""); got != nil {
+		t.Fatalf("an observation made before the clear was kept: %+v", got)
+	}
+	observe("", 0.1, 4000)
+	if got := sevenDay(""); got == nil || got.Utilization != 0.1 {
+		t.Fatalf("the first observation after the clear = %+v; want it taken as it came, 10%%", got)
+	}
+	observe("", 0.05, 5000)
+	if got := sevenDay(""); got == nil || got.Utilization != 0.1 {
+		t.Fatalf("a lower reading after that = %+v; want the usage to only rise again", got)
+	}
+
+	if err := planCap.ReadingOutOfDate(ctx, usage, "gone", 6000); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("clearing a login the hub doesn't hold = %v; want ErrNotFound", err)
+	}
+}

@@ -27,6 +27,12 @@ func TestPlanUsageOf(t *testing.T) {
 			want:   planUsageView{Unknown: unknownNotObserved},
 		},
 		{
+			name:   "a reading cleared as out of date reads unknown with its own reason",
+			record: store.PlanUsageRecord{At: 2000},
+			now:    3000,
+			want:   planUsageView{Unknown: unknownCleared},
+		},
+		{
 			name:   "both windows read as percent, past 100 kept",
 			record: observed,
 			now:    3000,

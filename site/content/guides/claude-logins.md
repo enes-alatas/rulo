@@ -35,7 +35,13 @@ it, until that login's windows reset, and the two thresholds apply to
 every login. Resume now names the login it lifts
 (`POST /api/plan-cap/resume` with `{"claude_login": "<name>"}`, the
 default with none), and Cap again (`POST /api/plan-cap/cap-again`,
-the same body) puts that login's cap back until its windows reset. Bare
+the same body) puts that login's cap back until its windows reset. When
+the plan's limit was reset before its window ended, a reading can only
+rise, so the old one would keep capping the login until its old reset:
+`POST /api/plan-usage/clear`, the same body, says the reading is out of
+date. It clears that login's usage and ends its Resume now hold, so the
+login reads unknown and caps nothing until its next reading, which is
+taken as it comes. Bare
 loops follow the `default` login's cap, since they report into its
 usage. A cloud loop follows its own login's. Its turns report no usage,
 so after one, the hub runs Claude Code's `/usage` on the login, at

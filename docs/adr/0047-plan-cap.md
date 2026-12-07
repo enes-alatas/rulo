@@ -1,6 +1,6 @@
 # ADR-0047: Above the plan cap, every loop sleeps until the window resets
 
-Date: 2026-10-09 · Status: accepted (operator decisions of 2026-10-08, recorded on #650) · Amended: 2026-10-22 (item 10: a loop's own daily USD cap, #652); 2026-11-18 (item 5: the plan's own limit holds a loop as a cap does, #1649) · Relates to: ADR-0017, ADR-0022
+Date: 2026-10-09 · Status: accepted (operator decisions of 2026-10-08, recorded on #650) · Amended: 2026-10-22 (item 10: a loop's own daily USD cap, #652); 2026-11-18 (item 5: the plan's own limit holds a loop as a cap does, #1649); 2026-12-07 (item 3: the operator can say a reading is out of date, #1870) · Relates to: ADR-0017, ADR-0022
 
 ## Context
 
@@ -45,6 +45,32 @@ survive the reading going away.
    reading can then neither lift the fleet's cap nor hold it past its
    window; a loop can still cap the fleet each window it reports in
    (THREAT-MODEL).
+
+   **Amendment (2026-12-07, #1870; operator decision of 2026-12-07): the
+   operator can say a reading is out of date.**
+   - **Why.** A plan's limit can be reset before its window ends; Anthropic
+     reset the operator's seven-day limit by hand on 2026-12-07. The lower
+     reading that follows looks like one a loop made up, so the rule above
+     drops it, and the old reading caps its login's loops until the old
+     reset.
+   - **The control.** `POST /api/plan-usage/clear` takes the body Resume
+     now takes, a `claude_login`, the default with none, needs the same
+     role, and answers as it does. It clears that login's stored windows
+     and ends its Resume now hold. Until its next observation the login's
+     usage is unknown, which never caps (item 4), and `GET
+     /api/plan-usage` gives the reason in `unknown`.
+   - **The next reading.** The first observation made after the clear is
+     the login's value, lower or not; one made before it is dropped. From
+     then on the rule above holds again. A reset further off than the
+     window's span plus 15 minutes is still refused.
+   - **Where the trust comes from.** The signed-in operator, never a
+     loop's stream: a loop can still raise its login's usage, and cannot
+     lower it. A loop whose turn runs right after the clear can supply the
+     first reading, and so set its login's usage for that window; it could
+     already cap the login (THREAT-MODEL), and an operator who doubts the
+     new reading clears it again.
+   - **Not chosen:** the hub reading the usage for itself, outside any
+     loop's reach. It would rest on an undocumented endpoint.
 
 4. **Unknown usage never caps.** With no observation, or with every
    observed window reset, nothing is over. The Fleet page says the usage

@@ -68,8 +68,13 @@ type planCapView struct {
 // the plan's usage.
 const unknownNotObserved = "no loop has reported the plan's usage yet"
 
-// planCapActionReq names the Claude login whose cap Resume now or Cap again
-// acts on, as a loop names it: none, or "default", for the default.
+// unknownCleared is the reason a login gives after the operator said its
+// reading was out of date, until the next observation (#1870).
+const unknownCleared = "the reading was marked out of date; the next one replaces it"
+
+// planCapActionReq names the Claude login whose cap Resume now, Cap again
+// or a cleared reading acts on, as a loop names it: none, or "default", for
+// the default.
 type planCapActionReq struct {
 	ClaudeLogin string `json:"claude_login"`
 }
@@ -82,9 +87,9 @@ func (server *Server) handleResumePlanCap(w http.ResponseWriter, r *http.Request
 	server.actOnPlanCap(w, r, server.PlanCap.Resume)
 }
 
-// actOnPlanCap reads the login a plan cap action names, as Resume now and
-// Cap again take it, has act act on that login's cap, and answers with the
-// plan usage that results.
+// actOnPlanCap reads the login a plan cap action names, as Resume now, Cap
+// again and a cleared reading take it, has act act on that login's cap, and
+// answers with the plan usage that results.
 func (server *Server) actOnPlanCap(w http.ResponseWriter, r *http.Request, act func(ctx context.Context, login string, now int64) error) {
 	var req planCapActionReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
@@ -114,6 +119,18 @@ func (server *Server) actOnPlanCap(w http.ResponseWriter, r *http.Request, act f
 // resumed it changes nothing, so a second press is harmless (#1651).
 func (server *Server) handleCapAgain(w http.ResponseWriter, r *http.Request) {
 	server.actOnPlanCap(w, r, server.PlanCap.CapAgain)
+}
+
+// handleClearPlanUsage is the operator's word that a login's plan usage
+// reading is out of date, because the plan's limit was reset before its
+// window ended. It clears that login's reading and ends its Resume now
+// hold, so its cap holds no more, and the next observation is taken as it
+// comes (#1870). It takes the body Resume now takes and answers as it
+// does.
+func (server *Server) handleClearPlanUsage(w http.ResponseWriter, r *http.Request) {
+	server.actOnPlanCap(w, r, func(ctx context.Context, login string, now int64) error {
+		return server.PlanCap.ReadingOutOfDate(ctx, server.PlanUsage, login, now)
+	})
 }
 
 func (server *Server) handlePlanUsage(w http.ResponseWriter, r *http.Request) {
@@ -152,6 +169,9 @@ func planUsageOf(record store.PlanUsageRecord, planCap loop.Cap, fiveHour, seven
 	}
 	if view.FiveHour == nil && view.SevenDay == nil {
 		view.Unknown = unknownNotObserved
+		if record.At > 0 {
+			view.Unknown = unknownCleared
+		}
 		return view
 	}
 	view.AsOf, view.Source = record.At, record.Source

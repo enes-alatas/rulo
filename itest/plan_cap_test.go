@@ -227,3 +227,40 @@ func TestThePlanCapSleepsOnlyTheLoopsOnTheLoginOver(t *testing.T) {
 	hub.message("bloom", "capped again")
 	hub.noTurn(2*time.Second, map[string]string{"bloom": "again"})
 }
+
+// When the plan's limit is reset before its window ends, the operator says
+// the reading is out of date (#1870): the login's usage reads unknown, its
+// cap lifts and the capped loop wakes with what waited. The first reading
+// after is taken as it comes, though lower, and the raise-only rule holds
+// again from there (ADR-0047).
+func TestAReadingOutOfDateLiftsThePlanCap(t *testing.T) {
+	t.Parallel()
+	srv := startServer(t, t.TempDir())
+	srv.createLoop("spender", map[string]any{"workspace_path": workspaceWithScript(t,
+		"first\n!usage 0.3 0.95 over\n!usage 0.2 0.1 fresh\n!usage 0.1 0.05 lower\n")})
+	srv.waitTurn("spender", firstTurnWait, func(tr turn) bool { return strings.Contains(tr.ResultText, "first") })
+
+	srv.message("spender", "spend")
+	srv.waitTurn("spender", 30*time.Second, func(tr turn) bool { return tr.ResultText == "over" })
+	srv.waitState("spender", "capped", 15*time.Second)
+	srv.message("spender", "after the early reset")
+	srv.noTurn(2*time.Second, map[string]string{"spender": "fresh"})
+
+	var answered planUsagesJSON
+	srv.mustJSON("POST", "/api/plan-usage/clear", nil, &answered)
+	if cleared := answered.login("default"); cleared.Cap != nil || cleared.SevenDay != nil ||
+		!strings.Contains(cleared.Unknown, "out of date") {
+		t.Fatalf("clearing the reading answered cap %+v, seven_day %+v, unknown %q; want no cap and an unknown reading",
+			cleared.Cap, cleared.SevenDay, cleared.Unknown)
+	}
+	srv.waitTurn("spender", 30*time.Second, func(tr turn) bool { return strings.Contains(tr.ResultText, "fresh") })
+	if view := srv.planUsage(); view.SevenDay == nil || view.SevenDay.UsedPercent != 10 || view.Cap != nil {
+		t.Fatalf("after the clear: seven_day %+v, cap %+v; want the lower reading, 10%%, and no cap", view.SevenDay, view.Cap)
+	}
+
+	srv.message("spender", "and now?")
+	srv.waitTurn("spender", 30*time.Second, func(tr turn) bool { return strings.Contains(tr.ResultText, "lower") })
+	if view := srv.planUsage(); view.SevenDay == nil || view.SevenDay.UsedPercent != 10 {
+		t.Fatalf("a lower reading after the first lowered it: seven_day %+v; want 10%%", view.SevenDay)
+	}
+}
