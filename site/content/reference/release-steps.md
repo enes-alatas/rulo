@@ -9,6 +9,14 @@ weight: 3
 Steps a release needs on top of [the upgrade](../../run-a-hub/upgrade/), newest first. Before you upgrade, read the section of
 every release after the one you run, up to the one you move to.
 
+## v0.10.0
+
+The first release named Rulo. A hub on v0.9 upgrades to it with `sudo spool upgrade v0.10.0` and goes on as `spool` until you move it ([Coming from Spool](../../run-a-hub/from-spool/)).
+
+**At its first start:** Takes down the old egress wall's proxy, `spool-egress-proxy`. Gives every existing session the hub's own MCP server as `spool`, the name its history calls the hub's tools by, and every new session `rulo`. Gives each team an empty list of its own egress hosts. Moves no workstation: each loop's next wake stops its workstation, copies its home from the `spool-ws-<loop id>` volume to `rulo-ws-<loop id>`, and starts it again behind the `rulo-egress` wall. The old volume stays.
+
+**What it means for you:** A loop's first wake after the upgrade takes as long as that copy, and a workstation still behind the old wall has no way out until its loop wakes. A copy the disk has no room for leaves the loop on its old volume and says so in the log. The next upgrade, run by this release's binary, removes old volumes whose loop runs on a finished copy and the old wall's empty networks, and rewrites a Langfuse `langfuse.env` that names the old wall ([Upgrade](../../run-a-hub/upgrade/)). A cloud environment keeps the old names until you paste the setup view's script into it again; until then the Fleet page marks its loops' setup scripts out of date ([Cloud loops](../../guides/cloud-loops/)).
+
 ## v0.9.0
 
 **At its first start:** Gives each channel some room is bound to one chat, its channel's chat: the chat of its earliest-bound room. Every room bound to that chat stays bound. A room bound to the same channel in another chat goes back to unbound, still recorded, and the hub logs a `channel chat upgrade` line naming each channel this touched. If rooms carried one chat for two channels, it's kept for the channel that bound it earlier, and the other channel keeps no chat, its rooms unbound. Binds no room that was unbound.

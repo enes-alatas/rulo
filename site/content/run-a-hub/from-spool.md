@@ -13,6 +13,16 @@ sudo spool upgrade --dry-run    # the plan; changes nothing
 sudo spool upgrade              # the latest release
 ```
 
+v0.10.0 is the first Rulo release, the bridge from v0.9. A release built
+after the repository takes Rulo's name is signed under that name, and a
+v0.9 binary's attestation check fails it. So if a release newer than
+v0.10.0 is out, name the bridge, then upgrade again from it:
+
+```bash
+sudo spool upgrade v0.10.0      # the bridge
+sudo spool upgrade              # then the latest release
+```
+
 That is the upgrade on [Upgrade](../upgrade/), run by the hub's own
 binary. It installs the new release over the binary the unit runs, under
 the name the unit runs it by, so the hub goes on as `spool` with the same
