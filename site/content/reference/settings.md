@@ -61,6 +61,7 @@ Two thresholds, a percentage of each Claude login's 5-hour and 7-day plan window
 - **Until a loop reports usage:** a login's cap does not fire until one of its loops has reported its usage.
 - **Resume now:** while a cap holds, lifts it until the window resets, without changing the thresholds.
 - **Cap again:** while Resume now holds off a cap the login is still over, puts it back until its windows reset. It sits beside the Resumed line here, and on the Fleet page.
+- **Reading is out of date:** when a login's plan limit was reset before its window ended, makes the hub forget the login's stored usage. The login reads unknown and caps nothing until one of its loops reports usage again. It sits on the status line of a login with a reading here, and on the Fleet page: in the cap banner beside **Resume now**, or, with several logins, at the foot of each ring's details. Only an admin sees it.
 
 ## Health check
 

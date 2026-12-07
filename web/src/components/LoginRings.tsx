@@ -42,6 +42,7 @@ export function LoginRings({
   sleeps,
   resume,
   capAgain,
+  clearReading,
 }: {
   logins: LoginPlanUsage[]
   cloudOnly: Set<string>
@@ -49,6 +50,7 @@ export function LoginRings({
   sleeps: (login: string) => string[] | undefined
   resume?: (login: string) => ReactNode
   capAgain?: (login: string) => ReactNode
+  clearReading?: (login: string) => ReactNode
 }) {
   const [open, setOpen] = useState<string | null>(null)
   const frame = useRef<HTMLDivElement>(null)
@@ -92,6 +94,7 @@ export function LoginRings({
                 sleeps={sleeps(login.name)}
                 resume={resume}
                 capAgain={capAgain}
+                clearReading={clearReading}
               />
             )}
           </div>
@@ -173,6 +176,7 @@ export function RingDetails({
   sleeps,
   resume,
   capAgain,
+  clearReading,
 }: {
   login: LoginPlanUsage
   cloud: CloudReading
@@ -180,6 +184,7 @@ export function RingDetails({
   sleeps?: string[]
   resume?: (login: string) => ReactNode
   capAgain?: (login: string) => ReactNode
+  clearReading?: (login: string) => ReactNode
 }) {
   return (
     <div className="login-ring-details" role="dialog" aria-label={`Plan usage of ${login.name}`}>
@@ -212,6 +217,9 @@ export function RingDetails({
           <span className="login-ring-resumed-note">{resumedLine(login, now)}</span>
           {capAgain?.(login.name)}
         </div>
+      )}
+      {cloud !== 'pending' && login.unknown === undefined && clearReading && (
+        <div className="login-ring-row login-ring-clear-row">{clearReading(login.name)}</div>
       )}
     </div>
   )
