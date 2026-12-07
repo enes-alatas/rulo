@@ -83,13 +83,24 @@ publish() {
 		scratch_git push "https://github.com/$scratch.git" "$sha:refs/tags/$tag"
 	fi
 	# the push fires the scratch copy's release workflow; find its run
-	for _ in $(seq 60); do
-		run=$(GH_TOKEN=$BRIDGE_TOKEN gh run list -R "$scratch" -w release --json databaseId,headBranch \
-			--jq ".[] | select(.headBranch == \"$tag\") | .databaseId" | head -1)
-		[ -z "$run" ] || break
-		sleep 5
-	done
-	[ -n "$run" ] || die "no release run started in $scratch for $tag"
+	release_run() {
+		for _ in $(seq 60); do
+			run=$(GH_TOKEN=$BRIDGE_TOKEN gh run list -R "$scratch" -w release --json databaseId,headBranch \
+				--jq ".[] | select(.headBranch == \"$tag\") | .databaseId" | head -1)
+			[ -z "$run" ] || return 0
+			sleep 5
+		done
+		return 1
+	}
+	if ! release_run; then
+		# A tag pushed seconds after the scratch repository's first push of
+		# its workflows can start no run (#1874): push it once more, now
+		# that they are registered.
+		echo "bridge: no release run started for $tag; pushing the tag again"
+		scratch_git push --delete "https://github.com/$scratch.git" "refs/tags/$tag"
+		scratch_git push "https://github.com/$scratch.git" "$sha:refs/tags/$tag"
+		release_run || die "no release run started in $scratch for $tag"
+	fi
 	# The scratch copy carries every workflow; only release is wanted there,
 	# so the scheduled ones (advisories, ci-health, ...) are switched off
 	# rather than left filing issues in it on their own.
@@ -119,6 +130,11 @@ api() { # method path [json]
 	local args=(-fsS -X "$1" -H "Authorization: Bearer $token" "http://$listen$2")
 	[ $# -lt 3 ] || args+=(-H 'Content-Type: application/json' --data "$3")
 	curl "${args[@]}"
+}
+
+has_message() { # the message sent before the upgrade is in the loop's control-room conversation
+	api GET "/api/loops/bridge/conversation?limit=100" |
+		jq -e '[.. | .text? | strings] | any(. == "sent before the upgrade")' > /dev/null
 }
 
 wait_version() { # the tag /api/version must name
@@ -230,6 +246,9 @@ measure() {
 	docker run --rm --pull=never --network none -v "$ws:/home/loop" --entrypoint sh spool-workstation \
 		-c "echo $marker > /home/loop/bridge-marker"
 	api POST /api/loops/bridge/message '{"author":"bridge","text":"sent before the upgrade"}' > /dev/null
+	# A loop with no Claude sign-in never wakes, so the message waits in its
+	# control-room conversation and never becomes an envelope event (#1874)
+	has_message || die "v0.9.0 kept no message sent to the loop"
 	pass "a docker loop with workstation volume $ws, a marker in its home and a message"
 	sudo systemctl stop spool
 	sudo /usr/local/sbin/spool-backup.sh --data-dir "$data" --out /var/backups/spool > "$work/backup.out"
@@ -276,8 +295,8 @@ measure() {
 		pass "check 7: the upgrade's backup, by the target's script, is named spool-data-* and spool-keys-* (${backup:-$data_file})" ||
 		fail "check 7: the upgrade left no spool-data-*/spool-keys-* backup"
 	[ "$(api GET /api/loops/bridge | jq -r .id)" = "$loop_id" ] && pass "the loop came through with its id" || fail "the loop is gone"
-	api GET "/api/loops/bridge/events?limit=200" | jq -e 'map(select(.type == "envelope")) | map(.payload) | join(" ") | contains("sent before the upgrade")' > /dev/null &&
-		pass "the message sent before the upgrade is in the loop's history" || fail "the loop's history lost the message"
+	has_message && pass "the message sent before the upgrade is in the loop's conversation" ||
+		fail "the loop's conversation lost the message"
 	api POST /api/loops/bridge/workstation/poweron > /dev/null || true
 	local moved=rulo-ws-$loop_id got=""
 	for _ in $(seq 60); do
@@ -315,7 +334,8 @@ rename() {
 			summary "- passes: $name"
 		else
 			fail "$name"
-			summary "- fails: $name"$'\n\n```\n'"$(tail -5 "$work/out")"$'\n```'
+			tail -8 "$work/out" | sed 's/^/bridge:   /'
+			summary "- fails: $name"$'\n\n```\n'"$(tail -8 "$work/out")"$'\n```'
 		fi
 	}
 	summary "### After the rename to $owner/rulo"$'\n'
@@ -323,8 +343,18 @@ rename() {
 		gh attestation verify "$work/$archive" --repo "$scratch"
 	measured "gh attestation verify --repo $owner/rulo" \
 		gh attestation verify "$work/$archive" --repo "$owner/rulo"
-	measured "the API's latest release under the old name answers, by redirect" \
-		curl -fsSL "https://api.github.com/repos/$scratch/releases/latest"
+	# what each answer was, so a failure names its cause: a redirect that
+	# never came, or the anonymous rate limit runners share (#1875)
+	latest() { # curl args...
+		local code
+		code=$(curl -sSL -o /dev/null -D "$work/latest.h" -w '%{http_code}' "$@" \
+			"https://api.github.com/repos/$scratch/releases/latest")
+		grep -iE '^(HTTP/|location:|x-ratelimit-remaining:)' "$work/latest.h" | tr -d '\r'
+		[ "$code" = 200 ]
+	}
+	measured "the API's latest release under the old name answers, by redirect, anonymously as v0.9 asks" latest
+	measured "the API's latest release under the old name answers, by redirect, signed in" \
+		latest -H "Authorization: Bearer $GH_TOKEN"
 	measured "the archive downloads under the old name, by redirect" \
 		curl -fsSL -o /dev/null "https://github.com/$scratch/releases/download/$tag/$archive"
 }
