@@ -25,7 +25,9 @@ order. Each step the hub checks before the next opens. The hub needs the
    [the control room's name](../../run-a-hub/service/#the-cloud-listener-on-the-control-rooms-name),
    [a Tailscale Funnel](../../run-a-hub/service/#a-tailscale-funnel-beside-caddy)) and paste its
    HTTPS address. On Rulo's side, the hub sends a request through the
-   address and checks that its own listener answered. It checks again every
+   address and checks that its own listener answered, on each path a cloud
+   session uses: a proxy that sends one of them elsewhere fails the step
+   at **every cloud path reaches this hub**, naming the path to route. It checks again every
    five minutes, and just before a cloud loop wakes. Nothing changes on
    claude.ai.
    - A request from the hub's own machine can take a route no cloud
@@ -206,8 +208,8 @@ the setup script hooks too: the turn shows as an error at once. An
 environment whose script predates that hook still waits two hours with
 no post on such a turn: paste the setup view's script into it again. The
 setup check stays green either way, but the setup view says the script is
-out of date once a session has started under it, and the loop keeps
-running meanwhile. A setup script runs only as a session starts, so a
+out of date once a session has started under it, and the Fleet page
+marks the loop with an amber dot. The loop keeps running meanwhile. A setup script runs only as a session starts, so a
 loop keeps the script its session started under until you check again:
 a check that passes under a newer script ends the loop's session, and
 its next message starts a new one, which runs the script you pasted.

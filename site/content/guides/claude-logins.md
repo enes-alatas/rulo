@@ -51,7 +51,9 @@ each, named, whose figures open on a click. A capped login's ring wears a red ri
 of a cap banner, and its figures name the loops on it that sleep, with a
 Resume now for that login alone. While Resume now holds that cap off,
 its figures say so, with a Cap again for that login; with one login,
-the Fleet page says it in a banner instead.
+the Fleet page says it in a banner instead. A window at or past 100%
+reads full, with Claude's exact figure on hover: past 100 is use that
+was already under way when the limit was reached, not more to spend.
 
 ## Whose subscription a login is
 
