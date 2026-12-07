@@ -1153,9 +1153,14 @@ textarea {
 .cap-banner .cap-reason {
   color: var(--text-muted);
 }
-.cap-banner .btn {
+/* A capped banner's two ways out (#1871): the reading is out of date, then
+   Resume now, together at its end. */
+.cap-banner .cap-actions {
   margin-left: auto;
   flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .cap-idle,
 .cap-reach {
@@ -1280,6 +1285,12 @@ textarea {
 .login-ring-capped-row,
 .login-ring-resumed-row {
   align-items: center;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--hairline);
+}
+.login-ring-clear-row {
+  justify-content: flex-end;
   margin-top: 10px;
   padding-top: 8px;
   border-top: 1px solid var(--hairline);

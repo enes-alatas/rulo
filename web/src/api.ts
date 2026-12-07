@@ -1785,6 +1785,15 @@ export const api = {
     health_send_grace_minutes?: number
     health_send_ack_minutes?: number
   }) => req<Settings>('/api/settings', { method: 'PUT', body: JSON.stringify(body) }),
+  // Marks a login's plan usage reading out of date (#1870, #1871): the hub
+  // forgets the stored windows, so the login reads unknown and its cap no
+  // longer holds, and the next reading is taken as it comes, lower or not.
+  // Answers with the plan read.
+  clearPlanUsage: (login?: string) =>
+    req<PlanUsages>('/api/plan-usage/clear', {
+      method: 'POST',
+      body: login === undefined ? undefined : JSON.stringify({ claude_login: login }),
+    }),
   // Both thresholds go in one write, as the rotation pair does; 0 is off.
   setPlanCaps: (fiveHour: number, sevenDay: number) =>
     req<Settings>('/api/settings', {

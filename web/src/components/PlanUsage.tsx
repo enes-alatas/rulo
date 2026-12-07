@@ -109,6 +109,7 @@ export function PlanUsageStrip({ spentToday, costDayTitle }: { spentToday: numbe
               sleeps={sleeps}
               resume={(login) => <ResumeButton login={login} />}
               capAgain={(login) => <CapAgainButton login={login} />}
+              clearReading={(login) => <ClearReadingButton login={login} />}
             />
           ) : cloud === 'pending' ? (
             // a hub with one login whose loops all run in the cloud, and no
@@ -165,7 +166,7 @@ export function CapBanners({
     cloudReading(login, cloudOnly.has(login?.name ?? 'default')) === 'pending'
   // Each line with the login it is about, so a resumed one carries Cap
   // again (#1688): undefined for the default on a hub with one login.
-  const idleLines: { line: string; login?: string; resumed: boolean }[] = !idle
+  const idleLines: { line: string; login?: string; resumed: boolean; reading: boolean }[] = !idle
     ? []
     : several
       ? logins
@@ -174,11 +175,14 @@ export function CapBanners({
             line: `${login.name} · ${capIdleStatus(login, now)}`,
             login: login.name,
             resumed: capAgainOffered(login, now),
+            reading: hasReading(login),
           }))
       : capped.length === 0 && !noReading(defaultUsage(usages))
         ? [defaultUsage(usages)].flatMap((usage) => {
             const line = capIdleStatus(usage, now)
-            return line === undefined ? [] : [{ line, resumed: capAgainOffered(usage, now) }]
+            return line === undefined
+              ? []
+              : [{ line, resumed: capAgainOffered(usage, now), reading: hasReading(usage) }]
           })
         : []
   // On Fleet, a hub with one login says that a Resume now holds a cap off,
@@ -198,13 +202,19 @@ export function CapBanners({
       {hold !== undefined && <ResumedBanner hold={hold} />}
       {idleLines.length > 0 && (
         <div className="cap-idle">
-          {idleLines.map(({ line, login, resumed }) => (
+          {idleLines.map(({ line, login, resumed, reading }) => (
             <div key={line}>
               {line}
               {resumed && (
                 <>
                   {' '}
                   <CapAgainButton login={login} />
+                </>
+              )}
+              {reading && (
+                <>
+                  {' '}
+                  <ClearReadingButton login={login} />
                 </>
               )}
             </div>
@@ -256,14 +266,17 @@ function CapBanner({ login, reason }: { login?: string; reason: string }) {
         )}
       </span>
       {manage && (
-        <button
-          className="btn"
-          aria-label={login === undefined ? undefined : `Resume now: lift ${login}'s plan cap`}
-          onClick={() => resume.mutate(login)}
-          disabled={resume.isPending}
-        >
-          {resume.isPending ? 'Resuming…' : 'Resume now'}
-        </button>
+        <span className="cap-actions">
+          <ClearReadingButton login={login} />
+          <button
+            className="btn"
+            aria-label={login === undefined ? undefined : `Resume now: lift ${login}'s plan cap`}
+            onClick={() => resume.mutate(login)}
+            disabled={resume.isPending}
+          >
+            {resume.isPending ? 'Resuming…' : 'Resume now'}
+          </button>
+        </span>
       )}
     </div>
   )
@@ -318,6 +331,54 @@ function CapAgainButton({ login }: { login?: string }) {
       )}
     </span>
   )
+}
+
+// Reading is out of date (#1871), for those who may lift a cap: when a
+// plan's limit was reset before its window ended, the stored reading still
+// says the old usage and its cap holds. The hub forgets it on the
+// operator's word (#1870), the login reads unknown until its next reading,
+// and a cap it held lifts with it.
+export function ClearReadingButton({ login }: { login?: string }) {
+  const clear = useClearReading()
+  if (!useMay()('manage')) return null
+  return (
+    <span>
+      <button
+        className="btn"
+        aria-label={
+          login === undefined ? undefined : `Reading is out of date: forget ${login}'s plan usage reading`
+        }
+        title="When the plan's limit was reset early: the next reading replaces this one"
+        onClick={() => clear.mutate(login)}
+        disabled={clear.isPending}
+      >
+        {clear.isPending ? 'Clearing…' : 'Reading is out of date'}
+      </button>
+      {clear.error && (
+        <span className="form-error" role="alert">
+          {' '}
+          {clear.error.message}
+        </span>
+      )}
+    </span>
+  )
+}
+
+// A login has a reading to call out of date: windows the hub stored, not
+// an unknown one.
+function hasReading(usage: PlanUsage | undefined): boolean {
+  return !!usage && usage.unknown === undefined && (!!usage.five_hour || !!usage.seven_day)
+}
+
+function useClearReading() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: api.clearPlanUsage,
+    onSuccess: (usages) => {
+      qc.setQueryData(['plan-usage'], usages)
+      void qc.invalidateQueries({ queryKey: ['loops'] })
+    },
+  })
 }
 
 // Cap again's answer is the plan read, as Resume now's is, and the loops
