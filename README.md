@@ -2,7 +2,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/rulo-banner-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/rulo-banner-light.svg">
-    <img src="docs/assets/rulo-banner-light.svg" alt="Rulo" width="370">
+    <img src="docs/assets/rulo-banner-light.svg" alt="Rulo" width="405">
   </picture>
 </p>
 
