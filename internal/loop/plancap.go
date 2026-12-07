@@ -163,6 +163,31 @@ func (planCap *PlanCap) CapAgain(ctx context.Context, login string, now int64) e
 	return planCap.setResumedUntil(ctx, login, now, Cap.Resumed, func(Cap) int64 { return 0 })
 }
 
+// ReadingOutOfDate clears the plan usage of the login a loop names as
+// login, through usage, and ends its Resume now hold, then judges its cap
+// again. It is the operator's word that the plan's limit was reset before
+// its window ended (#1870). Until the login's next observation its usage is
+// unknown, which never caps, and a hold kept from the old reading would
+// otherwise outlast it.
+func (planCap *PlanCap) ReadingOutOfDate(ctx context.Context, usage *PlanUsage, login string, now int64) error {
+	if err := usage.Clear(ctx, login, now); err != nil {
+		return err
+	}
+	if err := planCap.storeResumedUntil(ctx, loginKey(login), 0); err != nil {
+		return err
+	}
+	return planCap.Refresh(ctx)
+}
+
+// storeResumedUntil stores hold as the Resume now hold of the login called
+// name.
+func (planCap *PlanCap) storeResumedUntil(ctx context.Context, name string, hold int64) error {
+	if name == store.DefaultClaudeLogin {
+		return planCap.settings.Set(ctx, store.SettingPlanCapResumedUntil, strconv.FormatInt(hold, 10))
+	}
+	return planCap.logins.SetPlanCapResumedUntil(ctx, name, hold)
+}
+
 // setResumedUntil stores the login's Resume now hold as resumedUntil makes
 // it from the login's cap judged at the time now, when applies says the
 // action applies to that cap; otherwise it changes nothing.
@@ -175,13 +200,7 @@ func (planCap *PlanCap) setResumedUntil(ctx context.Context, login string, now i
 		return nil
 	}
 	hold := resumedUntil(current)
-	var err error
-	if name == store.DefaultClaudeLogin {
-		err = planCap.settings.Set(ctx, store.SettingPlanCapResumedUntil, strconv.FormatInt(hold, 10))
-	} else {
-		err = planCap.logins.SetPlanCapResumedUntil(ctx, name, hold)
-	}
-	if err != nil {
+	if err := planCap.storeResumedUntil(ctx, name, hold); err != nil {
 		planCap.mu.Unlock()
 		return err
 	}

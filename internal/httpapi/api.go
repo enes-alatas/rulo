@@ -58,6 +58,10 @@ type Server struct {
 	// re-judges them. Required: a serving hub always has one, and the
 	// handlers that read it do not check.
 	PlanCap *loop.PlanCap
+	// PlanUsage keeps each Claude login's plan usage, the one the loops
+	// observe into, so the operator's "reading is out of date" is ordered
+	// with their observations (#1870). Required, as PlanCap is.
+	PlanUsage *loop.PlanUsage
 	// Figures reads each loop's numbers back from the operator's Langfuse
 	// (ADR-0064, #1300). Optional: without it the figures route answers off.
 	Figures *figures.Reader
@@ -306,6 +310,7 @@ func (server *Server) routes() *routeMux {
 	mux.HandleFunc("GET /api/plan-usage", server.handlePlanUsage)
 	mux.HandleFunc("POST /api/plan-cap/resume", server.handleResumePlanCap)
 	mux.HandleFunc("POST /api/plan-cap/cap-again", server.handleCapAgain)
+	mux.HandleFunc("POST /api/plan-usage/clear", server.handleClearPlanUsage)
 	mux.HandleFunc("POST /api/onboarding/harness-check", server.handleLoginCheck)
 	mux.HandleFunc("POST /api/onboarding/skip-surface", server.handleSkipSurface)
 	mux.HandleFunc("PUT /api/settings", server.handlePutSettings)

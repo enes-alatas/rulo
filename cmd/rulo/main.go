@@ -695,6 +695,7 @@ func main() {
 		Models:       models,
 		LoginChecker: loginChecker,
 		PlanCap:      planCap,
+		PlanUsage:    deps.PlanUsage,
 		Figures:      loopFigures,
 		Users:        hubUsers,
 		Surfaces: map[string]surface.Surface{

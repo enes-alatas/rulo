@@ -50,14 +50,35 @@ func (usage *PlanUsage) Observe(ctx context.Context, login string, observed stor
 	}
 	observed.FiveHour = withinWindow(last.FiveHour, observed.FiveHour, observed.At)
 	observed.SevenDay = withinWindow(last.SevenDay, observed.SevenDay, observed.At)
-	if !isDefaultLogin(login) {
-		err := usage.logins.SetPlanUsage(ctx, login, observed)
-		if errors.Is(err, store.ErrNotFound) {
-			return nil
-		}
-		return err
+	err = usage.store(ctx, login, observed)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil
 	}
-	raw, err := json.Marshal(observed)
+	return err
+}
+
+// Clear forgets the plan usage of the login named login, "" for the
+// default, at the time now. The operator does this when the reading is out
+// of date: the plan's limit was reset before its window ended, and the
+// raise-only rule would keep the old reading until then (#1870). The login
+// reads as unobserved, and the first observation made after the time now
+// is its value, lower or not; one made before is dropped, since it was read
+// before the reset. The trust comes from the signed-in operator, never from
+// a loop's stream (ADR-0047). ErrNotFound for a login other than the
+// default the hub doesn't hold.
+func (usage *PlanUsage) Clear(ctx context.Context, login string, now int64) error {
+	usage.mu.Lock()
+	defer usage.mu.Unlock()
+	return usage.store(ctx, login, store.PlanUsageRecord{At: now})
+}
+
+// store keeps record as the plan usage of the login named login, "" for the
+// default.
+func (usage *PlanUsage) store(ctx context.Context, login string, record store.PlanUsageRecord) error {
+	if !isDefaultLogin(login) {
+		return usage.logins.SetPlanUsage(ctx, login, record)
+	}
+	raw, err := json.Marshal(record)
 	if err != nil {
 		return err
 	}
