@@ -1,14 +1,16 @@
 # The upgrade bridge's measurement (ADR-0074 section 2, #1791): before the
 # first Rulo tag, a v0.9.0 hub on a fresh runner upgrades with its own
 # `spool upgrade` to a release candidate published in a scratch repository
-# named like the real one, and the run records what came through, then
+# named like the real one, and the run records what came through, with and
+# without a stray database beside the fleet's (#1886). Before the upgrades it
 # measures `gh attestation verify --repo` across a rename of that repository.
 # scripts/bridge-measure.sh holds every step and says what it checks.
 #
-# It runs only when dispatched, and only in the bridge-measure environment,
-# whose required reviewer is the operator: BRIDGE_TOKEN, a token for the
-# scratch repository alone, is read nowhere else. It writes nothing to this
-# repository: its own token reads the checkout and nothing more.
+# It runs only when dispatched. Its publish job, the only one that reads
+# BRIDGE_TOKEN, a token for the scratch repository alone, runs in the
+# bridge-measure environment, whose required reviewer is the operator. It
+# writes nothing to this repository: its own token reads the checkout and
+# nothing more.
 name: bridge-measure
 
 on:
@@ -30,16 +32,60 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  bridge:
+  # The candidate's release, then the rename, in the one job that holds
+  # BRIDGE_TOKEN: the rename is done, and the repository renamed back,
+  # before any upgrade below reaches it. The upgrades wait on the publish
+  # step alone, so a rename FAIL turns this job red without costing them.
+  publish:
     runs-on: ubuntu-26.04
-    timeout-minutes: 120
+    timeout-minutes: 60
     environment: bridge-measure
+    outputs:
+      published: ${{ steps.candidate.outcome }}
+    permissions:
+      contents: read
+      attestations: read # gh attestation verify, across the rename
+    env:
+      TAG: ${{ inputs.tag }}
+      SCRATCH: ${{ inputs.scratch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: publish the candidate in the scratch repository
+        id: candidate
+        env:
+          BRIDGE_TOKEN: ${{ secrets.BRIDGE_TOKEN }}
+        run: bash scripts/bridge-measure.sh publish "$SCRATCH" "$TAG"
+      # The script renames the repository back whatever happens.
+      - name: the attestation across a rename of the scratch repository
+        env:
+          BRIDGE_TOKEN: ${{ secrets.BRIDGE_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/bridge-measure.sh rename "$SCRATCH" "$TAG"
+
+  # One fresh runner per data directory the upgrade meets (#1886): a
+  # pristine one, and one with a stray rulo.db beside the fleet's spool.db,
+  # unowned or writable and empty, as on the operator's hub (#1885). No
+  # BRIDGE_TOKEN here: the release is public by now.
+  measure:
+    needs: publish
+    if: ${{ !cancelled() && needs.publish.outputs.published == 'success' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        stray: [none, unowned, empty]
+    name: measure (stray ${{ matrix.stray }})
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
     permissions:
       contents: read
       attestations: read # gh attestation verify, of v0.9.0 and of the candidate
     env:
       TAG: ${{ inputs.tag }}
       SCRATCH: ${{ inputs.scratch }}
+      STRAY: ${{ matrix.stray }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -49,19 +95,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - name: publish the candidate in the scratch repository
-        env:
-          BRIDGE_TOKEN: ${{ secrets.BRIDGE_TOKEN }}
-        run: bash scripts/bridge-measure.sh publish "$SCRATCH" "$TAG"
       - name: a v0.9.0 hub upgrades to it with its own spool upgrade
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash scripts/bridge-measure.sh measure "$SCRATCH" "$TAG"
-      # Measured whether the upgrade passed or not, and the script renames
-      # the repository back whatever happens.
-      - name: the attestation across a rename of the scratch repository
-        if: ${{ !cancelled() }}
-        env:
-          BRIDGE_TOKEN: ${{ secrets.BRIDGE_TOKEN }}
-          GH_TOKEN: ${{ github.token }}
-        run: bash scripts/bridge-measure.sh rename "$SCRATCH" "$TAG"
+        run: bash scripts/bridge-measure.sh measure "$SCRATCH" "$TAG" "$STRAY"

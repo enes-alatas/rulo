@@ -30,6 +30,7 @@ refused 'an owner carrying shell is refused' 2 publish 'x;id' v1.0.0-rc.1
 refused 'a tag that is no release tag is refused' 2 publish rulo-bridge-scratch 'v1.0.0 rc'
 refused 'a tag carrying shell is refused' 2 publish rulo-bridge-scratch 'v1.0.0-rc.1$(id)'
 refused 'an unknown phase is refused' 2 unpublish rulo-bridge-scratch v1.0.0-rc.1
+refused 'a stray case that is no case is refused' 2 measure rulo-bridge-scratch v1.0.0-rc.1 'unowned;id'
 
 if ! git rev-parse --verify --quiet 'v0.9.0^{commit}' > /dev/null; then
 	git fetch --quiet --depth 1 origin 'refs/tags/v0.9.0:refs/tags/v0.9.0' 2> /dev/null
