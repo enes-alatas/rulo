@@ -9,12 +9,15 @@
 #       <tag> on it, so the scratch copy of release.yml builds, signs and
 #       publishes the candidate; waits for that run. BRIDGE_TOKEN is a token
 #       for <scratch-owner>/spool only.
-#   scripts/bridge-measure.sh measure <scratch-owner> <tag>
+#   scripts/bridge-measure.sh measure <scratch-owner> <tag> [stray]
 #       on a fresh runner, as a user with sudo and docker: installs v0.9.0,
 #       swaps in the one-line-patched v0.9.0 (below), seeds a docker loop and
 #       a backup, runs `sudo spool upgrade <tag>`, and checks the old
 #       upgrader's steps and what came through. GH_TOKEN signs gh in for
-#       the attestation check.
+#       the attestation check. [stray] is the data directory the upgrade
+#       meets (#1886): none (the default), unowned (a rulo.db beside
+#       spool.db that the hub's user can't write) or empty (a writable,
+#       empty rulo.db beside it).
 #   scripts/bridge-measure.sh rename <scratch-owner> <tag>
 #       renames the scratch repository to rulo, records whether
 #       `gh attestation verify --repo` passes under each name and whether the
@@ -38,7 +41,7 @@
 # `bridge: FAIL <name>`, and the script exits 1 when any FAIL was printed.
 set -euo pipefail
 
-usage='usage: bridge-measure.sh publish|measure|rename <scratch-owner> <tag>, or patch <scratch-owner> <tag> <dir>'
+usage='usage: bridge-measure.sh publish|rename <scratch-owner> <tag>, measure <scratch-owner> <tag> [none|unowned|empty], or patch <scratch-owner> <tag> <dir>'
 phase=${1:?$usage}
 owner=${2:?$usage}
 tag=${3:?$usage}
@@ -46,6 +49,16 @@ tag=${3:?$usage}
 [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "bridge: '$tag' is not a release tag" >&2; exit 2; }
 scratch=$owner/spool
 from=v0.9.0 # the release every hub that takes the bridge runs
+stray=none
+if [ "$phase" = measure ]; then
+	stray=${4:-none}
+	case $stray in none | unowned | empty) ;; *) echo "bridge: '$stray' is not none, unowned or empty" >&2; exit 2 ;; esac
+fi
+# What a hub, its upgrade and its backup say when a data directory holds
+# both databases, under the rule issue 1885 records in ADR-0074. Only this
+# counts as a refusal: the crash loop of 2026-12-08 named both files too, in
+# its "passed over" line, and was none.
+refusal='holds two hub databases, rulo.db and spool.db'
 
 failed=0
 # a phase's scratch directory, global so its EXIT trap still finds it
@@ -259,19 +272,72 @@ measure() {
 	wait_version "$from" || die "the v0.9.0 hub didn't come back after its backup"
 	pass "a backup by v0.9.0's own script: $(sudo ls /var/backups/spool | tr '\n' ' ')"
 
+	# 4b. a data directory that is not pristine (#1885, #1886): a rulo.db
+	#     beside the fleet's spool.db, which v0.9.0 never looks at. unowned
+	#     is the operator's hub of 2026-12-08: root's, readable, not
+	#     writable by the hub. empty is the worse one: writable, so a hub
+	#     that takes it starts clean on an empty fleet.
+	case $stray in
+	unowned) sudo install -o root -g root -m 644 /dev/null "$data/rulo.db" ;;
+	empty) sudo install -o spool -g spool -m 600 /dev/null "$data/rulo.db" ;;
+	esac
+	[ "$stray" = none ] || pass "a stray rulo.db ($stray) beside spool.db: $(sudo ls -l "$data/rulo.db")"
+	summary "### The data directory"$'\n\n'"stray database: $stray"$'\n'
+
 	# 5. the upgrade, by the hub's own upgrader, gh signed in for check 4
 	# the upgrader runs gh as SUDO_USER, whose environment sudo drops, so
 	# the login has to be gh's own stored one
 	env -u GH_TOKEN gh auth login --with-token <<< "$GH_TOKEN"
+	local since upgraded=0
+	since=$(date +%s)
 	if sudo "$bin" upgrade "$tag" > "$work/upgrade.out" 2>&1; then
+		upgraded=1
 		pass "sudo spool upgrade $tag exited 0"
-	else
+	elif [ "$stray" = none ]; then
 		fail "sudo spool upgrade $tag exited non-zero"
+	else
+		echo "bridge: sudo spool upgrade $tag exited non-zero; a refusal is checked below"
 	fi
 	cat "$work/upgrade.out"
 	summary "### \`sudo spool upgrade $tag\`"$'\n\n```\n'"$(cat "$work/upgrade.out")"$'\n```\n'
 
-	# 6. what came through, each of the old upgrader's checks by name
+	# 6. what came through, each of the old upgrader's checks by name; or,
+	#    with a stray database, the refusal and the rollback
+	if [ "$upgraded" = 0 ] && [ "$stray" != none ]; then
+		refused "$since"
+	else
+		upgraded_checks
+	fi
+	[ "$(api GET /api/loops/bridge | jq -r .id)" = "$loop_id" ] && pass "the loop came through with its id" || fail "the loop is gone"
+	has_message && pass "the message sent before the upgrade is in the loop's conversation" ||
+		fail "the loop's conversation lost the message"
+	[ -n "$(sudo find /var/backups/spool -name 'spool-data-*' ! -newer "$work/backup.out")" ] &&
+		pass "the backup taken before the upgrade is still there" || fail "the backup taken before the upgrade is gone"
+
+	summary "### Checks"$'\n'
+	return 0
+}
+
+# refused SINCE: with a stray database the upgrade may fail, but only as a
+# refusal: the hub, the upgrade's pre-flight or the backup said the data
+# directory holds both databases, and v0.9.0 runs again on the fleet's own,
+# whether the upgrade stopped at its pre-flight or rolled back. A hub that
+# crashed on the stray file, as on 2026-12-08, fails here.
+refused() {
+	local log
+	log=$({ cat "$work/upgrade.out"; sudo journalctl -u spool --since "@$1" --no-pager -o cat; } 2> /dev/null || true)
+	grep -qF -- "$refusal" <<< "$log" &&
+		pass "refused: $refusal" ||
+		fail "the upgrade failed, and nothing said: $refusal"
+	wait_version "$from" && systemctl is-active --quiet spool &&
+		pass "v0.9.0 runs again: the unit is active and /api/version names $from" ||
+		fail "v0.9.0 is not back: /api/version does not name $from"
+}
+
+# upgraded_checks: the old upgrader's checks by name, after an upgrade that
+# exited 0
+upgraded_checks() {
+	local out
 	out=$("$bin" --version)
 	[ "$(cut -d' ' -f1-2 <<< "$out")" = "spool $tag" ] && pass "check 3: the installed build prints spool $tag" ||
 		fail "check 3: the installed build prints '$out'"
@@ -297,9 +363,6 @@ measure() {
 	[ -n "$data_file" ] && [ -n "$keys_file" ] &&
 		pass "check 7: the upgrade's backup, by the target's script, is named spool-data-* and spool-keys-* (${backup:-$data_file})" ||
 		fail "check 7: the upgrade left no spool-data-*/spool-keys-* backup"
-	[ "$(api GET /api/loops/bridge | jq -r .id)" = "$loop_id" ] && pass "the loop came through with its id" || fail "the loop is gone"
-	has_message && pass "the message sent before the upgrade is in the loop's conversation" ||
-		fail "the loop's conversation lost the message"
 	api POST /api/loops/bridge/workstation/poweron > /dev/null || true
 	local moved=rulo-ws-$loop_id got=""
 	for _ in $(seq 60); do
@@ -309,11 +372,6 @@ measure() {
 	done
 	[ "$got" = "$marker" ] && pass "the workstation's home moved to $moved with its contents" ||
 		fail "the home in $moved does not hold the marker written before the upgrade"
-	[ -n "$(sudo find /var/backups/spool -name 'spool-data-*' ! -newer "$work/backup.out")" ] &&
-		pass "the backup taken before the upgrade is still there" || fail "the backup taken before the upgrade is gone"
-
-	summary "### Checks"$'\n'
-	return 0
 }
 
 # --- rename ----------------------------------------------------------------

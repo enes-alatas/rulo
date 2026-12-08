@@ -1308,7 +1308,9 @@ ADR-0045 is the whole record. In short:
   repository, in another owner's account, and with administration rights,
   because the rename needs them. It lives in the `bridge-measure`
   environment, whose required reviewer is the operator, so no run reads it
-  without their approval. The run's own token only reads this repository.
+  without their approval. Only its publish job is in that environment; the
+  upgrades run in jobs of their own, after it, without the token (#1886).
+  The run's own token only reads this repository.
   The v0.9.0 it installs is published v0.9.0 except for one source line,
   the repository its upgrader names, and the run refuses a build that
   differs by more.
