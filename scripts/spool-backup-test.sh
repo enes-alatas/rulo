@@ -407,18 +407,15 @@ check "rulo-backup.sh refuses while rulo.db is open" '[ $? -ne 0 ] && grep -q "r
 kill "$holder" 2>/dev/null
 wait "$holder" 2>/dev/null
 
-# A directory holding both databases: a hub running on the one the
-# backup wouldn't copy still holds the directory, so it is refused too.
+# A directory holding both databases is refused, as the hub refuses to
+# start on it: which one is the fleet is a guess, and a stray rulo.db
+# beside a fleet's spool.db would be copied in its place (#1885).
 both=$work/both-dbs
 mkdir -p "$both"
 printf 'new' >"$both/rulo.db"
 printf 'old' >"$both/spool.db"
-sleep 30 3<"$both/spool.db" &
-holder=$!
 bash "$rb" --data-dir "$both" --out "$work/out-held" --no-volumes >/dev/null 2>"$work/err"
-check "rulo-backup.sh refuses while spool.db beside rulo.db is open" '[ $? -ne 0 ] && grep -q "spool.db is open" "$work/err" && grep -q "or spool on a hub installed before the rename" "$work/err" && [ -z "$(ls -A "$work/out-held")" ]'
-kill "$holder" 2>/dev/null
-wait "$holder" 2>/dev/null
+check "rulo-backup.sh refuses a directory holding rulo.db and spool.db" '[ $? -ne 0 ] && grep -q "two hub databases, rulo.db and spool.db" "$work/err" && [ -z "$(ls -A "$work/out-held")" ]'
 
 rout=$work/out-rulo
 mkdir "$rout"

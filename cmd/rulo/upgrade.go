@@ -543,7 +543,7 @@ func (up *upgrader) printPlan(p plan) {
 		}
 	}
 	steps = append(steps,
-		"ask the new build, as "+asker+", for its version, migrations and images; refuse a downgrade onto "+datadir.DBPath(u.DataDir),
+		"ask the new build, as "+asker+", for its version, migrations and images; refuse a data directory holding both "+datadir.DBName+" and the pre-rename database, and a downgrade onto "+datadir.DBPath(u.DataDir),
 		scriptsCheck,
 		u.stopWhat(),
 	)
@@ -1164,6 +1164,9 @@ func (up *upgrader) check(ctx context.Context, p plan, cand candidate) error {
 	}
 	carries, err := parseMigrations(listed)
 	if err != nil {
+		return err
+	}
+	if err := datadir.OneDB(p.unit.DataDir); err != nil {
 		return err
 	}
 	applied, err := sqlite.AppliedMigrations(datadir.DBPath(p.unit.DataDir))

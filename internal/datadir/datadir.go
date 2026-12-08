@@ -58,7 +58,9 @@ const legacyDBName = "spool.db"
 
 // DBPath is the database a hub with data directory dir opens: DBName, or
 // the pre-rename name when only that one is there (ADR-0074). SQLite keeps
-// its -wal and -shm files beside the one opened, so they follow it.
+// its -wal and -shm files beside the one opened, so they follow it. A
+// directory holding both is refused by OneDB, which every opener checks
+// first.
 func DBPath(dir string) string {
 	path := filepath.Join(dir, DBName)
 	if _, err := os.Lstat(path); err == nil || !os.IsNotExist(err) {
@@ -71,17 +73,21 @@ func DBPath(dir string) string {
 	return path
 }
 
-// PassedOverDB names the pre-rename database in dir when DBPath took the
-// new one beside it, and is empty otherwise. A data directory holding both
-// opens what looks like a fresh fleet, so the hub says which file it left.
+// OneDB refuses a data directory that holds a database under both names.
+// Which of the two is the fleet is a guess either way: a stray rulo.db
+// beside a fleet's spool.db, or an empty spool.db a pre-rename build made
+// beside a fleet's rulo.db. A wrong guess starts a healthy, empty fleet, so
+// only the operator chooses, by moving the other one aside (#1885).
 //
 // until 1.1 (ADR-0074)
-func PassedOverDB(dir string) string {
+func OneDB(dir string) error {
+	path := filepath.Join(dir, DBName)
 	legacy := filepath.Join(dir, legacyDBName)
-	if DBPath(dir) == legacy || !isFile(legacy) {
-		return ""
+	if _, err := os.Lstat(path); os.IsNotExist(err) || !isFile(legacy) {
+		return nil
 	}
-	return legacy
+	return fmt.Errorf("%s holds two hub databases, %s and %s, and which one is the fleet is not for Rulo to guess: "+
+		"move the one that isn't aside, with its -wal and -shm files, then try again", dir, DBName, legacyDBName)
 }
 
 // Default is the data directory a hub uses when none is named: ~/.rulo, or

@@ -222,17 +222,18 @@ func TestSecureNarrowsTheDatabaseUnderEitherName(t *testing.T) {
 	}
 }
 
-// Only a directory holding both databases names the one passed over.
-func TestPassedOverDB(t *testing.T) {
+// A directory holding a database under both names is refused, naming both;
+// one under either name alone is not (#1885).
+func TestOneDB(t *testing.T) {
 	for _, tc := range []struct {
-		name  string
-		files []string
-		want  string
+		name    string
+		files   []string
+		refused bool
 	}{
-		{"empty", nil, ""},
-		{"old only", []string{"spool.db"}, ""},
-		{"new only", []string{DBName}, ""},
-		{"both", []string{"spool.db", DBName}, "spool.db"},
+		{"empty", nil, false},
+		{"old only", []string{"spool.db"}, false},
+		{"new only", []string{DBName}, false},
+		{"both", []string{"spool.db", DBName}, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -241,12 +242,12 @@ func TestPassedOverDB(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			want := ""
-			if tc.want != "" {
-				want = filepath.Join(dir, tc.want)
+			err := OneDB(dir)
+			if (err != nil) != tc.refused {
+				t.Fatalf("OneDB = %v; want refused %v", err, tc.refused)
 			}
-			if got := PassedOverDB(dir); got != want {
-				t.Errorf("PassedOverDB = %q, want %q", got, want)
+			if err != nil && (!strings.Contains(err.Error(), DBName) || !strings.Contains(err.Error(), "spool.db")) {
+				t.Errorf("OneDB = %v; want both names in it", err)
 			}
 		})
 	}

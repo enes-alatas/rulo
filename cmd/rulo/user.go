@@ -62,6 +62,10 @@ func userCommand(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
+	if err := datadir.OneDB(*dataDir); err != nil {
+		fmt.Fprintf(stderr, "%s user: %v\n", runName(), err)
+		return 1
+	}
 	// A fleet that never ran has no store to manage, and creating one here
 	// would make a hub nobody started.
 	dbPath := datadir.DBPath(*dataDir)

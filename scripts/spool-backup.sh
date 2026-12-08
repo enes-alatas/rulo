@@ -89,10 +89,14 @@ case $keep in
 esac
 [ -n "$data_dir" ] || die "no --data-dir, and no HOME to default it from"
 # The database the hub opens: rulo.db, or spool.db when only that one is
-# there (internal/datadir, ADR-0074).
+# there (internal/datadir, ADR-0074). With both there the hub refuses to
+# start, since which one is the fleet is a guess, and so does this (#1885).
 db=rulo.db
 # until 1.1 (ADR-0074)
 [ -e "$data_dir/$db" ] || [ ! -f "$data_dir/spool.db" ] || db=spool.db
+if [ -e "$data_dir/rulo.db" ] && [ -f "$data_dir/spool.db" ]; then
+	die "$data_dir holds two hub databases, rulo.db and spool.db, and which one is the fleet is a guess: move the one that isn't aside, with its -wal and -shm files, then try again"
+fi
 [ -f "$data_dir/$db" ] || die "no rulo.db or spool.db in $data_dir — is --data-dir right?"
 [ -d "$out" ] || die "--out $out is not a directory"
 data_dir=$(cd "$data_dir" && pwd)
@@ -116,15 +120,10 @@ holders() {
 		done | sort -u
 	fi
 }
-# Both names: a directory holding both databases may run a hub on either,
-# and a copy of the open one can be torn. The unit's name doesn't follow
+# A copy of the open database can be torn. The unit's name doesn't follow
 # this script's: a hub upgraded from v0.9 keeps spool.service.
-# until 1.1 (ADR-0074)
-for f in rulo.db spool.db; do
-	[ -e "$data_dir/$f" ] || continue
-	pids=$(holders "$data_dir/$f")
-	[ -z "$pids" ] || die "$f is open in process $(echo $pids) — stop the hub first (systemctl stop rulo, or spool on a hub installed before the rename)"
-done
+pids=$(holders "$data_dir/$db")
+[ -z "$pids" ] || die "$db is open in process $(echo $pids) — stop the hub first (systemctl stop rulo, or spool on a hub installed before the rename)"
 
 umask 077
 ts=$(date -u +%Y%m%dT%H%M%SZ)

@@ -1,6 +1,6 @@
 # ADR-0074: Spool is renamed Rulo, and what it built keeps working until 1.1
 
-Date: 2026-12-03 · Status: accepted (the operator's decisions of 2026-12-03, recorded on epic #1785 and issue #1786) · Amended: 2026-12-03; 2026-12-04 (§3.4, the egress binary keeps its path until 1.1 and the aux home is renamed outright, #1793); 2026-12-04 (§3.4, a default image falls back to the other name's when only that one is on the host, #1817); 2026-12-04 (§2, `/api/version` names the run name, #1821); 2026-12-04 (§3.4 and D3, how the wall is named and a home is moved, #1808); 2026-12-04 (D3, when the hub joins Langfuse to the new wall, #1809); 2026-12-04 (D3, what the upgrade removes of a moved loop's old state, #1831); 2026-12-05 (§3.5, the hub's other messages that name the product, #1840); 2026-12-05 (§2, the hub's text names the command it runs as, #1848); 2026-12-05 (§3.2, a checkout builds rulo and links the old names, #1802) · Relates to: ADR-0028, ADR-0048, ADR-0052, ADR-0056, ADR-0057, ADR-0061, ADR-0064, ADR-0073
+Date: 2026-12-03 · Status: accepted (the operator's decisions of 2026-12-03, recorded on epic #1785 and issue #1786) · Amended: 2026-12-03; 2026-12-04 (§3.4, the egress binary keeps its path until 1.1 and the aux home is renamed outright, #1793); 2026-12-04 (§3.4, a default image falls back to the other name's when only that one is on the host, #1817); 2026-12-04 (§2, `/api/version` names the run name, #1821); 2026-12-04 (§3.4 and D3, how the wall is named and a home is moved, #1808); 2026-12-04 (D3, when the hub joins Langfuse to the new wall, #1809); 2026-12-04 (D3, what the upgrade removes of a moved loop's old state, #1831); 2026-12-05 (§3.5, the hub's other messages that name the product, #1840); 2026-12-05 (§2, the hub's text names the command it runs as, #1848); 2026-12-05 (§3.2, a checkout builds rulo and links the old names, #1802); 2026-12-08 (§3.1, a data directory holding both databases is refused, #1885) · Relates to: ADR-0028, ADR-0048, ADR-0052, ADR-0056, ADR-0057, ADR-0061, ADR-0064, ADR-0073
 
 ## Context
 
@@ -195,6 +195,19 @@ operator's own agent).
 | Temporary dirs `spool-mcp-*`, `spool-aux-*`, `spool-login-check-*`, `spool-cli-*`, `spool-start-*`, `spool-cloud-*`, `spool-upgrade-*`, `.spool-upgrade-*`, `.spool-backup.*`, `.spool-restore.*` | bare, claude, cloud, upgrade, scripts | hub | **N**. |
 | Sealed key check `"spool hub key"` | `internal/store/sqlite/seal.go` | host (sealed in the db) | **R, for good** (D6): a database created by Rulo seals `"rulo hub key"`; one created before keeps `"spool hub key"`, and the hub accepts either, because changing an existing check fails that hub at start. |
 | HMAC label `"spool cloud connections"` | `internal/runtime/cloud/runtime.go` | host (cloud state files) | **R, for good** (D6): new cloud state uses `"rulo cloud connections"`; existing state keeps its label and is read under it, because relabeling it reads as changed connections on every cloud session. |
+
+**Amendment (2026-12-08, #1885; operator decision of 2026-12-08):** a
+data directory holding both `rulo.db` and `spool.db` is refused, not
+resolved to `rulo.db`. The hub
+won't start on it, and neither will `rulo user`. The upgrade refuses it
+before it stops anything, and so does the backup script. Each names both
+files and says to move aside the one that isn't the fleet. Either pick
+can open an empty database over the fleet: a stray `rulo.db` beside a
+v0.9 fleet's `spool.db` (what #1885's trial upgrade met), or the empty
+`spool.db` a v0.9 build makes beside a Rulo fleet's `rulo.db` after a
+downgrade. An empty fleet starts healthy, so no check would catch the
+wrong pick. A directory with one database under either name opens it, as
+the row above says.
 
 #### 3.2 Install, unit, upgrade, backup
 

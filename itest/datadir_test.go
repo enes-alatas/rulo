@@ -3,11 +3,14 @@
 package itest
 
 import (
+	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/enes-alatas/rulo/internal/datadir"
 )
@@ -140,24 +143,51 @@ func TestAHubWithBothDataDirsTakesTheNewOne(t *testing.T) {
 	}
 }
 
-// A data directory holding both databases opens the new one, and the log
-// names the old one it left, so a fleet that looks fresh has its reason on
-// record.
-func TestAHubWithBothDatabasesSaysWhichItLeft(t *testing.T) {
+// A data directory holding both databases is refused: either could be an
+// empty one beside the fleet, a stray rulo.db beside a v0.9 fleet's
+// spool.db as #1885's trial upgrade met, and an empty fleet starts
+// healthy. The hub names both files, exits before it mints a token or
+// opens either, and leaves both as they were.
+func TestAHubWithBothDatabasesRefusesToStart(t *testing.T) {
 	t.Parallel()
+	root := repoRoot(t)
 	dataDir := t.TempDir()
-	legacyDB := filepath.Join(dataDir, "spool.db")
-	if err := os.WriteFile(legacyDB, nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dataDir, datadir.DBName), nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	hub := startServer(t, dataDir)
-	for _, want := range []string{"database chosen", legacyDB + " is there too"} {
-		if !strings.Contains(hub.log(), want) {
-			t.Errorf("the hub's log never says %q:\n%s", want, hub.log())
+	for _, name := range []string{"spool.db", datadir.DBName} {
+		if err := os.WriteFile(filepath.Join(dataDir, name), nil, 0o600); err != nil {
+			t.Fatal(err)
 		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, filepath.Join(root, "bin", "rulo"),
+		"--listen", "127.0.0.1:0", "--mcp-listen", "127.0.0.1:0", "--runtime", "bare",
+		"--data-dir", dataDir, "--claude-bin", filepath.Join(root, "bin", "fakeclaude"),
+		"--langfuse-env", filepath.Join(dataDir, "no-langfuse.env"))
+	cmd.Env = append(os.Environ(), "HOME="+t.TempDir(), "CLAUDE_CONFIG_DIR="+filepath.Join(t.TempDir(), "claude-config"))
+	out, err := cmd.CombinedOutput()
+	if ctx.Err() != nil {
+		t.Fatalf("the hub kept running on a data directory holding both databases:\n%s", out)
+	}
+	if err == nil || !strings.Contains(string(out), "two hub databases") {
+		t.Fatalf("the hub exited %v; want a refusal naming both databases:\n%s", err, out)
+	}
+	if strings.Contains(string(out), "Operator token") || strings.Contains(string(out), "listening") {
+		t.Errorf("the refused hub minted a token or served:\n%s", out)
+	}
+	for _, name := range []string{"spool.db", datadir.DBName} {
+		if info, err := os.Stat(filepath.Join(dataDir, name)); err != nil || info.Size() != 0 {
+			t.Errorf("%s was touched: %v", name, err)
+		}
+	}
+	entries, err := os.ReadDir(dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, entry := range entries {
+		names = append(names, entry.Name())
+	}
+	if !slices.Equal(names, []string{datadir.DBName, "spool.db"}) {
+		t.Errorf("the refused hub wrote into the data directory: %v", names)
 	}
 }
