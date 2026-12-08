@@ -34,6 +34,9 @@ func (up *upgrader) resolveManual(ctx context.Context) (hubUnit, error) {
 	if err != nil {
 		return hubUnit{}, err
 	}
+	if err := datadir.OneDB(dataDir); err != nil {
+		return hubUnit{}, err
+	}
 	if _, err := os.Stat(datadir.DBPath(dataDir)); err != nil {
 		return hubUnit{}, fmt.Errorf("%s holds no hub database (%s): name the hub's data directory with --data-dir", dataDir, datadir.DBName)
 	}

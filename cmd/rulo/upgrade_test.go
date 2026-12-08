@@ -21,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/enes-alatas/rulo/internal/datadir"
 	"github.com/enes-alatas/rulo/internal/store/sqlite"
 )
 
@@ -484,6 +485,23 @@ func TestUpgradeRefusesADowngrade(t *testing.T) {
 	}
 	if err := up.run(context.Background()); err == nil || !strings.Contains(err.Error(), "predates") || stopped(host) {
 		t.Fatalf("a target that can't list migrations: %v, stopped %v; want a refusal before the stop", err, stopped(host))
+	}
+}
+
+// A data directory holding a database under both names is refused before
+// anything stops: the stray rulo.db #1885 found beside a fleet's spool.db
+// would have been opened in its place.
+func TestUpgradeRefusesADataDirectoryWithTwoDatabases(t *testing.T) {
+	env, up, host, _ := newUpgradeEnv(t)
+	if err := os.WriteFile(filepath.Join(env.dataDir, datadir.DBName), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	err := up.run(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "two hub databases") {
+		t.Fatalf("upgrade = %v; want a refusal naming both databases", err)
+	}
+	if stopped(host) {
+		t.Error("the hub was stopped for a data directory with two databases")
 	}
 }
 

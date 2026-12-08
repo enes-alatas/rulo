@@ -41,7 +41,10 @@ names. Until 1.1, all of these keep working:
   installed.
 - **The data directory and database.** `~/.spool` and `spool.db`, used
   wherever no `~/.rulo` or `rulo.db` exists. Nothing moves a live data
-  directory.
+  directory. A data directory holding both `spool.db` and `rulo.db` is
+  refused, by the hub, the upgrade and the backup, since either could be
+  an empty one beside the fleet: move the one that isn't your fleet
+  aside, with its `-wal` and `-shm` files.
 - **The images.** A hub run as `spool` pulls and runs `spool-workstation`
   and `spool-egress`.
 - **The backup scripts and units.** The upgrade installs the scripts as

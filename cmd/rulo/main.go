@@ -181,6 +181,12 @@ func main() {
 		// this start took is the operator's to see, not to infer.
 		log.Info("data directory chosen", "data", *dataDir, "note", defaultDirNote)
 	}
+	// Before anything in the directory is touched: with a database under
+	// both names, either pick could start an empty fleet (#1885).
+	if err := datadir.OneDB(*dataDir); err != nil {
+		log.Error("data dir", "err", err)
+		os.Exit(1)
+	}
 
 	// The SandboxRuntime seam (ADR-0004): both implementations stay wired —
 	// the runtime is a per-loop choice (ADR-0017) — and --runtime only picks
@@ -342,10 +348,6 @@ func main() {
 
 	dbPath := datadir.DBPath(*dataDir)
 	log.Info("database", "path", dbPath)
-	if old := datadir.PassedOverDB(*dataDir); old != "" {
-		log.Info("database chosen", "path", dbPath,
-			"note", old+" is there too and is not read; it holds the fleet from before the rename if this one looks new")
-	}
 	db, forgot, err := openDB(dbPath, *forgetSecrets)
 	if errors.Is(err, sqlite.ErrKeyLost) || errors.Is(err, sqlite.ErrKeyMismatch) {
 		// The secrets are sealed under a key this start doesn't have
