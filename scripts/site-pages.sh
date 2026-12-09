@@ -31,7 +31,7 @@ latest=${1:-}
 [ $# -eq 0 ] || shift
 
 base=$(sed -n 's|^baseURL: *||p' site/hugo.yaml)
-repo=${SITE_REPO_URL:-https://github.com/enes-alatas/spool}
+repo=${SITE_REPO_URL:-https://github.com/enes-alatas/rulo}
 tmp=$(mktemp -d)
 cleanup() {
 	[ ! -d "$tmp/release" ] || git worktree remove --force "$tmp/release"

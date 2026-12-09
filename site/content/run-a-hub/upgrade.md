@@ -187,7 +187,7 @@ scripts, and anything under `/usr/local/sbin` or `/home/rulo`.
    where `$BIN` is.
 2. **Read what changed.** Note the running build with `"$BIN" --version`.
    Read every release's notes between that build and the target on the
-   [releases page](https://github.com/enes-alatas/spool/releases). Then check
+   [releases page](https://github.com/enes-alatas/rulo/releases). Then check
    [Release-specific steps](../../reference/release-steps/) for anything
    between your version and the target.
 3. **Keep the build you are leaving**, so a rollback needs no download:
@@ -201,11 +201,12 @@ scripts, and anything under `/usr/local/sbin` or `/home/rulo`.
 
 ```bash
 v=vX.Y.Z; p=linux_amd64                      # the target tag; linux_arm64 on ARM
-base=https://github.com/enes-alatas/spool/releases/download/$v
+base=https://github.com/enes-alatas/rulo/releases/download/$v
 dl=$(mktemp -d) && cd "$dl"                  # private to you: nothing swaps the file after the check
 curl -fsSLO "$base/rulo_${v}_${p}.tar.gz" -O "$base/SHA256SUMS"
 sha256sum -c --ignore-missing SHA256SUMS     # the file is the release's
-gh attestation verify "rulo_${v}_${p}.tar.gz" --repo enes-alatas/spool   # optional: the release workflow built it
+gh attestation verify "rulo_${v}_${p}.tar.gz" --repo enes-alatas/rulo    # optional: the release workflow built it;
+                                             # v0.10.0 and older: --repo enes-alatas/spool
 tar -xzf "rulo_${v}_${p}.tar.gz"
 for s in rulo-backup.sh rulo-restore.sh; do  # refresh the installed scripts first
   sudo install -m 755 "rulo_${v}_${p}/scripts/$s" "/usr/local/sbin/$s"

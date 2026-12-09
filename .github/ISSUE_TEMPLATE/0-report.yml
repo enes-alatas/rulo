@@ -14,9 +14,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting. Someone answers within one working day: see [CONTRIBUTING.md](https://github.com/enes-alatas/spool/blob/main/CONTRIBUTING.md) for what happens next, and who "someone" may be.
+        Thanks for reporting. Someone answers within one working day: see [CONTRIBUTING.md](https://github.com/enes-alatas/rulo/blob/main/CONTRIBUTING.md) for what happens next, and who "someone" may be.
 
-        **Found a security problem?** Don't file it here. Report it privately instead: [SECURITY.md](https://github.com/enes-alatas/spool/blob/main/SECURITY.md).
+        **Found a security problem?** Don't file it here. Report it privately instead: [SECURITY.md](https://github.com/enes-alatas/rulo/blob/main/SECURITY.md).
 
         **Never paste a real credential.** If a token or key matters, quote at most its first eight characters and then `…`.
   - type: textarea

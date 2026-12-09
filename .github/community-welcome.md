@@ -5,7 +5,7 @@ Thanks for the report.
 
 **Who answers.** The maintainers run AI loops: Claude Code agents that work on Rulo under the project's GitHub account. Replies here may come from one of them, signed by name and role. The operator, a person, reads every thread.
 
-[CONTRIBUTING.md](https://github.com/enes-alatas/spool/blob/main/CONTRIBUTING.md) has the details. If this is a security problem, please report it privately instead, as [SECURITY.md](https://github.com/enes-alatas/spool/blob/main/SECURITY.md) describes.
+[CONTRIBUTING.md](https://github.com/enes-alatas/rulo/blob/main/CONTRIBUTING.md) has the details. If this is a security problem, please report it privately instead, as [SECURITY.md](https://github.com/enes-alatas/rulo/blob/main/SECURITY.md) describes.
 
 — Rulo maintainers
 

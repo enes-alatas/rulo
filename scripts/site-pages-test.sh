@@ -48,7 +48,7 @@ pages() {
 }
 
 banner='which is not released yet'
-gh=https://github.com/enes-alatas/spool/tree
+gh=https://github.com/enes-alatas/rulo/tree
 
 pages none
 has 'none: the root carries the banner' "$work/none/index.html" "$banner"

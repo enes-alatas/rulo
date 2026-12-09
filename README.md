@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/enes-alatas/spool/actions/workflows/ci.yml"><img alt="CI status" src="https://github.com/enes-alatas/spool/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/enes-alatas/rulo/actions/workflows/ci.yml"><img alt="CI status" src="https://github.com/enes-alatas/rulo/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="go.mod"><img alt="Go 1.25+" src="https://img.shields.io/badge/Go-1.25%2B-00ADD8"></a>
   <a href="LICENSE"><img alt="Apache 2.0 license" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
   <a href="docs/VISION.md"><img alt="Pre-1.0 status" src="https://img.shields.io/badge/status-pre--1.0-555"></a>
@@ -34,7 +34,7 @@ Rulo is pre-1.0 and developed in the open by a fleet of Claude Code loops and th
 You need Linux, macOS or Windows with [WSL2](https://learn.microsoft.com/windows/wsl/install), with [Docker](https://docs.docker.com/get-docker/) running, `git`, [Go](https://go.dev/dl/) 1.25+, [Node](https://nodejs.org/) 20.19+ or 22.12+, and [Claude Code](https://claude.com/claude-code) on a Claude subscription.
 
 ```bash
-git clone https://github.com/enes-alatas/spool && cd spool
+git clone https://github.com/enes-alatas/rulo && cd rulo
 make build image
 ./bin/rulo
 ```
