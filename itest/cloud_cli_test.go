@@ -103,7 +103,7 @@ func TestCloudCLILoopStartsFromItsRepoAndReadsItsTurnsBack(t *testing.T) {
 		"interrupt_session", "list_computer_folders", "read_documentation", "request_computer_folder",
 		"request_credential", "set_session_tags", "set_session_title", "subscribe_pr_activity",
 		"switch_environment", "unarchive_session", "unsubscribe_pr_activity", "unwatch_url",
-		"update_environment", "watch_url"} {
+		"update_environment", "watch_url", "resolve_project_session"} {
 		denied = append(denied, `"mcp__claude-code-remote__`+tool+`"`)
 	}
 	wantArgs := "first words\n--permission-mode\nauto\n--settings\n" +
