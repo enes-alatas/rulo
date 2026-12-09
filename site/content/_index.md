@@ -21,7 +21,7 @@ cascade:
   let them coordinate, and stay involved through chat.
 {{< /hextra/hero-subtitle >}}
 
-{{< actions primary="Start" primaryLink="start/" secondary="GitHub" secondaryLink="https://github.com/enes-alatas/spool" secondaryIcon="github" >}}
+{{< actions primary="Start" primaryLink="start/" secondary="GitHub" secondaryLink="https://github.com/enes-alatas/rulo" secondaryIcon="github" >}}
 
 {{< cards >}}
   {{< card link="start/" title="Start" subtitle="From nothing to a loop you can talk to." >}}

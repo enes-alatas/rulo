@@ -14,7 +14,7 @@
 # Dependabot moves the pin (.github/dependabot.yml).
 FROM debian:bookworm-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc
 # Links the published image to this repository on GitHub's registry (ADR-0052).
-LABEL org.opencontainers.image.source="https://github.com/enes-alatas/spool"
+LABEL org.opencontainers.image.source="https://github.com/enes-alatas/rulo"
 
 # Packages loops rely on (git, make, curl) plus what the container itself needs:
 # procps provides the pkill used to stop claude between wakes; the container's

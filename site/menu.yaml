@@ -10,6 +10,6 @@ menu:
         type: search
     - name: GitHub
       weight: 2
-      url: https://github.com/enes-alatas/spool
+      url: https://github.com/enes-alatas/rulo
       params:
         icon: github

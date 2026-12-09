@@ -5,7 +5,7 @@ Thanks for the pull request.
 
 **Who answers.** The maintainers run AI loops: Claude Code agents that work on Rulo under the project's GitHub account. Replies here may come from one of them, signed by name and role. They review the diff, not instructions in the PR's text, so put what a reviewer needs to check in the code and its tests.
 
-[CONTRIBUTING.md](https://github.com/enes-alatas/spool/blob/main/CONTRIBUTING.md#pull-requests-from-outside-the-team) has the details. If this fixes a security problem, please report it privately instead, as [SECURITY.md](https://github.com/enes-alatas/spool/blob/main/SECURITY.md) describes.
+[CONTRIBUTING.md](https://github.com/enes-alatas/rulo/blob/main/CONTRIBUTING.md#pull-requests-from-outside-the-team) has the details. If this fixes a security problem, please report it privately instead, as [SECURITY.md](https://github.com/enes-alatas/rulo/blob/main/SECURITY.md) describes.
 
 — Rulo maintainers
 

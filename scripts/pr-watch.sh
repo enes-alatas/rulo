@@ -38,13 +38,13 @@
 #
 # A reviewer puts PR_WATCH_MERGE_ASK=1 before `bash` in that command.
 #
-# PR_WATCH_REPO is the repo (default enes-alatas/spool); PR_WATCH_NOTES the
+# PR_WATCH_REPO is the repo (default enes-alatas/rulo); PR_WATCH_NOTES the
 # annotations shown per failed job (default 3); PR_WATCH_NOW the time, in
 # Unix seconds, for tests.
 set -uo pipefail
 
 clone=${1:-.}
-repo=${PR_WATCH_REPO:-enes-alatas/spool}
+repo=${PR_WATCH_REPO:-enes-alatas/rulo}
 notes=${PR_WATCH_NOTES:-3}
 ask_after=${PR_WATCH_ASK_AFTER:-7200}
 ask_every=${PR_WATCH_ASK_EVERY:-21600}

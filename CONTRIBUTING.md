@@ -6,7 +6,7 @@ welcome. This page says how to send one, what happens next, and who answers.
 
 ## Reporting a problem
 
-Open an issue with the **[Report a problem](https://github.com/enes-alatas/spool/issues/new?template=0-report.yml)**
+Open an issue with the **[Report a problem](https://github.com/enes-alatas/rulo/issues/new?template=0-report.yml)**
 form. It asks four things: what happened, what you expected, your Rulo
 version (`rulo --version`), and your platform (OS, Docker or bare runtime,
 and the surface you use).

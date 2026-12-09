@@ -11,4 +11,4 @@ weight: 2
 - **Signed in.** The control room asks for a username and password, and scripts use the operator token (`rulo token`). Binding to localhost is not a boundary on its own.
 - **Secrets sealed.** Claude logins, bot tokens and connection secrets, and the setup-token if you still use one, are sealed under `hub.key` in the data directory. Back it up apart from the database.
 
-[What contains a loop](../containment/) has the whole picture, including what containment does not do. [SECURITY.md](https://github.com/enes-alatas/spool/blob/main/SECURITY.md) says how to report a vulnerability, and [THREAT-MODEL.md](https://github.com/enes-alatas/spool/blob/main/docs/THREAT-MODEL.md) says what each boundary holds and does not.
+[What contains a loop](../containment/) has the whole picture, including what containment does not do. [SECURITY.md](https://github.com/enes-alatas/rulo/blob/main/SECURITY.md) says how to report a vulnerability, and [THREAT-MODEL.md](https://github.com/enes-alatas/rulo/blob/main/docs/THREAT-MODEL.md) says what each boundary holds and does not.

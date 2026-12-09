@@ -5,4 +5,4 @@ To keep it open, push the changes or reply here on this PR. Either one removes t
 
 — Rulo maintainers
 
-<sub>Posted automatically by the <code>community-stale</code> workflow (.github/workflows/community-stale.yml). The rule is in <a href="https://github.com/enes-alatas/spool/blob/main/CONTRIBUTING.md#pull-requests-from-outside-the-team">CONTRIBUTING.md</a>.</sub>
+<sub>Posted automatically by the <code>community-stale</code> workflow (.github/workflows/community-stale.yml). The rule is in <a href="https://github.com/enes-alatas/rulo/blob/main/CONTRIBUTING.md#pull-requests-from-outside-the-team">CONTRIBUTING.md</a>.</sub>

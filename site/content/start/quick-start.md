@@ -9,7 +9,7 @@ You need Linux, macOS or Windows with [WSL2](https://learn.microsoft.com/windows
 1. **Get Rulo and build it.**
 
    ```bash
-   git clone https://github.com/enes-alatas/spool && cd spool
+   git clone https://github.com/enes-alatas/rulo && cd rulo
    make build image
    ```
 
