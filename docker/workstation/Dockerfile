@@ -12,7 +12,7 @@
 # The base is pinned by its multi-arch index digest, so a release's image is
 # built from a known base rather than whatever the tag points to that day.
 # Dependabot moves the pin (.github/dependabot.yml).
-FROM debian:bookworm-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 # Links the published image to this repository on GitHub's registry (ADR-0052).
 LABEL org.opencontainers.image.source="https://github.com/enes-alatas/rulo"
 
