@@ -100,9 +100,11 @@ func (scheduler *Scheduler) Poke() {
 	}
 }
 
-// ScheduleAfterTurn sets the next tick after a completed turn: trailer wins
-// (clamped), otherwise the loop's interval. Publishes a schedule bus item.
-func (scheduler *Scheduler) ScheduleAfterTurn(loopRecord *store.Loop, trailer time.Duration, hasTrailer bool) {
+// ScheduleAfterTurn sets the next tick after a completed turn: a set wakeAt
+// wins as it is, a clock-time ask the actor resolved, which the loop's
+// longest wake does not bound (#1897); then the trailer, clamped; otherwise
+// the loop's interval. Publishes a schedule bus item.
+func (scheduler *Scheduler) ScheduleAfterTurn(loopRecord *store.Loop, trailer time.Duration, hasTrailer bool, wakeAt time.Time) {
 	delay := time.Duration(loopRecord.TickIntervalSec) * time.Second
 	if hasTrailer {
 		min := time.Duration(loopRecord.MinWakeSec) * time.Second
@@ -110,6 +112,9 @@ func (scheduler *Scheduler) ScheduleAfterTurn(loopRecord *store.Loop, trailer ti
 		delay = clamp(trailer, min, max)
 	}
 	at := time.Now().Add(delay).UnixMilli()
+	if !wakeAt.IsZero() {
+		at = wakeAt.UnixMilli()
+	}
 	if err := scheduler.store.Schedule().Set(context.Background(), loopRecord.ID, at); err != nil {
 		scheduler.log.Error("schedule set", "err", err)
 		return

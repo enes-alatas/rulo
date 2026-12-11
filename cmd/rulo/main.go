@@ -20,6 +20,9 @@ import (
 	"sync"
 	"syscall"
 	"time"
+	// a loop names any zone in a clock-time next-wake, and a host may have
+	// no zone files: Go's own copy is the fallback (#1897)
+	_ "time/tzdata"
 
 	"github.com/enes-alatas/rulo/internal/attach"
 	"github.com/enes-alatas/rulo/internal/bus"
@@ -588,8 +591,8 @@ func main() {
 		SendsThisTurn: func(loopID string) []string {
 			return router.TurnSends(loopID)
 		},
-		OnTurnDone: func(loopRecord *store.Loop, trailer time.Duration, has bool) {
-			scheduler.ScheduleAfterTurn(loopRecord, trailer, has)
+		OnTurnDone: func(loopRecord *store.Loop, wake loop.NextWake) {
+			scheduler.ScheduleAfterTurn(loopRecord, wake.After, wake.Asked, wake.At)
 		},
 		ClaudeToken: func(ctx context.Context, login string) (string, error) {
 			return loop.ClaudeTokenFor(ctx, rdb, login)

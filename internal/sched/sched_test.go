@@ -71,3 +71,47 @@ func TestATickAskedForOnceTheSchedulerRunsFiresAtOnce(t *testing.T) {
 		t.Error("a tick asked for once the scheduler runs did not fire within 5s")
 	}
 }
+
+// A turn's clock-time ask, resolved by the actor, is set as it is, past
+// the loop's longest wake; a duration is still clamped to the range, and
+// no trailer is the interval (#1897).
+func TestScheduleAfterTurnTakesAClockTimeAsItIs(t *testing.T) {
+	db, err := sqlite.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	ctx := context.Background()
+	loopRecord := store.Loop{
+		ID: "pacer", Name: "pacer", Mission: "m", Status: store.StatusActive,
+		WorkspaceMode: store.WorkspaceNone, Pacing: store.PacingSelf, Runtime: store.RuntimeBare,
+		TickIntervalSec: 1800, MinWakeSec: 300, MaxWakeSec: 14400, CreatedAt: 1, UpdatedAt: 1,
+	}
+	if err := db.Loops().Create(ctx, &loopRecord); err != nil {
+		t.Fatal(err)
+	}
+	scheduler := New(db, bus.New(), tickCounter{ticked: make(chan string, 1)}, nil)
+	nextIn := func() time.Duration {
+		t.Helper()
+		entry, err := db.Schedule().Get(ctx, "pacer")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return time.Until(time.UnixMilli(entry.NextTickAt))
+	}
+	near := func(got, want time.Duration) bool { return got > want-time.Minute && got <= want }
+
+	tenHours := time.Now().Add(10 * time.Hour)
+	scheduler.ScheduleAfterTurn(&loopRecord, 0, true, tenHours)
+	if got := nextIn(); !near(got, 10*time.Hour) {
+		t.Errorf("a clock-time ask 10h out set the next wake %s out", got)
+	}
+	scheduler.ScheduleAfterTurn(&loopRecord, 10*time.Hour, true, time.Time{})
+	if got := nextIn(); !near(got, 4*time.Hour) {
+		t.Errorf("a 10h duration set the next wake %s out, want the longest wake, 4h", got)
+	}
+	scheduler.ScheduleAfterTurn(&loopRecord, 0, false, time.Time{})
+	if got := nextIn(); !near(got, 30*time.Minute) {
+		t.Errorf("no trailer set the next wake %s out, want the interval, 30m", got)
+	}
+}

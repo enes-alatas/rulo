@@ -499,13 +499,13 @@ func SystemPrompt(loopRecord *store.Loop, cat Catalog, rules []*store.FleetRule,
   Pick the time your mission actually needs: short when something is in motion,
   long when the situation is quiet. If you ever omit the trailer you will be
   woken after %s as a fallback.
-
-`, dur(loopRecord.MinWakeSec), dur(loopRecord.MaxWakeSec), dur(loopRecord.TickIntervalSec))
+%s
+`, dur(loopRecord.MinWakeSec), dur(loopRecord.MaxWakeSec), dur(loopRecord.TickIntervalSec), clockTrailer(loopRecord))
 	} else {
 		fmt.Fprintf(&text, `- To control when you next wake, end your reply with a trailer on its own
   line: [next-wake: 45m]  (range %s–%s; omit to use the default interval of %s).
-
-`, dur(loopRecord.MinWakeSec), dur(loopRecord.MaxWakeSec), dur(loopRecord.TickIntervalSec))
+%s
+`, dur(loopRecord.MinWakeSec), dur(loopRecord.MaxWakeSec), dur(loopRecord.TickIntervalSec), clockTrailer(loopRecord))
 	}
 	fmt.Fprintf(&text, `- Say what you are working on with a second trailer line beside it:
   [doing: reviewing PR #456]  (at most %d characters). It shows on your row
@@ -1013,6 +1013,53 @@ func pollBallot(poll *store.Poll) string {
 	return strings.Join(lines, "\n")
 }
 
+// clockTrailer tells a loop the next-wake trailer's clock-time form and
+// the hub's own time zone, which a time without one means (#1897).
+func clockTrailer(loopRecord *store.Loop) string {
+	return fmt.Sprintf(`  To wake at a time of day instead, give the time and a time zone:
+  [next-wake: 07:00 Europe/Berlin] wakes you the next time it is 07:00
+  there, up to a day ahead and never sooner than %s. A time with no zone,
+  [next-wake: 07:00], is in the hub's time zone, %s.
+`, dur(loopRecord.MinWakeSec), HubZoneName())
+}
+
+// WakeProblemEnvelope tells a loop, at its next wake, that the clock-time
+// ask its last turn ended with was not woken as written: what was wrong,
+// and what the hub used instead, so the loop is never left to guess why
+// it woke when it did (#1897).
+func WakeProblemEnvelope(now time.Time, problem WakeProblem) Envelope {
+	zone := problem.Zone
+	if zone == "" {
+		zone = HubZoneName()
+	}
+	asked := "You ended your last turn with [next-wake: " + problem.Asked + "]"
+	interval := fmt.Sprintf("so the hub set your next wake to your default interval, %s after that turn, instead.",
+		durOf(problem.Interval))
+	used := ""
+	if !problem.Used.IsZero() {
+		used = fmt.Sprintf("%s %s (%s)", problem.Used.Format("2006-01-02 15:04"), zone,
+			problem.Used.UTC().Format("15:04 UTC"))
+	}
+	// One line each: the words around the ask vary too much in length to
+	// wrap by hand.
+	var body string
+	switch problem.Reason {
+	case WakeUnknownZone:
+		body = fmt.Sprintf("%s, but the hub knows no time zone called %q, %s\n"+
+			"Name a zone from the tz database, such as Europe/Berlin, or leave the zone out for the hub's own, %s.",
+			asked, problem.Zone, interval, HubZoneName())
+	case WakeNoSuchTime:
+		body = fmt.Sprintf("%s, which is no time of day, %s\nA time of day runs from 00:00 to 23:59.", asked, interval)
+	case WakeSkippedTime:
+		body = fmt.Sprintf("%s, but the clocks in %s skip that time on that day, so the hub set your next wake to %s instead.",
+			asked, zone, used)
+	default: // WakeTooSoon
+		body = fmt.Sprintf("%s, which was nearer than your shortest wake, %s, so the hub set your next wake to %s instead.",
+			asked, durOf(problem.Shortest), used)
+	}
+	return Envelope{Trigger: store.TriggerTick, Text: header(now, "your next-wake") + "\n\n" + body}
+}
+
 // TickEnvelope formats a scheduler tick. It reminds the loop of both
 // trailers, next-wake and doing, because the tick is what a loop reads
 // every wake, long after the system prompt that explains them (#1514).
@@ -1022,15 +1069,16 @@ func TickEnvelope(now time.Time, loopRecord *store.Loop) Envelope {
 		head := fmt.Sprintf("[tick · %s · self-paced]", ts)
 		body := fmt.Sprintf(`Continue working toward your mission. If nothing needs doing right now, reply
 with a one-line status note. Remember: you schedule yourself — end your reply
-with [next-wake: ...] (allowed range: %s–%s), and a [doing: ...] line
-saying what you are working on.`, dur(loopRecord.MinWakeSec), dur(loopRecord.MaxWakeSec))
+with [next-wake: ...] (allowed range: %s–%s, or a time of day such as
+07:00 Europe/Berlin), and a [doing: ...] line saying what you are working on.`, dur(loopRecord.MinWakeSec), dur(loopRecord.MaxWakeSec))
 		return Envelope{Trigger: store.TriggerTick, Text: head + "\n\n" + body}
 	}
 	head := fmt.Sprintf("[tick · %s · interval %s]", ts, dur(loopRecord.TickIntervalSec))
 	body := fmt.Sprintf(`Continue working toward your mission. If nothing needs doing right now, reply
 with a one-line status note. You may schedule your next wake by ending your
-reply with a trailer like [next-wake: 45m] (allowed range: %s–%s), and a
-[doing: ...] line saying what you are working on.`, dur(loopRecord.MinWakeSec), dur(loopRecord.MaxWakeSec))
+reply with a trailer like [next-wake: 45m] (allowed range: %s–%s, or a
+time of day such as 07:00 Europe/Berlin), and a [doing: ...] line saying
+what you are working on.`, dur(loopRecord.MinWakeSec), dur(loopRecord.MaxWakeSec))
 	return Envelope{Trigger: store.TriggerTick, Text: head + "\n\n" + body}
 }
 
