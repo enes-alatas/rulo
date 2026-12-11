@@ -279,6 +279,16 @@ jobs:
         id: claude_code
         run: echo "version=$(tr -d '[:space:]' < docker/workstation/claude-code.version)" >> "$GITHUB_OUTPUT"
 
+      # The notes' Images section as a tag would write it (#1902), in the
+      # run's summary: a dry run publishes nothing, so this is where a
+      # candidate's notes are read before the tag. Its digests are
+      # placeholders, since a dry run pushes no images.
+      - name: the notes' images section
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          CLAUDE_CODE: ${{ steps.claude_code.outputs.version }}
+        run: scripts/release-notes-images.sh >> "$GITHUB_STEP_SUMMARY"
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release
@@ -297,6 +307,14 @@ jobs:
       id-token: write # the attestations' signing identity
       attestations: write
     steps:
+      # Only the script that writes the notes' Images section, from the
+      # tag's own commit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts/release-notes-images.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release
@@ -327,8 +345,8 @@ jobs:
           notes=$(gh release view "$GITHUB_REF_NAME" --json body --jq .body)
           case $notes in
           *"## Images"*) ;;
-          *) printf '%s\n\n## Images\n\n`spool images` prints how to fetch them. By digest:\n\n- `%s`\n- `%s`\n\nThe same images under the new name:\n\n- `%s`\n- `%s`\n\nThe workstation image runs Claude Code %s.\n' \
-               "$notes" "$WORKSTATION" "$EGRESS" "$RULO_WORKSTATION" "$RULO_EGRESS" "$CLAUDE_CODE" | gh release edit "$GITHUB_REF_NAME" --notes-file - ;;
+          *) section=$(scripts/release-notes-images.sh)
+             printf '%s\n\n%s\n' "$notes" "$section" | gh release edit "$GITHUB_REF_NAME" --notes-file - ;;
           esac
 
   # The docs site's From a release path on a fresh runner (#770): no Go,
