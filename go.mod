@@ -2,7 +2,7 @@ module github.com/enes-alatas/rulo
 
 go 1.25.0
 
-toolchain go1.26.11
+toolchain go1.26.12
 
 // Hub listeners take plain TCP, not the MPTCP Go has defaulted to since 1.24
 // (ADR-0062).
