@@ -1140,7 +1140,8 @@ func TestTheCatalogNamesTheLoopsTeam(t *testing.T) {
 var fleetChannel = Channel{Name: "fleet"}
 
 // A tick reminds a loop of both its trailers, in either pacing's wording
-// (#1514): the next wake, and the doing line beside it.
+// (#1514): the next wake, in both its forms (#1897), and the doing line
+// beside it.
 func TestTickNamesBothTrailers(t *testing.T) {
 	now := time.Date(2026, 11, 11, 17, 0, 0, 0, time.UTC)
 	for _, pacing := range []string{store.PacingSelf, store.PacingFixed} {
@@ -1149,11 +1150,71 @@ func TestTickNamesBothTrailers(t *testing.T) {
 			if env.Trigger != store.TriggerTick {
 				t.Errorf("trigger = %q, want %q", env.Trigger, store.TriggerTick)
 			}
-			for _, want := range []string{"[tick · 2026-11-11 17:00 UTC", "[next-wake: ", "(allowed range: 5m–4h)", "[doing: ...]", "what you are working on"} {
+			for _, want := range []string{"[tick · 2026-11-11 17:00 UTC", "[next-wake: ", "(allowed range: 5m–4h, or a", "07:00 Europe/Berlin)", "[doing: ...]", "what you are working on"} {
 				if !strings.Contains(env.Text, want) {
 					t.Errorf("tick lacks %q:\n%s", want, env.Text)
 				}
 			}
 		})
+	}
+}
+
+// The system prompt tells a loop the clock-time form of its next-wake, in
+// either pacing, with the shortest wake that still holds and the hub's own
+// zone, which a time with no zone means (#1897).
+func TestSystemPromptTellsTheClockTimeForm(t *testing.T) {
+	for _, pacing := range []string{store.PacingSelf, store.PacingFixed} {
+		t.Run(pacing, func(t *testing.T) {
+			prompt := SystemPrompt(&store.Loop{Name: "alpha", Pacing: pacing, MinWakeSec: 300, MaxWakeSec: 14400, TickIntervalSec: 1800},
+				Catalog{}, nil, testVersion)
+			for _, want := range []string{
+				"[next-wake: 07:00 Europe/Berlin] wakes you the next time it is 07:00",
+				"up to a day ahead and never sooner than 5m.",
+				"[next-wake: 07:00], is in the hub's time zone, " + HubZoneName() + ".",
+			} {
+				if !strings.Contains(prompt, want) {
+					t.Errorf("prompt lacks %q", want)
+				}
+			}
+			if strings.Contains(prompt, ".\n\n  To wake at") || !strings.Contains(prompt, ".\n  To wake at a time of day") {
+				t.Errorf("the clock-time lines do not follow the duration's in the same item")
+			}
+		})
+	}
+}
+
+// A clock-time ask the hub did not wake as written is told at the next
+// wake: what was asked, what was wrong, and what the hub used (#1897).
+func TestWakeProblemEnvelope(t *testing.T) {
+	berlin, err := time.LoadLocation("Europe/Berlin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2027, 3, 27, 21, 10, 0, 0, time.UTC)
+	cases := []struct {
+		problem WakeProblem
+		wants   []string
+	}{
+		{WakeProblem{Asked: "07:00 Mars/Olympus", Reason: WakeUnknownZone, Zone: "Mars/Olympus", Interval: 30 * time.Minute},
+			[]string{"[next-wake: 07:00 Mars/Olympus]", `no time zone called "Mars/Olympus"`, "your default interval, 30m after that turn", "such as Europe/Berlin"}},
+		{WakeProblem{Asked: "25:00", Reason: WakeNoSuchTime, Interval: 30 * time.Minute},
+			[]string{"[next-wake: 25:00]", "no time of day", "your default interval, 30m after that turn", "00:00 to 23:59"}},
+		{WakeProblem{Asked: "02:30 Europe/Berlin", Reason: WakeSkippedTime, Zone: "Europe/Berlin",
+			Used: time.Date(2027, 3, 28, 3, 30, 0, 0, berlin)},
+			[]string{"the clocks in Europe/Berlin skip that", "2027-03-28 03:30 Europe/Berlin (01:30 UTC)"}},
+		{WakeProblem{Asked: "21:12", Reason: WakeTooSoon, Shortest: 5 * time.Minute,
+			Used: time.Date(2027, 3, 27, 21, 15, 0, 0, time.UTC)},
+			[]string{"[next-wake: 21:12]", "shortest wake, 5m", "2027-03-27 21:15 " + HubZoneName() + " (21:15 UTC)"}},
+	}
+	for _, testCase := range cases {
+		env := WakeProblemEnvelope(now, testCase.problem)
+		if env.Trigger != store.TriggerTick || !strings.HasPrefix(env.Text, "[your next-wake · 2027-03-27 21:10 UTC]\n\n") {
+			t.Errorf("%s: envelope %+v", testCase.problem.Reason, env)
+		}
+		for _, want := range testCase.wants {
+			if !strings.Contains(env.Text, want) {
+				t.Errorf("%s lacks %q:\n%s", testCase.problem.Reason, want, env.Text)
+			}
+		}
 	}
 }

@@ -165,8 +165,9 @@ type Deps struct {
 	// so it can identify the lost turn's sends and not repeat them
 	// (ADR-0026).
 	SendsThisTurn func(loopID string) []string
-	// OnTurnDone reschedules the loop's next tick after any completed turn.
-	OnTurnDone func(loopRecord *store.Loop, trailer time.Duration, hasTrailer bool)
+	// OnTurnDone reschedules the loop's next tick after any completed turn,
+	// from what its next-wake trailer asked for.
+	OnTurnDone func(loopRecord *store.Loop, wake NextWake)
 	// ClaudeToken returns the token of the Claude login called login, ""
 	// for the default: the default's access token, else the stored
 	// setup-token, and another login's access token; "" while it has none
@@ -419,6 +420,12 @@ type Actor struct {
 	pollNote     *Envelope
 	pollVoteIDs  []int64
 	pollCloseIDs []int64
+	// The news that the last turn's clock-time ask was not woken as
+	// written, which the next turn tells the loop, and whether a turn has
+	// carried it: spent when that turn completes (#1897). Held in memory
+	// only, so a hub restart before the next wake loses it.
+	wakeNote        *Envelope
+	wakeNoteCarried bool
 
 	powering bool // a power verb is running; nothing may spawn a process under it
 	// wasCapped is whether a cap held when the actor last looked, so a "cap"
@@ -1655,6 +1662,18 @@ func (actor *Actor) sendBatch(batch []Envelope) {
 			at++
 		}
 		batch = slices.Insert(batch, at, *actor.pollNote)
+	}
+	if actor.wakeNote != nil && !actor.handoffTurn {
+		// after the other news and before the work: how the loop's own
+		// last ask was taken, so it can ask again at the end of this turn
+		at := 0
+		for _, note := range []*Envelope{actor.sendFailure, actor.reactionNote, actor.pollNote} {
+			if note != nil {
+				at++
+			}
+		}
+		batch = slices.Insert(batch, at, *actor.wakeNote)
+		actor.wakeNoteCarried = true
 	}
 
 	texts := make([]string, 0, len(batch))
@@ -3572,15 +3591,26 @@ func (actor *Actor) recordTurnEnd(turn *store.Turn, res *claude.ResultInfo, logi
 	// to say something sends it explicitly. Only the trailers are read
 	// (the handoff turn's reply is a note to the loop's successor and
 	// is not even that).
-	var trailer time.Duration
-	var hasTrailer bool
+	if actor.wakeNoteCarried {
+		// spent on this turn, before this turn's own ask can owe another
+		actor.wakeNote, actor.wakeNoteCarried = nil, false
+	}
+	var wake NextWake
 	if !res.IsError && !actor.handoffTurn {
-		trailer, hasTrailer = ParseTrailer(res.ResultText)
+		ask, asked := ParseTrailer(res.ResultText)
+		var problem *WakeProblem
+		ended := time.Now()
+		wake, problem = ResolveWake(ask, asked, ended, time.Local,
+			time.Duration(actor.loop.MinWakeSec)*time.Second, time.Duration(actor.loop.TickIntervalSec)*time.Second)
+		if problem != nil {
+			note := WakeProblemEnvelope(ended, *problem)
+			actor.wakeNote = &note
+		}
 		if doing, set := ParseDoing(res.ResultText); set {
 			actor.setDoing(doing)
 		}
 	}
 	if actor.deps.OnTurnDone != nil && !actor.handoffTurn {
-		actor.deps.OnTurnDone(&actor.loop, trailer, hasTrailer)
+		actor.deps.OnTurnDone(&actor.loop, wake)
 	}
 }

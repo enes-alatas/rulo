@@ -7,26 +7,55 @@ import (
 	"time"
 )
 
-var trailerRe = regexp.MustCompile(`(?i)\[next-wake:\s*(\d+)\s*(s|m|min|h|hr)\s*\]`)
+// trailerRe is the next-wake trailer in either form: a duration,
+// [next-wake: 45m], or a clock time with an optional zone,
+// [next-wake: 07:00 Europe/Berlin] (#1897).
+var trailerRe = regexp.MustCompile(`(?i)\[next-wake:\s*(?:(\d+)\s*(s|m|min|h|hr)|(\d{1,2}):(\d{2})(?:\s+([^\s\]]+))?)\s*\]`)
 
-// ParseTrailer scans the last few lines of a reply for a [next-wake: 45m]
-// trailer. Returns the requested duration and whether one was found.
-func ParseTrailer(text string) (time.Duration, bool) {
+// WakeAsk is what a next-wake trailer asks for: After for the duration
+// form, or Clock for the clock-time form.
+type WakeAsk struct {
+	After time.Duration
+	Clock *ClockAsk
+}
+
+// ClockAsk is a clock-time ask as written. Hour and Minute are not
+// checked here, so 25:00 reaches ResolveWake and is told to the loop
+// rather than read as no trailer; Zone is "" for the hub's own zone.
+type ClockAsk struct {
+	Text         string
+	Hour, Minute int
+	Zone         string
+}
+
+// ParseTrailer scans the last few lines of a reply for a next-wake
+// trailer, [next-wake: 45m] or [next-wake: 07:00 Europe/Berlin]. Returns
+// what it asks for and whether one was found; the first counts.
+func ParseTrailer(text string) (WakeAsk, bool) {
 	match := trailerRe.FindStringSubmatch(replyTail(text))
 	if match == nil {
-		return 0, false
+		return WakeAsk{}, false
+	}
+	if match[1] == "" {
+		hour, _ := strconv.Atoi(match[3])
+		minute, _ := strconv.Atoi(match[4])
+		text := match[3] + ":" + match[4]
+		if match[5] != "" {
+			text += " " + match[5]
+		}
+		return WakeAsk{Clock: &ClockAsk{Text: text, Hour: hour, Minute: minute, Zone: match[5]}}, true
 	}
 	amount, err := strconv.Atoi(match[1])
 	if err != nil {
-		return 0, false
+		return WakeAsk{}, false
 	}
 	switch strings.ToLower(match[2]) {
 	case "s":
-		return time.Duration(amount) * time.Second, true
+		return WakeAsk{After: time.Duration(amount) * time.Second}, true
 	case "m", "min":
-		return time.Duration(amount) * time.Minute, true
+		return WakeAsk{After: time.Duration(amount) * time.Minute}, true
 	default: // h, hr
-		return time.Duration(amount) * time.Hour, true
+		return WakeAsk{After: time.Duration(amount) * time.Hour}, true
 	}
 }
 

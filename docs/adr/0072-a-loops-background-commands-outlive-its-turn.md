@@ -1,6 +1,6 @@
 # ADR-0072: A loop's background commands outlive its turn
 
-Date: 2026-11-20 · Status: accepted (the operator chose the engine fix over a prompt-only one on 2026-11-20, accepted the 4-hour hold and a cap ending held commands the same day, and counted the hold from the hub's last turn after a security read; recorded on #1709) · Relates to: ADR-0022, ADR-0026, ADR-0047
+Date: 2026-11-20 · Status: accepted (the operator chose the engine fix over a prompt-only one on 2026-11-20, accepted the 4-hour hold and a cap ending held commands the same day, and counted the hold from the hub's last turn after a security read; recorded on #1709) · Relates to: ADR-0022, ADR-0026, ADR-0047 · Amended: 2026-12-11 (a time-of-day ask can wake a loop past 4 hours, #1897)
 
 ## Context
 
@@ -118,3 +118,12 @@ timeout for them, and had no turn row for one the CLI started itself.
 - A turn the CLI starts itself is a new trigger, `background`. The
   control room's timeline shows the turn's reply, but not yet what woke
   it: the stored task notification is drawn by the web half, #1710.
+
+**Amendment (2026-12-11, #1897): a time-of-day ask can wake a loop past
+4 hours.** Item 1 calls 4 hours the longest next-wake a loop may ask for.
+That still bounds a duration ask. A time-of-day ask,
+`[next-wake: 07:00 Europe/Berlin]`, is not bounded by the loop's longest
+wake and can be up to a day ahead (ADR-0026, the operator's decision on
+2026-12-11). The hold does not follow it: it still ends 4 hours after the
+end of the last turn the hub started, so a command's exit does not keep a
+loop awake until the time it asked for.

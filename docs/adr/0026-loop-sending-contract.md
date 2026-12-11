@@ -1,6 +1,6 @@
 # ADR-0026: Loops send through a hub-served MCP tool
 
-Date: 2026-09-15 · Status: accepted (operator interview; implementation pending); the 2026-09-16 refusal of a non-owner's DM superseded by ADR-0049 · Amended: 2026-09-16 (`owner_dm` routing, twice); 2026-09-18 (undelivered sends); 2026-09-20 (item 1 is a Surface rule); 2026-09-22 (a resend names the failure it replaces); 2026-09-23 (item 1: `group` is a hub conversation); 2026-09-29 (`owner_dm` on Slack is opened, not captured); 2026-09-30 (item 2: `attach` sends a file); 2026-09-30 (item 2: Slack carries files); 2026-10-01 (item 1: `group` holds named channels); 2026-10-03 (a loop dismisses a lost send, and is reminded until it does); 2026-10-14 (item 3: a `[doing]` trailer says what the loop is working on); 2026-10-30 (item 5: a crashed turn's batch is said again, three attempts at most); 2026-11-08 (item 3: a fresh session starts with no doing, #1284); 2026-11-14 (dismissing a failed resend dismisses the chain, #1586)
+Date: 2026-09-15 · Status: accepted (operator interview; implementation pending); the 2026-09-16 refusal of a non-owner's DM superseded by ADR-0049 · Amended: 2026-09-16 (`owner_dm` routing, twice); 2026-09-18 (undelivered sends); 2026-09-20 (item 1 is a Surface rule); 2026-09-22 (a resend names the failure it replaces); 2026-09-23 (item 1: `group` is a hub conversation); 2026-09-29 (`owner_dm` on Slack is opened, not captured); 2026-09-30 (item 2: `attach` sends a file); 2026-09-30 (item 2: Slack carries files); 2026-10-01 (item 1: `group` holds named channels); 2026-10-03 (a loop dismisses a lost send, and is reminded until it does); 2026-10-14 (item 3: a `[doing]` trailer says what the loop is working on); 2026-10-30 (item 5: a crashed turn's batch is said again, three attempts at most); 2026-11-08 (item 3: a fresh session starts with no doing, #1284); 2026-11-14 (dismissing a failed resend dismisses the chain, #1586); 2026-12-11 (the next-wake trailer takes a time of day, #1897)
 
 ## Context
 
@@ -379,3 +379,50 @@ A loop's dismissal of a resend now resolves every failure in its chain as
 operator's own dismissal of a resend walks the chain the same way, as
 `dismissed`, so both ways of dealing with the words close what they stood
 for (the operator's decision on #1590).
+
+**Amendment (2026-12-11, #1897): the next-wake trailer also takes a time
+of day.** A duration counts from the end of the turn and is clamped to the
+loop's range, so a loop whose work belongs to a time of day had to work
+out the hours left each turn, and was still late whenever its longest wake
+was shorter than the gap.
+
+The trailer now has a second form, `[next-wake: 07:00 Europe/Berlin]`: the
+next moment after the turn's end at which the clock in that zone reads
+07:00. The zone is an IANA name, loaded as the tz database names it. A time
+with no zone, `[next-wake: 07:00]`, is in the hub's own time zone, which
+the prompt names. The duration form is unchanged, and a reply with both
+takes the first. The operator approved this form on 2026-12-11.
+
+- **The longest wake does not bound it.** The ask is always less than a
+  day ahead in the zone's calendar, a day of 23 or 25 hours across a
+  daylight-saving change included, so it is never more than 25 hours on.
+  The loop's range still clamps a duration ask (the operator's decision
+  on 2026-12-11, which said 24 hours; the operator accepted 25 across the
+  autumn change the same day).
+- **The shortest wake still does.** A time nearer than the loop's
+  shortest wake is woken at the shortest wake instead. Otherwise a loop
+  asking each turn for the next minute would wake every minute, past the
+  floor the range sets (the operator's decision on 2026-12-11).
+- **Across a daylight-saving change it stays that clock time.** A loop
+  asking for 07:00 every morning wakes at 07:00 local time, 23 or 25 hours
+  after the day before. A time the clocks skip that day, such as 02:30 in
+  Berlin on the day they go forward, is woken where Go's calendar puts it,
+  the same span after the change: 03:30. A time that comes twice, as the
+  clocks go back, is the second.
+- **Nothing is silently turned into something else.** An unknown zone and
+  a time that is no time of day, such as `25:00`, are read as no trailer,
+  so the loop's interval applies. Those two cases, a skipped time and one
+  nearer than the shortest wake are told to the loop at its next wake,
+  whatever wakes it, as a `[your next-wake · …]` note ahead of the work:
+  what it asked for, what was wrong, and what the hub used instead. The
+  note is spent when a turn carrying it completes. It is held in memory, so
+  a hub restart before the next wake loses it. Text in the trailer that
+  matches neither form, such as `7am`, is no trailer, as before.
+- **A message still wakes the loop earlier.** The loop asks again at the
+  end of that turn; its tick names both forms, so it is reminded each wake.
+- **The control room shows the ask as the loop's next wake**, which it
+  already reads from the schedule.
+
+The hub binary embeds Go's copy of the tz database (`time/tzdata`, from the
+standard library), which is used only when the host has no zone files, so
+a zone that loads on one host loads on every host.

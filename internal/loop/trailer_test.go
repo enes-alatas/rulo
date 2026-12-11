@@ -1,6 +1,7 @@
 package loop
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -11,21 +12,29 @@ import (
 func TestParseTrailer(t *testing.T) {
 	cases := []struct {
 		in   string
-		want time.Duration
+		want WakeAsk
 		ok   bool
 	}{
-		{"all done\n[next-wake: 45m]", 45 * time.Minute, true},
-		{"done [NEXT-WAKE: 2h]", 2 * time.Hour, true},
-		{"[next-wake:30s]", 30 * time.Second, true},
-		{"[next-wake: 10 min ]", 10 * time.Minute, true},
-		{"no trailer here", 0, false},
+		{"all done\n[next-wake: 45m]", WakeAsk{After: 45 * time.Minute}, true},
+		{"done [NEXT-WAKE: 2h]", WakeAsk{After: 2 * time.Hour}, true},
+		{"[next-wake:30s]", WakeAsk{After: 30 * time.Second}, true},
+		{"[next-wake: 10 min ]", WakeAsk{After: 10 * time.Minute}, true},
+		{"no trailer here", WakeAsk{}, false},
 		// trailer buried too deep (not in last 5 lines) is ignored
-		{"[next-wake: 5m]\na\nb\nc\nd\ne\nf", 0, false},
+		{"[next-wake: 5m]\na\nb\nc\nd\ne\nf", WakeAsk{}, false},
+		// the clock-time form, with a zone and without (#1897)
+		{"report due\n[next-wake: 07:00 Europe/Berlin]",
+			WakeAsk{Clock: &ClockAsk{Text: "07:00 Europe/Berlin", Hour: 7, Minute: 0, Zone: "Europe/Berlin"}}, true},
+		{"[next-wake:  9:30 ]", WakeAsk{Clock: &ClockAsk{Text: "9:30", Hour: 9, Minute: 30}}, true},
+		// out of range is still an ask, told to the loop rather than dropped
+		{"[next-wake: 25:00]", WakeAsk{Clock: &ClockAsk{Text: "25:00", Hour: 25}}, true},
+		{"[next-wake: 7am]", WakeAsk{}, false},
+		{"[next-wake: 07:00 Europe/Berlin extra]", WakeAsk{}, false},
 	}
 	for _, testCase := range cases {
 		got, ok := ParseTrailer(testCase.in)
-		if ok != testCase.ok || got != testCase.want {
-			t.Errorf("ParseTrailer(%q) = %v,%v want %v,%v", testCase.in, got, ok, testCase.want, testCase.ok)
+		if ok != testCase.ok || !reflect.DeepEqual(got, testCase.want) {
+			t.Errorf("ParseTrailer(%q) = %+v,%v want %+v,%v", testCase.in, got, ok, testCase.want, testCase.ok)
 		}
 	}
 }
