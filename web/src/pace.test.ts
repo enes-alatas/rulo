@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { movePace, paceLabel, paceStops, PACE_STOPS, typeTick } from './pace'
+import { movePace, PACE_HINT, paceLabel, paceStops, PACE_STOPS, typeTick } from './pace'
 
 const pace = { min: 300, tick: 1800, max: 14400 }
 
@@ -63,5 +63,17 @@ describe('typeTick', () => {
     for (const bad of ['', ' ', '0', '-5', '1.5', '2h', 'abc']) {
       expect(typeTick(pace, bad)).toBeNull()
     }
+  })
+})
+
+// A time-of-day ask is not bound by max wake (#1897), so the hint must not
+// read as if max wake were the longest a loop can sleep (#1900).
+describe('PACE_HINT', () => {
+  it('says a loop can also ask for a time of day, up to a day ahead', () => {
+    expect(PACE_HINT).toContain('between min and max wake, or asks for a time of day up to a day ahead')
+  })
+  it('still says when the tick is used and that a message wakes the loop', () => {
+    expect(PACE_HINT).toContain('the tick is used only when a turn ends without one')
+    expect(PACE_HINT).toContain('A message from anyone wakes it regardless.')
   })
 })

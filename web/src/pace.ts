@@ -1,7 +1,9 @@
 // The pace a loop keeps, as one range control shows it (#523): min wake,
 // the tick interval and max wake on one track, in seconds. A [next-wake]
-// trailer is clamped to min..max (internal/sched), and the tick is used only
-// when a turn ends without one, so the three are kept in that order:
+// trailer asking for a duration is clamped to min..max (internal/sched); one
+// naming a time of day is held only to min, and can be up to a day ahead,
+// past max (ADR-0026, #1897). The tick is used only when a turn ends
+// without a trailer, so the three are kept in that order:
 // min ≤ tick ≤ max. A tick above max is the pace that read as daily and ran
 // every four hours; a tick below min is no setting anyone means.
 
@@ -44,9 +46,10 @@ export function paceLabel(seconds: number): string {
   return rest ? `${hours}h${rest}m` : `${hours}h`
 }
 
-// What the control means, said once under it on both pages.
+// What the control means, said under it on the new-loop page. The loop
+// page shows none since its cards were shortened (#849).
 export const PACE_HINT =
-  'The loop picks its next wake between min and max wake; the tick is used only when a turn ends without one. A message from anyone wakes it regardless.'
+  'The loop picks its next wake between min and max wake, or asks for a time of day up to a day ahead; the tick is used only when a turn ends without one. A message from anyone wakes it regardless.'
 
 // The tick typed as whole minutes, for a pace no stop offers (#523): held
 // between min and max wake like the handle, or null for anything but a whole
