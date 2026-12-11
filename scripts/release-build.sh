@@ -37,7 +37,7 @@ epoch=$(git log -1 --format=%ct)
 built_at=$(date -u -d "@$epoch" +%Y-%m-%dT%H:%M:%SZ)
 ldflags="-X main.buildVersion=$version -X main.buildCommit=$commit -X main.buildTime=$built_at"
 # The images a release was built with, by digest (ADR-0052): the workflow
-# sets them on a tag, and `spool images` prints how to fetch them.
+# sets them on a tag, and `rulo images` prints how to fetch them.
 if [ -n "${RULO_RELEASE_WORKSTATION_IMAGE:-}" ] || [ -n "${RULO_RELEASE_EGRESS_IMAGE:-}" ]; then
 	for ref in "${RULO_RELEASE_WORKSTATION_IMAGE:-}" "${RULO_RELEASE_EGRESS_IMAGE:-}"; do
 		case $ref in
