@@ -1,5 +1,9 @@
 [
  {
+  "at": "2026-12-15T16:29Z",
+  "note": "Red team stream reported: 44 findings, 35 challenging. Verdicts on the case against Rulo: buyers want control over emergence (supported); most organisations are not yet multi-agent (supported on adoption); dependence on a model provider's subscription is fragile (supported); simpler tools suffice today, providers absorb the layer, and platform owners restrict it (each partly supported). 16 entries rest on search excerpts; durable neutral-layer counter-examples and startup casualties were not researched."
+ },
+ {
   "at": "2026-12-15T16:28Z",
   "note": "Incumbent platforms stream reported: 36 findings, 26 read at source. Anthropic's Claude Tag (generally available 2026-12-08) overlaps Rulo's current Slack coworker product; Microsoft Agent 365 already sells a cross-vendor agent registry. Organisation-wide proactive discovery is not visibly shipped by any incumbent. Several vendors' figures rest on summaries and seven vendors were not researched."
  },
