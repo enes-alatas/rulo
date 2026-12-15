@@ -1,5 +1,9 @@
 [
  {
+  "at": "2026-12-15T16:28Z",
+  "note": "Incumbent platforms stream reported: 36 findings, 26 read at source. Anthropic's Claude Tag (generally available 2026-12-08) overlaps Rulo's current Slack coworker product; Microsoft Agent 365 already sells a cross-vendor agent registry. Organisation-wide proactive discovery is not visibly shipped by any incumbent. Several vendors' figures rest on summaries and seven vendors were not researched."
+ },
+ {
   "at": "2026-12-15T16:26Z",
   "note": "Interoperability protocols and registries stream reported: 40 findings, 18 challenging. Tool-level interoperability looks commoditised and cross-vendor agent inventory is already sold by incumbents; no protocol covers proactive cooperation. 16 entries rest on search excerpts because originals were blocked. No evidence was gathered for several named registries and surveys."
  },
