@@ -1,5 +1,9 @@
 [
  {
+  "at": "2026-12-15T16:30Z",
+  "note": "Startups and open source stream reported: 42 findings, 17 challenging, 56 alternatives mapped. Fleet tools for coding agents are failing commercially (Vibe Kanban and Terragon closed in 2026). Slack-native AI coworkers are crowded and funded. No disclosed revenue was found for agent-to-agent or proactive cooperation. About half the entries rest on search summaries, and about 30 named companies were not researched."
+ },
+ {
   "at": "2026-12-15T16:29Z",
   "note": "Science of cooperation stream reported: 41 findings, 24 challenging. Measured multi-agent cooperation often underperforms a single agent, and decentralised agents amplify errors more than centrally verified ones. Proactive suggestions help when rare and are rejected when frequent. A Copilot rollout across 66 firms left meeting time unchanged, so coordination remains unaddressed. Legal texts on workplace monitoring could not be opened; no benchmark for organisation-wide duplicate or dependency detection was found."
  },
