@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rulo opportunity research</title>
+<meta name="claude:search" content="A research dashboard on the market for intelligent cooperation between humans and AI agents. It lists sourced findings, customer segments, competing solutions, commercial opportunities and contradictory evidence, each with a confidence rating and a link to its original source. Filter the evidence register by class, stance, assumption and research stream. An evidence tracker or market research register.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: an evidence ledger. A left stripe on every entry shows whether it
+   supports or challenges Rulo; a pill shows what kind of evidence it is. */
+:root {
+  --bg: #f1f4f6;
+  --surface: #ffffff;
+  --ink: #15212b;
+  --muted: #586877;
+  --line: #d3dbe2;
+  --accent: #0b5f7d;
+  --accent-soft: #e2eef3;
+  --c-observed: #257de0;
+  --c-demand: #f47230;
+  --c-emerging: #00b894;
+  --c-speculative: #f2a600;
+  --good: #0aac23;
+  --critical: #dc3c3d;
+  --neutral: #8996a3;
+  --warn-bg: #fff4d6;
+  --font-display: "Bricolage Grotesque", "IBM Plex Sans", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #101518; --surface: #191919; --ink: #e8eef2; --muted: #9aa8b4; --line: #2c373f;
+    --accent: #6cc0dc; --accent-soft: #17303a;
+    --c-observed: #338ced; --c-demand: #e76624; --c-emerging: #00a888; --c-speculative: #d28e05;
+    --good: #0aac23; --critical: #eb6263; --neutral: #7c8a96; --warn-bg: #3a2f10;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #101518; --surface: #191919; --ink: #e8eef2; --muted: #9aa8b4; --line: #2c373f;
+  --accent: #6cc0dc; --accent-soft: #17303a;
+  --c-observed: #338ced; --c-demand: #e76624; --c-emerging: #00a888; --c-speculative: #d28e05;
+  --good: #0aac23; --critical: #eb6263; --neutral: #7c8a96; --warn-bg: #3a2f10;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.55 var(--font-body); }
+a { color: var(--accent); text-underline-offset: 2px; }
+button, select, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px 64px; }
+header.top { padding: 28px 0 14px; display: flex; flex-direction: column; gap: 6px; }
+h1 { font: 700 30px/1.1 var(--font-display); margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+.sub { color: var(--muted); max-width: 70ch; margin: 0; }
+.status { display: flex; flex-wrap: wrap; gap: 6px 18px; font: 400 13px/1.4 var(--font-mono); color: var(--muted); margin-top: 6px; }
+.status b { color: var(--ink); font-weight: 500; }
+nav.tabs { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); display: flex; gap: 2px; overflow-x: auto; margin: 0 -20px; padding: 0 20px; }
+nav.tabs a { padding: 11px 12px 9px; text-decoration: none; color: var(--muted); font-weight: 500; white-space: nowrap; border-bottom: 3px solid transparent; }
+nav.tabs a:hover { color: var(--ink); }
+nav.tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
+nav.tabs .n { font: 400 12px var(--font-mono); color: var(--muted); margin-left: 5px; }
+main { padding-top: 22px; display: flex; flex-direction: column; gap: 22px; }
+h2 { font: 700 20px/1.2 var(--font-display); margin: 0; text-wrap: balance; }
+h3 { font: 600 15px/1.3 var(--font-body); margin: 0; }
+section { display: flex; flex-direction: column; gap: 12px; }
+.lede { max-width: 72ch; margin: 0; color: var(--muted); }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+.grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.pending { border-style: dashed; color: var(--muted); }
+.notice { background: var(--warn-bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; max-width: 80ch; }
+ul.plain { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; max-width: 78ch; }
+/* pills and tags */
+.pill { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px; padding: 1px 9px 1px 7px; font-size: 12.5px; line-height: 1.5; white-space: nowrap; background: var(--surface); }
+.pill i { width: 9px; height: 9px; border-radius: 2px; flex: none; }
+.pill.speculative { border-style: dashed; }
+.k-observed_problem i { background: var(--c-observed); }
+.k-demonstrated_demand i { background: var(--c-demand); }
+.k-emerging_opportunity i { background: var(--c-emerging); }
+.k-speculative i { background: var(--c-speculative); }
+.tag { font: 400 12px/1.5 var(--font-mono); color: var(--muted); white-space: nowrap; }
+.tag.id { color: var(--ink); }
+.stance { font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.stance.supports { color: var(--good); } .stance.challenges { color: var(--critical); } .stance.neutral { color: var(--muted); }
+.conf { font: 500 12px/1.5 var(--font-mono); white-space: nowrap; }
+.conf span { letter-spacing: 1px; }
+/* findings */
+.filters { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
+.filters input[type="search"] { flex: 1 1 100%; min-width: 0; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+.filters select { padding: 7px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); max-width: 100%; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 3px 11px; cursor: pointer; font-size: 13px; display: inline-flex; gap: 6px; align-items: center; }
+.chip i { width: 9px; height: 9px; border-radius: 2px; }
+.chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.count { font: 400 13px var(--font-mono); color: var(--muted); }
+.finding { background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--neutral); border-radius: 6px; padding: 12px 16px; display: flex; flex-direction: column; gap: 7px; }
+.finding.supports { border-left-color: var(--good); }
+.finding.challenges { border-left-color: var(--critical); }
+.finding .meta { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+.finding .claim { margin: 0; font-weight: 500; max-width: 82ch; }
+.finding blockquote { margin: 0; padding: 2px 0 2px 12px; border-left: 2px solid var(--line); color: var(--muted); max-width: 80ch; }
+.finding .src, .finding .small { margin: 0; font-size: 13.5px; color: var(--muted); max-width: 86ch; overflow-wrap: anywhere; }
+.finding .src a { font-weight: 500; }
+.flag { background: var(--warn-bg); border-radius: 4px; padding: 0 6px; font-size: 12px; color: var(--ink); white-space: nowrap; }
+.inference { margin: 0; font-size: 13.5px; font-style: italic; border: 1px dashed var(--line); border-radius: 6px; padding: 6px 10px; max-width: 86ch; }
+.inference b { font-style: normal; font-weight: 600; font-size: 11.5px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin-right: 6px; }
+.list { display: flex; flex-direction: column; gap: 10px; }
+.more { align-self: flex-start; padding: 8px 16px; border: 1px solid var(--accent); color: var(--accent); background: var(--surface); border-radius: 6px; cursor: pointer; font-weight: 500; }
+.ids { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+.idbtn { font: 400 12px var(--font-mono); border: 1px solid var(--line); background: var(--bg); border-radius: 4px; padding: 0 6px; cursor: pointer; color: var(--accent); }
+.idbtn:hover { border-color: var(--accent); }
+dl.kv { display: grid; grid-template-columns: minmax(96px, 150px) 1fr; gap: 5px 12px; margin: 0; font-size: 14px; }
+dl.kv dt { color: var(--muted); } dl.kv dd { margin: 0; overflow-wrap: anywhere; }
+.verdict { font-weight: 600; }
+.card-head { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; justify-content: space-between; }
+/* chart */
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 10px; height: 10px; border-radius: 2px; }
+.bars { display: grid; grid-template-columns: minmax(120px, 260px) 1fr 44px; gap: 8px 12px; align-items: center; }
+.bars .lab { font-size: 13.5px; }
+.bars .lab small { display: block; color: var(--muted); font: 400 12px var(--font-mono); }
+.bars .bar { display: flex; gap: 2px; height: 14px; min-width: 0; }
+.bars .seg { height: 100%; min-width: 3px; }
+.bars .seg:first-child { border-radius: 4px 0 0 4px; } .bars .seg:last-child { border-radius: 0 4px 4px 0; } .bars .seg:only-child { border-radius: 4px; }
+.bars .tot { font: 500 13px var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; }
+.bars .wait { font: 400 12.5px var(--font-mono); color: var(--muted); }
+#tip { position: fixed; z-index: 20; pointer-events: none; background: var(--ink); color: var(--bg); font-size: 12.5px; padding: 4px 8px; border-radius: 4px; display: none; max-width: 260px; }
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+td.num, th.num { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+tr:last-child td { border-bottom: 0; }
+td.wide { min-width: 220px; } td.name { font-weight: 600; min-width: 130px; }
+details summary { cursor: pointer; color: var(--accent); font-size: 13.5px; }
+.threat-high { color: var(--critical); font-weight: 600; } .threat-medium { font-weight: 600; } .threat-low { color: var(--muted); }
+.log { font-size: 13.5px; display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; }
+.log time { font-family: var(--font-mono); color: var(--muted); font-size: 12.5px; }
+@media (max-width: 560px) {
+  h1 { font-size: 24px; }
+  .bars { grid-template-columns: 1fr 44px; } .bars .lab { grid-column: 1 / -1; margin-bottom: -4px; }
+  dl.kv { grid-template-columns: 1fr; gap: 0 0; } dl.kv dd { margin-bottom: 6px; }
+}
+@media (prefers-reduced-motion: no-preference) { .chip, .idbtn, nav.tabs a { transition: background-color .12s, border-color .12s, color .12s; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>Rulo opportunity research</h1>
+    <p class="sub">Where could intelligent cooperation between humans and AI agents create measurable, defensible value? An evidence register that tests Rulo's assumptions instead of defending them.</p>
+    <div class="status" id="status">Loading research data…</div>
+  </header>
+  <nav class="tabs" id="tabs" aria-label="Sections"></nav>
+  <main id="main"><p class="lede">Loading…</p></main>
+</div>
+<div id="tip" role="tooltip"></div>
+<script>
+(function () {
+  'use strict';
+  var VIEWS = [
+    ['overview', 'Overview'], ['opportunities', 'Opportunities'], ['contradictions', 'Contradictory evidence'],
+    ['findings', 'Evidence'], ['segments', 'Segments'], ['competitors', 'Alternatives'], ['method', 'Method']
+  ];
+  var CLASS = {
+    observed_problem: 'Observed problem', demonstrated_demand: 'Demonstrated demand',
+    emerging_opportunity: 'Emerging opportunity', speculative: 'Speculative'
+  };
+  var CLASS_VAR = { observed_problem: '--c-observed', demonstrated_demand: '--c-demand', emerging_opportunity: '--c-emerging', speculative: '--c-speculative' };
+  var STANCE = { supports: '▲ Supports Rulo', challenges: '▼ Challenges Rulo', neutral: '◆ Neutral' };
+  var ASSUME = {
+    A1: 'A1 Individuals run their own agents', A2: 'A2 Organisations delegate to persistent agents',
+    A3: 'A3 Agents span providers and harnesses', A4: 'A4 Organisations evolve, not restructure',
+    D: 'D Intelligent cooperation is the differentiator'
+  };
+  var D = null, byId = {};
+  var F = { q: '', cls: {}, stance: {}, assumption: '', stream: '', conf: '', limit: 40 };
+
+  function el(tag, attrs, kids) {
+    var n = document.createElement(tag), k;
+    if (attrs) for (k in attrs) {
+      if (k === 'text') n.textContent = attrs[k];
+      else if (k === 'on') for (var e in attrs.on) n.addEventListener(e, attrs.on[e]);
+      else if (attrs[k] !== null && attrs[k] !== undefined && attrs[k] !== false) n.setAttribute(k, attrs[k]);
+    }
+    (kids || []).forEach(function (c) { if (c) n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return n;
+  }
+  function safeUrl(u) { return /^https?:\/\//i.test(u || '') ? u : null; }
+  function link(text, url) {
+    var u = safeUrl(url);
+    return u ? el('a', { href: u, target: '_blank', rel: 'noopener noreferrer', text: text }) : el('span', { text: text });
+  }
+  function pill(cls) { return el('span', { 'class': 'pill k-' + cls + (cls === 'speculative' ? ' speculative' : '') }, [el('i'), CLASS[cls] || cls]); }
+  function conf(c) {
+    var dots = c === 'high' ? '●●●' : c === 'medium' ? '●●○' : '●○○';
+    return el('span', { 'class': 'conf', title: 'Confidence: ' + c }, [el('span', { text: dots }), ' ' + (c || 'low') + ' confidence']);
+  }
+  function idButtons(ids, label) {
+    if (!ids || !ids.length) return null;
+    var box = el('div', { 'class': 'ids' }, [el('span', { 'class': 'tag', text: label || 'Evidence' })]);
+    ids.forEach(function (id) {
+      box.appendChild(el('button', { 'class': 'idbtn', type: 'button', text: id, title: byId[id] ? byId[id].claim : 'Not in the register', on: { click: function () { showEvidence(id); } } }));
+    });
+    return box;
+  }
+  function showEvidence(id) {
+    F = { q: id, cls: {}, stance: {}, assumption: '', stream: '', conf: '', limit: 40 };
+    location.hash = 'findings'; render();
+  }
+  function streamTitle(id) {
+    for (var i = 0; i < D.streams.length; i++) if (D.streams[i].id === id) return D.streams[i].title;
+    return id;
+  }
+  function view() { var h = location.hash.replace('#', ''); return VIEWS.some(function (v) { return v[0] === h; }) ? h : 'overview'; }
+
+  function finding(f) {
+    var meta = el('div', { 'class': 'meta' }, [
+      el('span', { 'class': 'tag id', text: f.id }), pill(f['class']),
+      el('span', { 'class': 'stance ' + f.stance, text: STANCE[f.stance] }),
+      f.assumption && f.assumption !== 'none' ? el('span', { 'class': 'tag', text: 'tests ' + f.assumption }) : null,
+      conf(f.confidence)
+    ]);
+    var srcBits = [f.source_org, f.source_date, (f.evidence_type || '').replace(/_/g, ' ')].filter(Boolean).join(' · ');
+    var src = el('p', { 'class': 'src' }, ['Source: ', link(f.source_title || f.source_url, f.source_url), srcBits ? ' — ' + srcBits : '', ' ',
+      f.primary_reached ? null : el('span', { 'class': 'flag', text: 'original not reached, secondary source' })]);
+    return el('article', { 'class': 'finding ' + f.stance, id: 'f-' + f.id.replace(/[^A-Za-z0-9_-]/g, '_') }, [
+      meta, el('p', { 'class': 'claim', text: f.claim }),
+      f.quote ? el('blockquote', { text: f.quote }) : null, src,
+      f.method_note ? el('p', { 'class': 'small', text: 'Method: ' + f.method_note }) : null,
+      f.confidence_reason ? el('p', { 'class': 'small', text: 'Why this confidence: ' + f.confidence_reason }) : null,
+      f.inference ? el('p', { 'class': 'inference' }, [el('b', { text: 'Inference, not evidence' }), f.inference]) : null,
+      el('p', { 'class': 'small', text: 'Stream: ' + streamTitle(f.stream) + (f.tags && f.tags.length ? ' · ' + f.tags.join(', ') : '') })
+    ]);
+  }
+
+  function match(f) {
+    if (F.stream && f.stream !== F.stream) return false;
+    if (F.assumption && f.assumption !== F.assumption) return false;
+    if (F.conf && f.confidence !== F.conf) return false;
+    var c = Object.keys(F.cls), s = Object.keys(F.stance);
+    if (c.length && !F.cls[f['class']]) return false;
+    if (s.length && !F.stance[f.stance]) return false;
+    if (F.q) {
+      var q = F.q.toLowerCase();
+      if (f.id.toLowerCase() === q) return true;
+      var hay = [f.id, f.claim, f.quote, f.source_title, f.source_org, f.inference, (f.tags || []).join(' ')].join(' ').toLowerCase();
+      return q.split(/\s+/).every(function (w) { return hay.indexOf(w) >= 0; });
+    }
+    return true;
+  }
+
+  function chip(label, pressed, onclick, colorVar) {
+    return el('button', { 'class': 'chip', type: 'button', 'aria-pressed': pressed ? 'true' : 'false', on: { click: onclick } },
+      [colorVar ? el('i', { style: 'background:var(' + colorVar + ')' }) : null, label]);
+  }
+  function select(id, label, opts, val, onchange) {
+    var s = el('select', { id: id, 'aria-label': label, on: { change: function () { onchange(s.value); } } });
+    s.appendChild(el('option', { value: '', text: label + ': all' }));
+    opts.forEach(function (o) { var op = el('option', { value: o[0], text: o[1] }); if (o[0] === val) op.selected = true; s.appendChild(op); });
+    return s;
+  }
+
+  function vFindings(m) {
+    m.appendChild(el('section', null, [el('h2', { text: 'Evidence register' }),
+      el('p', { 'class': 'lede', text: 'Every entry links to its original source and quotes it. Interpretation is boxed separately as inference. The left stripe shows whether an entry supports or challenges Rulo.' })]));
+    var list = el('div', { 'class': 'list' }), count = el('span', { 'class': 'count' });
+    function draw() {
+      var rows = D.findings.filter(match);
+      list.textContent = '';
+      count.textContent = rows.length + ' of ' + D.findings.length + ' entries';
+      rows.slice(0, F.limit).forEach(function (f) { list.appendChild(finding(f)); });
+      if (!rows.length) list.appendChild(el('p', { 'class': 'panel pending', text: D.findings.length ? 'No entries match these filters. Clear a filter to widen the list.' : 'No findings have landed yet. Research streams are still running.' }));
+      if (rows.length > F.limit) list.appendChild(el('button', { 'class': 'more', type: 'button', text: 'Show 40 more', on: { click: function () { F.limit += 40; draw(); } } }));
+    }
+    var search = el('input', { type: 'search', id: 'f-search', placeholder: 'Search claims, quotes, sources, ids', 'aria-label': 'Search evidence', value: F.q,
+      on: { input: function () { F.q = search.value.trim(); F.limit = 40; draw(); } } });
+    var clsChips = el('div', { 'class': 'chips' });
+    Object.keys(CLASS).forEach(function (k) {
+      var b = chip(CLASS[k], F.cls[k], function () { if (F.cls[k]) delete F.cls[k]; else F.cls[k] = 1; b.setAttribute('aria-pressed', F.cls[k] ? 'true' : 'false'); F.limit = 40; draw(); }, CLASS_VAR[k]);
+      clsChips.appendChild(b);
+    });
+    var stChips = el('div', { 'class': 'chips' });
+    Object.keys(STANCE).forEach(function (k) {
+      var b = chip(STANCE[k], F.stance[k], function () { if (F.stance[k]) delete F.stance[k]; else F.stance[k] = 1; b.setAttribute('aria-pressed', F.stance[k] ? 'true' : 'false'); F.limit = 40; draw(); });
+      stChips.appendChild(b);
+    });
+    var row = el('div', { 'class': 'filters' }, [search,
+      select('f-assumption', 'Assumption', Object.keys(ASSUME).map(function (k) { return [k, ASSUME[k]]; }), F.assumption, function (v) { F.assumption = v; F.limit = 40; draw(); }),
+      select('f-stream', 'Stream', D.streams.map(function (s) { return [s.id, s.title]; }), F.stream, function (v) { F.stream = v; F.limit = 40; draw(); }),
+      select('f-conf', 'Confidence', [['high', 'High'], ['medium', 'Medium'], ['low', 'Low']], F.conf, function (v) { F.conf = v; F.limit = 40; draw(); })]);
+    m.appendChild(el('section', null, [row, clsChips, stChips, count, list]));
+    draw();
+  }
+
+  function chart() {
+    var keys = Object.keys(CLASS), tip = document.getElementById('tip');
+    var max = Math.max.apply(null, D.streams.map(function (s) { return s.count; }).concat([1]));
+    var bars = el('div', { 'class': 'bars' }), tbody = el('tbody');
+    D.streams.forEach(function (s) {
+      var counts = {}; keys.forEach(function (k) { counts[k] = 0; });
+      var ch = 0;
+      D.findings.forEach(function (f) { if (f.stream === s.id) { counts[f['class']]++; if (f.stance === 'challenges') ch++; } });
+      bars.appendChild(el('div', { 'class': 'lab' }, [s.title, el('small', { text: s.status === 'complete' ? ch + ' challenge Rulo' : s.status === 'invalid' ? 'file needs repair' : 'research running' })]));
+      if (s.status !== 'complete') { bars.appendChild(el('div', { 'class': 'wait', text: '· · ·' })); bars.appendChild(el('div', { 'class': 'tot', text: '–' })); }
+      else {
+        var bar = el('div', { 'class': 'bar', style: 'width:' + Math.max(2, (s.count / max) * 100) + '%' });
+        keys.forEach(function (k) {
+          if (!counts[k]) return;
+          var seg = el('div', { 'class': 'seg', style: 'flex:' + counts[k] + ' 1 0;background:var(' + CLASS_VAR[k] + ')' });
+          seg.addEventListener('mousemove', function (e) { tip.textContent = CLASS[k] + ': ' + counts[k] + ' of ' + s.count; tip.style.display = 'block'; tip.style.left = Math.min(e.clientX + 12, window.innerWidth - 270) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; });
+          seg.addEventListener('mouseleave', function () { tip.style.display = 'none'; });
+          bar.appendChild(seg);
+        });
+        bars.appendChild(bar); bars.appendChild(el('div', { 'class': 'tot', text: String(s.count) }));
+      }
+      tbody.appendChild(el('tr', null, [el('td', { text: s.title })].concat(keys.map(function (k) { return el('td', { 'class': 'num', text: s.status === 'complete' ? String(counts[k]) : '–' }); }), [el('td', { 'class': 'num', text: s.status === 'complete' ? String(ch) : '–' })])));
+    });
+    var legend = el('div', { 'class': 'legend' }, keys.map(function (k) { return el('span', null, [el('i', { style: 'background:var(' + CLASS_VAR[k] + ')' }), CLASS[k]]); }));
+    var table = el('table', null, [el('thead', null, [el('tr', null, [el('th', { text: 'Stream' })].concat(keys.map(function (k) { return el('th', { 'class': 'num', text: CLASS[k] }); }), [el('th', { 'class': 'num', text: 'Challenges' })]))]), tbody]);
+    return el('div', { 'class': 'panel', id: 'stream-chart' }, [el('h3', { text: 'Sourced findings by research stream and evidence class' }), legend, bars,
+      el('details', null, [el('summary', { text: 'View as table' }), el('div', { 'class': 'tablewrap', style: 'margin-top:8px' }, [table])])]);
+  }
+
+  function vOverview(m) {
+    var syn = D.synthesis, done = D.streams.filter(function (s) { return s.status === 'complete'; }).length;
+    if (syn && syn.headline) {
+      m.appendChild(el('section', null, [el('h2', { text: syn.status === 'final' ? 'Bottom line' : 'Interim reading' }),
+        el('div', { 'class': 'panel' }, [el('p', { style: 'margin:0;font-weight:500;max-width:76ch', text: syn.headline }),
+          syn.bottom_line && syn.bottom_line.length ? el('ul', { 'class': 'plain' }, syn.bottom_line.map(function (b) { return el('li', { text: b }); })) : null,
+          el('p', { 'class': 'small', style: 'margin:0;color:var(--muted);font-size:13px', text: 'This panel is synthesis: the research team\'s judgement across the evidence, not evidence itself. Follow the ids to the sources.' })])]));
+    } else {
+      m.appendChild(el('section', null, [el('h2', { text: 'Bottom line' }),
+        el('div', { 'class': 'panel pending' }, [el('p', { style: 'margin:0', text: 'No conclusion yet. ' + done + ' of ' + D.streams.length + ' research streams have reported. Verdicts on the assumptions appear here once the evidence is in; until then, read the register directly.' })])]));
+    }
+    var sec = el('section', null, [el('h2', { text: 'Assumptions under test' })]);
+    var grid = el('div', { 'class': 'grid' });
+    Object.keys(ASSUME).forEach(function (a) {
+      var fs = D.findings.filter(function (f) { return f.assumption === a; });
+      var sup = fs.filter(function (f) { return f.stance === 'supports'; }).length, ch = fs.filter(function (f) { return f.stance === 'challenges'; }).length;
+      var v = syn && (syn.assumptions || []).filter(function (x) { return x.id === a; })[0];
+      grid.appendChild(el('div', { 'class': 'panel' + (v ? '' : ' pending') }, [
+        el('h3', { text: ASSUME[a] }),
+        v ? el('p', { style: 'margin:0' }, [el('span', { 'class': 'verdict', text: v.verdict }), ' ', conf(v.confidence)]) : el('p', { style: 'margin:0', text: 'Verdict pending' }),
+        v ? el('p', { style: 'margin:0;font-size:14px', text: v.rationale }) : null,
+        el('p', { 'class': 'tag', style: 'margin:0;white-space:normal', text: fs.length + ' entries · ' + sup + ' support · ' + ch + ' challenge' }),
+        v ? idButtons(v.evidence_ids, 'For') : null, v ? idButtons(v.counter_ids, 'Against') : null,
+        el('button', { 'class': 'idbtn', type: 'button', style: 'align-self:flex-start', text: 'Open evidence for ' + a, on: { click: function () { F = { q: '', cls: {}, stance: {}, assumption: a, stream: '', conf: '', limit: 40 }; location.hash = 'findings'; render(); } } })
+      ]));
+    });
+    sec.appendChild(grid); m.appendChild(sec);
+    m.appendChild(el('section', null, [el('h2', { text: 'Research progress' }), chart()]));
+    var sums = D.streams.filter(function (s) { return s.summary; });
+    if (sums.length) m.appendChild(el('section', null, [el('h2', { text: 'What each stream found' }),
+      el('div', { 'class': 'grid' }, sums.map(function (s) { return el('div', { 'class': 'panel' }, [el('h3', { text: s.title }), el('p', { style: 'margin:0;font-size:14px', text: s.summary })]); }))]));
+    if (D.changelog && D.changelog.length) {
+      var log = el('div', { 'class': 'log' });
+      D.changelog.forEach(function (c) { log.appendChild(el('time', { text: c.at.replace('T', ' ').replace('Z', ' UTC') })); log.appendChild(el('span', { text: c.note })); });
+      m.appendChild(el('section', null, [el('h2', { text: 'Update log' }), el('div', { 'class': 'panel' }, [log])]));
+    }
+  }
+
+  function vOpps(m) {
+    var syn = D.synthesis, ops = syn && syn.opportunities || [];
+    m.appendChild(el('section', null, [el('h2', { text: 'Commercial opportunities' }),
+      el('p', { 'class': 'lede', text: 'Candidate places where human and agent cooperation could create measurable value, ranked by strength of evidence. Each is a judgement built on the linked evidence, and each names the simpler alternative that could make it unnecessary.' })]));
+    if (!ops.length) { m.appendChild(el('div', { 'class': 'panel pending', text: 'Opportunities are assessed once all research streams have reported.' })); return; }
+    var list = el('div', { 'class': 'list' });
+    ops.forEach(function (o, i) {
+      var dl = el('dl', { 'class': 'kv' });
+      [['Who', o.segment], ['Measurable value', o.measurable_value], ['Why now', o.why_now], ['Defensibility', o.defensibility], ['Simpler alternative', o.simpler_alternative], ['Main risks', o.risks], ['Cheapest next test', o.next_test]].forEach(function (r) {
+        if (r[1]) { dl.appendChild(el('dt', { text: r[0] })); dl.appendChild(el('dd', { text: r[1] })); }
+      });
+      list.appendChild(el('article', { 'class': 'panel', id: 'opp-' + (i + 1) }, [
+        el('div', { 'class': 'card-head' }, [el('h3', { text: (o.rank || i + 1) + '. ' + o.title }), el('span', { 'class': 'meta', style: 'display:flex;gap:10px;flex-wrap:wrap;align-items:center' }, [o['class'] ? pill(o['class']) : null, conf(o.confidence)])]),
+        el('p', { style: 'margin:0;max-width:80ch', text: o.description }), dl, idButtons(o.evidence_ids, 'Evidence'), idButtons(o.counter_ids, 'Against')]));
+    });
+    m.appendChild(list);
+    if (syn.open_questions && syn.open_questions.length) m.appendChild(el('section', null, [el('h2', { text: 'What this research could not establish' }), el('div', { 'class': 'panel' }, [el('ul', { 'class': 'plain' }, syn.open_questions.map(function (q) { return el('li', { text: q }); }))])]));
+  }
+
+  function vContra(m) {
+    var syn = D.synthesis, themes = syn && syn.contradictions || [];
+    var ch = D.findings.filter(function (f) { return f.stance === 'challenges'; });
+    m.appendChild(el('section', null, [el('h2', { text: 'Contradictory evidence' }),
+      el('p', { 'class': 'lede', text: 'Evidence that cuts against Rulo\'s assumptions or against the need for Rulo at all. ' + ch.length + ' of ' + D.findings.length + ' entries challenge the thesis.' })]));
+    if (themes.length) {
+      m.appendChild(el('div', { 'class': 'list' }, themes.map(function (t) {
+        return el('article', { 'class': 'finding challenges' }, [el('h3', { text: t.title }), el('p', { style: 'margin:0;max-width:82ch', text: t.detail }),
+          t.verdict ? el('p', { 'class': 'small', style: 'margin:0', text: 'Assessment: ' + t.verdict }) : null, idButtons(t.evidence_ids, 'Evidence')]);
+      })));
+    }
+    Object.keys(ASSUME).concat(['none']).forEach(function (a) {
+      var rows = ch.filter(function (f) { return f.assumption === a || (a === 'none' && !ASSUME[f.assumption]); });
+      if (!rows.length) return;
+      var hi = rows.filter(function (f) { return f.confidence === 'high'; }).concat(rows.filter(function (f) { return f.confidence !== 'high'; }));
+      var det = el('details', { 'class': 'panel' }, [el('summary', { text: (a === 'none' ? 'Against the need in general' : 'Against ' + ASSUME[a]) + ' (' + rows.length + ')' })]);
+      var inner = el('div', { 'class': 'list', style: 'margin-top:10px' }, hi.map(finding));
+      det.appendChild(inner); m.appendChild(det);
+    });
+    if (!ch.length) m.appendChild(el('div', { 'class': 'panel pending', text: 'No challenging evidence has landed yet. Research streams are still running.' }));
+  }
+
+  function vSegments(m) {
+    m.appendChild(el('section', null, [el('h2', { text: 'Customer segments' }),
+      el('p', { 'class': 'lede', text: 'Candidate segments as described by each research stream, including ones judged unattractive. "None found" for willingness to pay means the research found no evidence, which is itself a finding.' })]));
+    if (!D.segments.length) { m.appendChild(el('div', { 'class': 'panel pending', text: 'Segments appear as the industry research streams report.' })); return; }
+    var order = { high: 0, medium: 1, low: 2 };
+    var segs = D.segments.slice().sort(function (a, b) { return (order[a.confidence] || 2) - (order[b.confidence] || 2); });
+    m.appendChild(el('div', { 'class': 'list' }, segs.map(function (s) {
+      var dl = el('dl', { 'class': 'kv' });
+      [['Problem', s.problem], ['Business consequence', s.business_consequence], ['Buyer', s.buyer], ['Uses today', s.current_alternatives], ['Willingness to pay', s.willingness_to_pay_evidence], ['Runs agents today?', s.agent_readiness]].forEach(function (r) {
+        if (r[1]) { dl.appendChild(el('dt', { text: r[0] })); dl.appendChild(el('dd', { text: r[1] })); }
+      });
+      return el('article', { 'class': 'panel' }, [el('div', { 'class': 'card-head' }, [el('h3', { text: s.name }), conf(s.confidence)]),
+        s.description ? el('p', { style: 'margin:0;max-width:80ch', text: s.description }) : null, dl, idButtons(s.evidence_ids, 'Evidence'),
+        el('p', { 'class': 'tag', style: 'margin:0;white-space:normal', text: 'Stream: ' + streamTitle(s.stream) })]);
+    })));
+  }
+
+  function vCompetitors(m) {
+    m.appendChild(el('section', null, [el('h2', { text: 'Existing alternatives' }),
+      el('p', { 'class': 'lede', text: 'Incumbent platforms, model providers, startups, open source, protocols and the status quo. "Overlap" is what each already covers of Rulo\'s vision; "gap" is what research could show it does not do.' })]));
+    if (!D.competitors.length) { m.appendChild(el('div', { 'class': 'panel pending', text: 'Alternatives appear as the competitive research streams report.' })); return; }
+    var cat = '', thr = '', q = '';
+    var tbody = el('tbody'), count = el('span', { 'class': 'count' });
+    var cats = {}; D.competitors.forEach(function (c) { if (c.category) cats[c.category] = 1; });
+    function draw() {
+      tbody.textContent = '';
+      var order = { high: 0, medium: 1, low: 2 };
+      var rows = D.competitors.filter(function (c) {
+        return (!cat || c.category === cat) && (!thr || c.threat_level === thr) && (!q || [c.name, c.what_it_does, c.overlap_with_rulo, c.gap].join(' ').toLowerCase().indexOf(q) >= 0);
+      }).sort(function (a, b) { return (order[a.threat_level] === undefined ? 3 : order[a.threat_level]) - (order[b.threat_level] === undefined ? 3 : order[b.threat_level]); });
+      count.textContent = rows.length + ' of ' + D.competitors.length;
+      rows.forEach(function (c) {
+        tbody.appendChild(el('tr', null, [
+          el('td', { 'class': 'name' }, [link(c.name, c.source_url), el('div', { 'class': 'tag', style: 'white-space:normal', text: (c.category || '').replace(/_/g, ' ') + (c.source_date ? ' · ' + c.source_date : '') })]),
+          el('td', { 'class': 'threat-' + (c.threat_level || 'low'), text: c.threat_level || '–' }),
+          el('td', { 'class': 'wide', text: c.what_it_does || '' }), el('td', { 'class': 'wide', text: c.overlap_with_rulo || '' }), el('td', { 'class': 'wide', text: c.gap || '' }),
+          el('td', { 'class': 'wide', text: c.pricing || '' }), el('td', { 'class': 'wide', text: c.traction || '' })]));
+      });
+    }
+    var search = el('input', { type: 'search', id: 'c-search', placeholder: 'Search alternatives', 'aria-label': 'Search alternatives', on: { input: function () { q = search.value.trim().toLowerCase(); draw(); } } });
+    m.appendChild(el('div', { 'class': 'filters' }, [search,
+      select('c-cat', 'Category', Object.keys(cats).sort().map(function (k) { return [k, k.replace(/_/g, ' ')]; }), '', function (v) { cat = v; draw(); }),
+      select('c-threat', 'Threat to Rulo', [['high', 'High'], ['medium', 'Medium'], ['low', 'Low']], '', function (v) { thr = v; draw(); }), count]));
+    m.appendChild(el('div', { 'class': 'tablewrap' }, [el('table', null, [el('thead', null, [el('tr', null, ['Name', 'Threat', 'What it does', 'Overlap with Rulo', 'Gap', 'Pricing', 'Traction'].map(function (h) { return el('th', { text: h }); }))]), tbody])]));
+    draw();
+  }
+
+  function vMethod(m) {
+    var types = {}; D.findings.forEach(function (f) { var t = f.evidence_type || 'unspecified'; types[t] = (types[t] || 0) + 1; });
+    var sec = D.findings.filter(function (f) { return !f.primary_reached; }).length;
+    m.appendChild(el('section', null, [el('h2', { text: 'How to read this dashboard' }), el('div', { 'class': 'panel' }, [el('ul', { 'class': 'plain' }, [
+      el('li', { text: 'Observed problem: a documented problem that exists today, measured or reported.' }),
+      el('li', { text: 'Demonstrated demand: money or commitment has moved, such as revenue, paying customers, budgets or adoption counts.' }),
+      el('li', { text: 'Emerging opportunity: early real-world signals such as pilots, launches and early adopters.' }),
+      el('li', { text: 'Speculative: forecasts, vendor visions and scenarios. Shown with a dashed pill.' }),
+      el('li', { text: 'Every entry carries the address of its original source and an exact quote or figure. An entry without a source address is dropped before it reaches this page.' }),
+      el('li', { text: 'Interpretation is kept apart from evidence in a dashed box labelled "Inference, not evidence". Verdicts, opportunities and the bottom line are synthesis and say so.' }),
+      el('li', { text: 'Confidence rates the evidence behind a claim: who produced it, how, and whether the original was read. Vendor surveys and analyst forecasts rate lower than filings, government data and peer-reviewed research.' }),
+      el('li', { text: 'Research was done by parallel AI research agents reading public web sources in December 2026. Quotes should be spot-checked against the linked source before they are used externally.' })
+    ])])]));
+    var tb = el('tbody');
+    Object.keys(types).sort(function (a, b) { return types[b] - types[a]; }).forEach(function (t) { tb.appendChild(el('tr', null, [el('td', { text: t.replace(/_/g, ' ') }), el('td', { 'class': 'num', text: String(types[t]) })])); });
+    m.appendChild(el('section', null, [el('h2', { text: 'Evidence base' }),
+      el('p', { 'class': 'lede', text: D.findings.length + ' sourced entries. ' + sec + ' rely on a secondary source because the original could not be reached. ' + D.dropped.length + ' entries were dropped for lacking a source address.' }),
+      el('div', { 'class': 'tablewrap', style: 'max-width:420px' }, [el('table', null, [el('thead', null, [el('tr', null, [el('th', { text: 'Type of evidence' }), el('th', { 'class': 'num', text: 'Entries' })])]), tb])])]));
+    if (D.dropped.length) m.appendChild(el('section', null, [el('h2', { text: 'Dropped for lack of a source' }), el('div', { 'class': 'panel' }, [el('ul', { 'class': 'plain' }, D.dropped.map(function (d) { return el('li', { text: d.id + ': ' + d.claim }); }))])]));
+  }
+
+  function render() {
+    if (!D) return;
+    var v = view(), tabs = document.getElementById('tabs'), m = document.getElementById('main');
+    var counts = { findings: D.findings.length, contradictions: D.findings.filter(function (f) { return f.stance === 'challenges'; }).length, segments: D.segments.length, competitors: D.competitors.length, opportunities: (D.synthesis && D.synthesis.opportunities || []).length };
+    tabs.textContent = '';
+    VIEWS.forEach(function (x) {
+      tabs.appendChild(el('a', { href: '#' + x[0], 'aria-current': x[0] === v ? 'page' : null }, [x[1], counts[x[0]] !== undefined ? el('span', { 'class': 'n', text: String(counts[x[0]]) }) : null]));
+    });
+    m.textContent = '';
+    ({ overview: vOverview, findings: vFindings, opportunities: vOpps, contradictions: vContra, segments: vSegments, competitors: vCompetitors, method: vMethod })[v](m);
+    var done = D.streams.filter(function (s) { return s.status === 'complete'; }).length, st = document.getElementById('status');
+    st.textContent = '';
+    [['Updated', D.updated.replace('T', ' ').replace('Z', ' UTC')], ['Streams reported', done + ' / ' + D.streams.length], ['Sourced findings', String(D.findings.length)],
+     ['State', D.synthesis ? (D.synthesis.status === 'final' ? 'synthesis complete' : 'interim synthesis') : 'collecting evidence']].forEach(function (p) {
+      st.appendChild(el('span', null, [p[0] + ' ', el('b', { text: p[1] })]));
+    });
+  }
+
+  window.addEventListener('hashchange', function () { render(); window.scrollTo(0, 0); });
+  fetch('data.json', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (d) {
+    D = d; D.findings.forEach(function (f) { byId[f.id] = f; }); render();
+  }).catch(function (e) {
+    document.getElementById('main').textContent = '';
+    document.getElementById('main').appendChild(el('p', { 'class': 'notice', text: 'The research data file did not load (' + e.message + '). Reload the page; if it still fails, the data file is missing from this version.' }));
+    document.getElementById('status').textContent = 'Data unavailable';
+  });
+})();
+</script>
+</body>
+</html>
