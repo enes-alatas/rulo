@@ -1,6 +1,10 @@
 [
  {
   "at": "2026-12-15T16:29Z",
+  "note": "Science of cooperation stream reported: 41 findings, 24 challenging. Measured multi-agent cooperation often underperforms a single agent, and decentralised agents amplify errors more than centrally verified ones. Proactive suggestions help when rare and are rejected when frequent. A Copilot rollout across 66 firms left meeting time unchanged, so coordination remains unaddressed. Legal texts on workplace monitoring could not be opened; no benchmark for organisation-wide duplicate or dependency detection was found."
+ },
+ {
+  "at": "2026-12-15T16:29Z",
   "note": "Red team stream reported: 44 findings, 35 challenging. Verdicts on the case against Rulo: buyers want control over emergence (supported); most organisations are not yet multi-agent (supported on adoption); dependence on a model provider's subscription is fragile (supported); simpler tools suffice today, providers absorb the layer, and platform owners restrict it (each partly supported). 16 entries rest on search excerpts; durable neutral-layer counter-examples and startup casualties were not researched."
  },
  {
