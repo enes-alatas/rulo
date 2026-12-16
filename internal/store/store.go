@@ -2597,6 +2597,14 @@ type LoopChange struct {
 	Action   string
 	LoopID   string
 	LoopName string
+	// Fields are the settings an edit changed, by name and never by value,
+	// for an edit made through the management MCP (ADR-0067); nil for
+	// every other change.
+	Fields []string
+	// Note says why a loop a management token created isn't owned by the
+	// token's owner on a surface, naming no chat id; "" for every other
+	// change.
+	Note string
 }
 
 // The changes a loop's record holds: one per API route that changes a

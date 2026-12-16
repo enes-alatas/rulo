@@ -111,6 +111,12 @@ type changeView struct {
 	By     string `json:"by"`
 	Action string `json:"action"`
 	Loop   string `json:"loop"`
+	// Fields are the settings an edit through the management MCP changed,
+	// by name, and empty for every other change (ADR-0067).
+	Fields []string `json:"fields"`
+	// Note says why a loop a management token created isn't owned by the
+	// token's owner on a surface, "" for every other change.
+	Note string `json:"note"`
 }
 
 // handleChanges lists the change record, newest first. The loop parameter
@@ -138,7 +144,12 @@ func (server *Server) handleChanges(w http.ResponseWriter, r *http.Request) {
 	}
 	views := make([]changeView, 0, len(changes))
 	for _, change := range changes {
-		views = append(views, changeView{ID: change.ID, At: change.At, By: change.By, Action: change.Action, Loop: change.LoopName})
+		fields := change.Fields
+		if fields == nil {
+			fields = []string{}
+		}
+		views = append(views, changeView{ID: change.ID, At: change.At, By: change.By, Action: change.Action,
+			Loop: change.LoopName, Fields: fields, Note: change.Note})
 	}
 	writeJSON(w, http.StatusOK, views)
 }
