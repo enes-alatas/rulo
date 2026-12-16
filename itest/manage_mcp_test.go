@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -111,7 +112,7 @@ func TestAnAgentListsPausesAndResumesLoops(t *testing.T) {
 	hub := startServer(t, t.TempDir())
 	hub.createLoop("alpha", map[string]any{"mission": "the alpha mission, never listed", "fleet": false})
 	hub.createLoop("beta", map[string]any{"fleet": false})
-	token, id := hub.mintManagementToken("", map[string]any{"name": "watcher"})
+	token, id := hub.mintManagementToken("", map[string]any{"name": "watcher", "scopes": watchAndRun})
 	actor := "manage:watcher#" + id
 	agent := manageSession(t, hub.baseURL, token)
 
@@ -220,8 +221,8 @@ func TestTheManagementMCPTakesOnlyALiveManagementToken(t *testing.T) {
 	hub := startServerArgs(t, dataDir, "--runtime", "bare", "--cloud-listen", "0")
 	hub.createLoop("gamma", nil)
 	admin := hub.signedInAs("ada", "admin")
-	kept, _ := hub.mintManagementToken(admin, map[string]any{"name": "kept"})
-	revoked, revokedID := hub.mintManagementToken("", map[string]any{"name": "revoked"})
+	kept, _ := hub.mintManagementToken(admin, map[string]any{"name": "kept", "scopes": watchAndRun})
+	revoked, revokedID := hub.mintManagementToken("", map[string]any{"name": "revoked", "scopes": watchAndRun})
 
 	post := func(baseURL string, headers map[string]string) int {
 		t.Helper()
@@ -304,7 +305,7 @@ func TestAManagementTokenMintedBeforeTheRenameStillWorks(t *testing.T) {
 	dataDir := t.TempDir()
 	hub := startServerArgs(t, dataDir, "--runtime", "bare")
 	hub.createLoop("gamma", nil)
-	minted, mintedID := hub.mintManagementToken("", map[string]any{"name": "older-agent"})
+	minted, mintedID := hub.mintManagementToken("", map[string]any{"name": "older-agent", "scopes": watchAndRun})
 	if !strings.HasPrefix(minted, "rulo_manage_") {
 		t.Fatalf("a new token starts %.12q, want rulo_manage_", minted)
 	}
@@ -344,5 +345,113 @@ func TestAManagementTokenMintedBeforeTheRenameStillWorks(t *testing.T) {
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("the rulo_manage_ twin of an old token: %d, want 401", resp.StatusCode)
+	}
+}
+
+// manageTools is the names of the tools the management MCP offers session,
+// sorted and joined by commas.
+func manageTools(t *testing.T, session *mcp.ClientSession) string {
+	t.Helper()
+	tools, err := session.ListTools(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, tool := range tools.Tools {
+		names = append(names, tool.Name)
+	}
+	slices.Sort(names)
+	return strings.Join(names, ",")
+}
+
+// A token is minted with scopes, and the management MCP offers it only the
+// tools they open: read opens list_loops, run opens pause and resume, and
+// configure and credentials open nothing yet. A mint naming no scope, or
+// one there isn't, is refused. A token minted before scopes keeps the
+// first three tools, and the list says which is which (ADR-0067,
+// #1909).
+func TestATokenOpensOnlyItsScopesTools(t *testing.T) {
+	t.Parallel()
+	dataDir := t.TempDir()
+	hub := startServerArgs(t, dataDir, "--runtime", "bare")
+	hub.createLoop("delta", map[string]any{"fleet": false})
+
+	for _, body := range []map[string]any{
+		{"name": "no-scopes"},
+		{"name": "empty-scopes", "scopes": []string{}},
+		{"name": "unknown-scope", "scopes": []string{"read", "admin"}},
+	} {
+		if resp, out := hub.do("POST", "/api/management-tokens", body); resp.StatusCode != http.StatusBadRequest {
+			t.Fatalf("mint %v = %d %s, want 400", body, resp.StatusCode, out)
+		}
+	}
+
+	reader, _ := hub.mintManagementToken("", map[string]any{"name": "reader", "scopes": []string{"read"}})
+	runner, _ := hub.mintManagementToken("", map[string]any{"name": "runner", "scopes": []string{"run"}})
+	builder, _ := hub.mintManagementToken("", map[string]any{"name": "builder", "scopes": []string{"credentials", "configure"}})
+	older, olderID := hub.mintManagementToken("", map[string]any{"name": "older", "scopes": []string{"run", "read"}})
+
+	readerAgent := manageSession(t, hub.baseURL, reader)
+	if got := manageTools(t, readerAgent); got != "list_loops" {
+		t.Fatalf("a read token is offered %q, want list_loops alone", got)
+	}
+	if listed := listManaged(t, readerAgent); len(listed) != 1 {
+		t.Fatalf("a read token listed %v, want delta", listed)
+	}
+	if result, err := readerAgent.CallTool(context.Background(), &mcp.CallToolParams{
+		Name: "pause_loop", Arguments: map[string]any{"name": "delta"}}); err == nil && !result.IsError {
+		t.Fatal("a read token paused a loop")
+	}
+	if view := hub.loop("delta"); view.Status == "paused" {
+		t.Fatal("delta is paused after a read token's call")
+	}
+	if got := manageTools(t, manageSession(t, hub.baseURL, runner)); got != "pause_loop,resume_loop" {
+		t.Fatalf("a run token is offered %q, want pause_loop and resume_loop", got)
+	}
+	if got := manageTools(t, manageSession(t, hub.baseURL, builder)); got != "" {
+		t.Fatalf("a configure and credentials token is offered %q, want nothing yet", got)
+	}
+
+	listedScopes := map[string]string{}
+	for _, token := range hub.managementTokens() {
+		listedScopes[token.Name] = strings.Join(token.Scopes, ",")
+		if token.MintedBeforeScopes {
+			t.Fatalf("%s is listed as minted before scopes", token.Name)
+		}
+	}
+	want := map[string]string{"reader": "read", "runner": "run", "builder": "configure,credentials", "older": "read,run"}
+	if fmt.Sprint(listedScopes) != fmt.Sprint(want) {
+		t.Fatalf("the list shows scopes %v, want %v", listedScopes, want)
+	}
+
+	// older loses its scopes, as a token minted before them has none
+	hub.stop()
+	raw, err := sql.Open("sqlite", "file:"+datadir.DBPath(dataDir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result, err := raw.Exec(`UPDATE management_tokens SET scopes = '' WHERE id = ?`, olderID); err != nil {
+		t.Fatal(err)
+	} else if rows, _ := result.RowsAffected(); rows != 1 {
+		t.Fatalf("rewrote %d token rows, want 1", rows)
+	}
+	raw.Close()
+	hub = startServerArgs(t, dataDir, "--runtime", "bare")
+
+	for _, token := range hub.managementTokens() {
+		if token.Name != "older" {
+			continue
+		}
+		if !token.MintedBeforeScopes || token.Scopes == nil || len(token.Scopes) != 0 {
+			t.Fatalf("older is listed as %+v, want minted before scopes, with an empty scope list", token)
+		}
+	}
+	olderAgent := manageSession(t, hub.baseURL, older)
+	if got := manageTools(t, olderAgent); got != "list_loops,pause_loop,resume_loop" {
+		t.Fatalf("a token minted before scopes is offered %q, want the first three tools", got)
+	}
+	manageOK(t, olderAgent, "pause_loop", map[string]any{"name": "delta"}, &struct{}{})
+	if view := hub.loop("delta"); view.Status != "paused" {
+		t.Fatalf("delta after the older token's pause: %s, want paused", view.Status)
 	}
 }

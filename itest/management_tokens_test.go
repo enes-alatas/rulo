@@ -12,13 +12,19 @@ import (
 )
 
 type managementTokenJSON struct {
-	ID         string `json:"id"`
-	Name       string `json:"name"`
-	Owner      string `json:"owner"`
-	CreatedAt  int64  `json:"created_at"`
-	ExpiresAt  int64  `json:"expires_at"`
-	LastUsedAt int64  `json:"last_used_at"`
+	ID                 string   `json:"id"`
+	Name               string   `json:"name"`
+	Owner              string   `json:"owner"`
+	Scopes             []string `json:"scopes"`
+	MintedBeforeScopes bool     `json:"minted_before_scopes"`
+	CreatedAt          int64    `json:"created_at"`
+	ExpiresAt          int64    `json:"expires_at"`
+	LastUsedAt         int64    `json:"last_used_at"`
 }
+
+// watchAndRun is the scopes that open the first three tools, which a test
+// not about scopes mints with.
+var watchAndRun = []string{"read", "run"}
 
 var managementTokenShape = regexp.MustCompile(`^rulo_manage_[A-Za-z0-9_-]{43}$`)
 
@@ -80,20 +86,20 @@ func TestAManagementTokenIsShownOnceAndOpensNoOperatorRoute(t *testing.T) {
 	member := srv.signedInAs("mia", "member")
 
 	before := time.Now().UnixMilli()
-	token, id := srv.mintManagementToken(admin, map[string]any{"name": "watcher"})
-	other, _ := srv.mintManagementToken("", map[string]any{"name": "forever", "expires_at": 0})
+	token, id := srv.mintManagementToken(admin, map[string]any{"name": "watcher", "scopes": watchAndRun})
+	other, _ := srv.mintManagementToken("", map[string]any{"name": "forever", "scopes": watchAndRun, "expires_at": 0})
 	if other == token {
 		t.Fatal("two mints gave the same token")
 	}
-	if resp, out := srv.do("POST", "/api/management-tokens", map[string]any{"name": "watcher"}); resp.StatusCode != http.StatusConflict {
+	if resp, out := srv.do("POST", "/api/management-tokens", map[string]any{"name": "watcher", "scopes": watchAndRun}); resp.StatusCode != http.StatusConflict {
 		t.Fatalf("a second watcher = %d %s, want 409", resp.StatusCode, out)
 	}
-	for _, body := range []map[string]any{{"name": "Bad Name"}, {"name": "past", "expires_at": before - 1}} {
+	for _, body := range []map[string]any{{"name": "Bad Name", "scopes": watchAndRun}, {"name": "past", "scopes": watchAndRun, "expires_at": before - 1}} {
 		if resp, out := srv.do("POST", "/api/management-tokens", body); resp.StatusCode != http.StatusBadRequest {
 			t.Fatalf("mint %v = %d %s, want 400", body, resp.StatusCode, out)
 		}
 	}
-	if resp, out := srv.asCookie("POST", "/api/management-tokens", member, map[string]any{"name": "mias"}); resp.StatusCode != http.StatusForbidden {
+	if resp, out := srv.asCookie("POST", "/api/management-tokens", member, map[string]any{"name": "mias", "scopes": watchAndRun}); resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("a member's mint = %d %s, want 403", resp.StatusCode, out)
 	}
 
@@ -147,10 +153,10 @@ func TestARevokedManagementTokenStaysRevokedAcrossARestart(t *testing.T) {
 	srv := startServer(t, dataDir)
 	admin := srv.signedInAs("ada", "admin")
 	boss := srv.signedInAs("bea", "admin")
-	srv.mintManagementToken(admin, map[string]any{"name": "adas"})
-	_, beas := srv.mintManagementToken(boss, map[string]any{"name": "beas"})
-	_, revoked := srv.mintManagementToken("", map[string]any{"name": "revoked"})
-	srv.mintManagementToken("", map[string]any{"name": "kept"})
+	srv.mintManagementToken(admin, map[string]any{"name": "adas", "scopes": watchAndRun})
+	_, beas := srv.mintManagementToken(boss, map[string]any{"name": "beas", "scopes": watchAndRun})
+	_, revoked := srv.mintManagementToken("", map[string]any{"name": "revoked", "scopes": watchAndRun})
+	srv.mintManagementToken("", map[string]any{"name": "kept", "scopes": watchAndRun})
 
 	if resp, out := srv.asCookie("DELETE", "/api/management-tokens/"+revoked, admin, nil); resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("revoke = %d %s, want 204", resp.StatusCode, out)
@@ -187,8 +193,8 @@ func TestAManagementTokensOwnerRevokesItOnceDemoted(t *testing.T) {
 	srv := startServer(t, t.TempDir())
 	cara := srv.signedInAs("cara", "admin")
 	mia := srv.signedInAs("mia", "member")
-	_, caras := srv.mintManagementToken(cara, map[string]any{"name": "caras"})
-	_, operators := srv.mintManagementToken("", map[string]any{"name": "operators"})
+	_, caras := srv.mintManagementToken(cara, map[string]any{"name": "caras", "scopes": watchAndRun})
+	_, operators := srv.mintManagementToken("", map[string]any{"name": "operators", "scopes": watchAndRun})
 	if resp, out := srv.do("PATCH", "/api/users/cara", map[string]string{"role": "member"}); resp.StatusCode != http.StatusOK {
 		t.Fatalf("demote cara = %d %s", resp.StatusCode, out)
 	}

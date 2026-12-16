@@ -15,12 +15,13 @@ import (
 // by its SHA-256 alone.
 type managementTokens struct{ db *sql.DB }
 
-const managementTokenCols = `id, name, owner_user_id, created_at, expires_at, last_used_at`
+const managementTokenCols = `id, name, owner_user_id, scopes, created_at, expires_at, last_used_at`
 
 func scanManagementToken(row rowScanner) (*store.ManagementToken, error) {
 	var managementToken store.ManagementToken
 	var owner sql.NullString
-	err := row.Scan(&managementToken.ID, &managementToken.Name, &owner, &managementToken.CreatedAt, &managementToken.ExpiresAt, &managementToken.LastUsedAt)
+	var scopes string
+	err := row.Scan(&managementToken.ID, &managementToken.Name, &owner, &scopes, &managementToken.CreatedAt, &managementToken.ExpiresAt, &managementToken.LastUsedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, store.ErrNotFound
 	}
@@ -28,6 +29,9 @@ func scanManagementToken(row rowScanner) (*store.ManagementToken, error) {
 		return nil, err
 	}
 	managementToken.OwnerUserID = owner.String
+	if scopes != "" {
+		managementToken.Scopes = strings.Split(scopes, ",")
+	}
 	return &managementToken, nil
 }
 
@@ -36,9 +40,9 @@ func (table managementTokens) Mint(ctx context.Context, managementToken *store.M
 		managementToken.ID = "manage_" + strconv.FormatInt(time.Now().UnixNano(), 36)
 	}
 	minted := store.NewManagementToken()
-	_, err := table.db.ExecContext(ctx, `INSERT INTO management_tokens (id, name, owner_user_id, token_hash, created_at, expires_at, last_used_at)
-		VALUES (?,?,?,?,?,?,0)`, managementToken.ID, managementToken.Name, nullIfEmpty(managementToken.OwnerUserID), tokenHash(minted),
-		managementToken.CreatedAt, managementToken.ExpiresAt)
+	_, err := table.db.ExecContext(ctx, `INSERT INTO management_tokens (id, name, owner_user_id, scopes, token_hash, created_at, expires_at, last_used_at)
+		VALUES (?,?,?,?,?,?,?,0)`, managementToken.ID, managementToken.Name, nullIfEmpty(managementToken.OwnerUserID),
+		strings.Join(managementToken.Scopes, ","), tokenHash(minted), managementToken.CreatedAt, managementToken.ExpiresAt)
 	if err != nil && strings.Contains(err.Error(), "UNIQUE") {
 		return "", store.ErrDuplicate
 	}
