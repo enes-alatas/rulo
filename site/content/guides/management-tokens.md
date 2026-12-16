@@ -37,8 +37,20 @@ bearer. It offers a token only the tools its scopes open:
 
 - `read` opens `list_loops`: each loop's name, runtime, state, whether it
   is paused and whether `resume_loop` can resume it, its health (`ok`,
-  `warning` or `failing`) and when its latest turn started. No mission,
-  message or secret.
+  `warning` or `failing`) and when its latest turn started. It also
+  opens:
+  - `get_loop`, by the loop's name: its runtime, model, effort, pacing,
+    wake range, idle timeout, daily cap, Claude login and team; the
+    connections it holds, by name and kind; and for Telegram and Slack
+    whether it has a bot, with the bot's public name.
+  - `list_teams`: each team's name, description, home channel, Claude
+    login and loops.
+  - `list_connections`: each connection's name and kind, the loop it is
+    private to, if any, and the loops and teams that hold it. A revoked
+    connection isn't listed.
+
+  No read carries a mission, a message, a connection's config or a
+  secret.
 - `run` opens `pause_loop` and `resume_loop`, by the loop's name, as the
   control room's Pause and Resume. An agent resumes only a loop an agent
   paused: a person's pause, from the control room or the API, stays
@@ -46,8 +58,8 @@ bearer. It offers a token only the tools its scopes open:
   is.
 - `configure` and `credentials` can be minted, but open no tools yet.
 
-A token minted before scopes keeps all three tools above, and gains none
-that come later.
+A token minted before scopes keeps `list_loops`, `pause_loop` and
+`resume_loop`, and gains none that come later.
 
 Each pause and resume is on the loop's change record as
 `manage:<token name>#<token id>`.
