@@ -1,4 +1,4 @@
-import type { ManagementToken, ManagementTokenMint } from './api'
+import type { ManagementToken, ManagementTokenMint, ManagementTokenScope } from './api'
 import { formatAgo } from './format'
 
 // How long a minted token lasts, as Settings offers it (ADR-0067):
@@ -6,10 +6,34 @@ import { formatAgo } from './format'
 // API's alone.
 export type ManagementTokenLife = 'default' | 'none'
 
-// The mint a name and a life ask for: the default leaves expires_at out,
-// so the hub's own default applies rather than one counted here.
-export function managementTokenMint(name: string, life: ManagementTokenLife): ManagementTokenMint {
-  return life === 'none' ? { name, expires_at: 0 } : { name }
+// The scopes Settings offers, in the order the hub lists them (ADR-0067), each
+// with what it allows. `trusted` marks the two that together reach every
+// credential the hub holds, which the mint form warns about.
+export const MANAGEMENT_TOKEN_SCOPES: { scope: ManagementTokenScope; allows: string; trusted: boolean }[] = [
+  { scope: 'read', allows: 'See how the fleet is set up: its loops, teams and connections.', trusted: false },
+  { scope: 'run', allows: 'Pause a loop, and resume one an agent paused.', trusted: false },
+  {
+    scope: 'configure',
+    allows: "Create loops and teams, and edit a loop's mission and settings.",
+    trusted: true,
+  },
+  {
+    scope: 'credentials',
+    allows: 'Give a loop its chat bot, create secrets, attach connections, and move a loop into a team.',
+    trusted: true,
+  },
+]
+
+// The mint a name, a life and the ticked scopes ask for: the default life
+// leaves expires_at out, so the hub's own default applies rather than one
+// counted here. Scopes go in the order the form lists them.
+export function managementTokenMint(
+  name: string,
+  life: ManagementTokenLife,
+  ticked: ReadonlySet<ManagementTokenScope>,
+): ManagementTokenMint {
+  const scopes = MANAGEMENT_TOKEN_SCOPES.map((s) => s.scope).filter((scope) => ticked.has(scope))
+  return life === 'none' ? { name, expires_at: 0, scopes } : { name, scopes }
 }
 
 // Who minted a token: a user by name, or the operator token, which is no

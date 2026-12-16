@@ -181,6 +181,10 @@ token's owner or an admin revokes one.
   token.
 - It ends 90 days after it is minted unless its minter picks another
   date or none, and a removed user's tokens go with them.
+- Settings mints one with the scopes an admin ticks, and won't send a
+  mint with none. It says beside `configure` and `credentials` to mint
+  them only for an agent trusted as the operator, and its list shows each
+  token's scopes, or that it was minted before scopes (#1910).
 - It is masked by its shape, `rulo_manage_` and 43 base64url characters,
   wherever the redactor runs, and the secret scan fails a committed one.
   One minted before the rename to Rulo starts `spool_manage_`: it

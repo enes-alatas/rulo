@@ -3703,6 +3703,81 @@ textarea {
 .management-token-minted p {
   margin: 0;
 }
+/* the mint form's scopes (#1910): a tick each, its name over what it
+   allows, and on the two that reach every credential a warning beneath in
+   amber, the colour of something wanting attention */
+.management-token-scopes {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.management-token-scopes legend {
+  padding: 0;
+  margin-bottom: 5px;
+  font-family: var(--mono);
+  font-size: var(--fs-label);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.management-token-scope {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: var(--fs-body);
+  cursor: pointer;
+}
+.management-token-scope input {
+  flex: none;
+  margin-top: 3px;
+  accent-color: var(--ready);
+}
+.management-token-scope-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.management-token-scope-name {
+  font-family: var(--mono);
+}
+.management-token-scope-allows {
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+.management-token-scope-warning {
+  font-size: var(--fs-small);
+  color: var(--active);
+}
+.management-token-mint {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.management-token-why {
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+/* a token's scopes beside its name, plain mono words as the name is */
+.management-token-held {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.management-token-held-scope {
+  font-family: var(--mono);
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+  border: 1px solid var(--hairline);
+  border-radius: 5px;
+  padding: 0 6px;
+}
+.management-token-unscoped {
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
 /* the id field takes what --model takes, so it reads as one */
 .field input.mono,
 .field textarea.mono {
