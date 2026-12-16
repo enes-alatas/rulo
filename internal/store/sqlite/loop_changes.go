@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"strings"
 
 	"github.com/enes-alatas/rulo/internal/store"
 )
@@ -16,8 +17,8 @@ func (table loopChanges) Record(ctx context.Context, change *store.LoopChange) e
 		return err
 	}
 	defer tx.Rollback()
-	res, err := tx.ExecContext(ctx, `INSERT INTO loop_changes (at, actor, action, loop_id, loop_name) VALUES (?,?,?,?,?)`,
-		change.At, change.By, change.Action, change.LoopID, change.LoopName)
+	res, err := tx.ExecContext(ctx, `INSERT INTO loop_changes (at, actor, action, loop_id, loop_name, fields, note) VALUES (?,?,?,?,?,?,?)`,
+		change.At, change.By, change.Action, change.LoopID, change.LoopName, strings.Join(change.Fields, ","), change.Note)
 	if err != nil {
 		return err
 	}
@@ -38,7 +39,7 @@ func (table loopChanges) Record(ctx context.Context, change *store.LoopChange) e
 }
 
 func (table loopChanges) List(ctx context.Context, filter store.LoopChangeFilter) ([]*store.LoopChange, error) {
-	query := `SELECT id, at, actor, action, loop_id, loop_name FROM loop_changes WHERE 1=1`
+	query := `SELECT id, at, actor, action, loop_id, loop_name, fields, note FROM loop_changes WHERE 1=1`
 	var args []any
 	if filter.LoopID != "" {
 		query += ` AND loop_id=?`
@@ -61,8 +62,12 @@ func (table loopChanges) List(ctx context.Context, filter store.LoopChangeFilter
 	changes := []*store.LoopChange{}
 	for rows.Next() {
 		var change store.LoopChange
-		if err := rows.Scan(&change.ID, &change.At, &change.By, &change.Action, &change.LoopID, &change.LoopName); err != nil {
+		var fields string
+		if err := rows.Scan(&change.ID, &change.At, &change.By, &change.Action, &change.LoopID, &change.LoopName, &fields, &change.Note); err != nil {
 			return nil, err
+		}
+		if fields != "" {
+			change.Fields = strings.Split(fields, ",")
 		}
 		changes = append(changes, &change)
 	}

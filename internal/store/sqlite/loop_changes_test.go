@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/enes-alatas/rulo/internal/store"
@@ -65,5 +66,39 @@ func TestLoopChangesNameWhoActed(t *testing.T) {
 	record(40, "olive", store.LoopChangeDelete)
 	if gone, err := changes.List(ctx, store.LoopChangeFilter{LoopName: "aster"}); err != nil || len(gone) != 4 || gone[0].Action != store.LoopChangeDelete {
 		t.Fatalf("a deleted loop's record = %+v, %v; want four changes, the delete first", gone, err)
+	}
+}
+
+// A change through the management MCP keeps the fields an edit changed,
+// by name, and a create's note on its owner; every other change reads
+// back with neither (ADR-0067).
+func TestALoopChangeKeepsTheFieldsItNamed(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	changes := db.LoopChanges()
+	for _, change := range []*store.LoopChange{
+		{At: 1, By: "olive", Action: store.LoopChangeCreate, LoopID: "l1", LoopName: "aster"},
+		{At: 2, By: "manage:builder#manage_1", Action: store.LoopChangeCreate, LoopID: "l2", LoopName: "briar",
+			Note: "on Slack it has no owner"},
+		{At: 3, By: "manage:builder#manage_1", Action: store.LoopChangeEdit, LoopID: "l1", LoopName: "aster",
+			Fields: []string{"mission", "model"}},
+	} {
+		if err := changes.Record(ctx, change); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := changes.List(ctx, store.LoopChangeFilter{LoopName: "aster"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || strings.Join(got[0].Fields, ",") != "mission,model" || got[0].Note != "" || got[1].Fields != nil || got[1].Note != "" {
+		t.Fatalf("aster's record reads %+v %+v, want the edit's mission and model, and nothing more on the create", got[0], got[1])
+	}
+	briar, err := changes.List(ctx, store.LoopChangeFilter{LoopName: "briar"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(briar) != 1 || briar[0].Note != "on Slack it has no owner" || briar[0].Fields != nil {
+		t.Fatalf("briar's record reads %+v, want its create's note", briar)
 	}
 }
