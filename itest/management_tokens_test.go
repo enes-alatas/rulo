@@ -22,8 +22,8 @@ type managementTokenJSON struct {
 	LastUsedAt         int64    `json:"last_used_at"`
 }
 
-// watchAndRun is the scopes that open the first three tools, which a test
-// not about scopes mints with.
+// watchAndRun is read and run, which open the first three tools among
+// theirs: a test not about scopes mints with them.
 var watchAndRun = []string{"read", "run"}
 
 var managementTokenShape = regexp.MustCompile(`^rulo_manage_[A-Za-z0-9_-]{43}$`)

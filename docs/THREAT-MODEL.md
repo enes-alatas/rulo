@@ -202,12 +202,20 @@ loop listener.
   but under its `Host`, cross-site and body-size checks, before the
   token is read.
 - It offers a token only the tools its scopes open (ADR-0067 item 7,
-  #1909): `read` opens `list_loops`, `run` opens `pause_loop` and
+  #1909): `read` opens `list_loops`, `get_loop`, `list_teams` and
+  `list_connections` (#1911), `run` opens `pause_loop` and
   `resume_loop`, and `configure` and `credentials` open nothing yet. A
-  token's scopes are fixed at mint; one minted before scopes keeps those
-  three tools and gains none that come later. The list carries a loop's
-  name, runtime, state, pause and health, and no mission, message,
-  problem text, secret or token.
+  token's scopes are fixed at mint; one minted before scopes keeps
+  `list_loops`, `pause_loop` and `resume_loop` and gains none that come
+  later. The list carries a loop's name, runtime, state, pause and
+  health. `get_loop` carries a loop's settings, the connections it holds
+  by name and kind, and per chat surface whether a bot is attached, with
+  the bot's public username. `list_teams` carries each team's name,
+  description, home channel, Claude login and loops. `list_connections`
+  carries each live connection's name and kind, the loop it is private
+  to, and the loops and teams that hold it. No read carries a mission, a
+  message, a turn, problem text, a connection's config, a secret or a
+  token.
 - A token resumes only a loop a token paused. The hub keeps a loop's
   first pauser until it is resumed, so a token pausing a person's pause
   again doesn't make it its own. The worst a stolen token does is pause

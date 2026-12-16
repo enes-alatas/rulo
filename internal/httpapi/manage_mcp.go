@@ -134,6 +134,9 @@ func (server *Server) addFirstTools(mcpServer *mcp.Server, identity managementto
 // addReadTools adds the tools the read scope opens.
 func (server *Server) addReadTools(mcpServer *mcp.Server) {
 	server.addListLoops(mcpServer)
+	server.addGetLoop(mcpServer)
+	server.addListTeams(mcpServer)
+	server.addListConnections(mcpServer)
 }
 
 // addRunTools adds the tools the run scope opens, which act as identity.

@@ -116,17 +116,8 @@ func TestAnAgentListsPausesAndResumesLoops(t *testing.T) {
 	actor := "manage:watcher#" + id
 	agent := manageSession(t, hub.baseURL, token)
 
-	tools, err := agent.ListTools(context.Background(), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var names []string
-	for _, tool := range tools.Tools {
-		names = append(names, tool.Name)
-	}
-	slices.Sort(names)
-	if strings.Join(names, ",") != "list_loops,pause_loop,resume_loop" {
-		t.Fatalf("the management mcp offers %v, want list_loops, pause_loop and resume_loop alone", names)
+	if got, want := manageTools(t, agent), readTools+",pause_loop,resume_loop"; got != want {
+		t.Fatalf("the management mcp offers %q, want %s", got, want)
 	}
 
 	listed := manageCall(t, agent, "list_loops", map[string]any{})
@@ -392,8 +383,8 @@ func TestATokenOpensOnlyItsScopesTools(t *testing.T) {
 	older, olderID := hub.mintManagementToken("", map[string]any{"name": "older", "scopes": []string{"run", "read"}})
 
 	readerAgent := manageSession(t, hub.baseURL, reader)
-	if got := manageTools(t, readerAgent); got != "list_loops" {
-		t.Fatalf("a read token is offered %q, want list_loops alone", got)
+	if got := manageTools(t, readerAgent); got != readTools {
+		t.Fatalf("a read token is offered %q, want %s", got, readTools)
 	}
 	if listed := listManaged(t, readerAgent); len(listed) != 1 {
 		t.Fatalf("a read token listed %v, want delta", listed)

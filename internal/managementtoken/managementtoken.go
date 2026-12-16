@@ -32,7 +32,8 @@ const ActorPrefix = "manage:"
 // The scopes a token is minted with (ADR-0067). Each opens its own
 // tools, and a token's are fixed at mint.
 const (
-	// ScopeRead opens the reads: list_loops, for now.
+	// ScopeRead opens the reads: the loops, a loop's settings, the teams
+	// and the connections.
 	ScopeRead = "read"
 	// ScopeRun opens pausing and resuming a loop.
 	ScopeRun = "run"
