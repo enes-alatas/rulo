@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/enes-alatas/rulo/internal/managementtoken"
 	"github.com/enes-alatas/rulo/internal/operator"
 	"github.com/enes-alatas/rulo/internal/store"
 	"github.com/enes-alatas/rulo/internal/users"
@@ -151,6 +152,13 @@ func changeExempt(path string) bool {
 type caller struct {
 	user    *store.User
 	session string
+	// manager is the management token a tool of the management MCP calls a
+	// handler as, nil for every request from outside (ADR-0067).
+	manager *managementtoken.Identity
+	// owner is where a loop the management token creates took its owner
+	// from, written by the create and read back by the tool and the
+	// change record.
+	owner *ownerChoice
 }
 
 type callerKey struct{}

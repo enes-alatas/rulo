@@ -100,6 +100,7 @@ func TestDockerRows(t *testing.T) {
 		{"DockerWorkstationFromBeforeTheRenameMoves", dockerWorkstationFromBeforeTheRenameMoves},
 		{"ABareHubRemovesTheOldProxy", aBareHubRemovesTheOldProxy},
 		{"LangfuseFollowsTheWall", langfuseFollowsTheWall},
+		{"AnAgentCreatesAndEditsADockerLoop", anAgentCreatesAndEditsADockerLoop},
 	} {
 		t.Run(row.name, row.run)
 	}

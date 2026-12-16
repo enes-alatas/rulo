@@ -1,6 +1,6 @@
 # ADR-0067: An operator's agent manages the hub through Spool's MCP server, with a scoped token
 
-Date: 2026-11-08 · Status: accepted (the operator decided on 2026-11-07 that Spool is manageable by agents through an MCP server of its own, with a first cut in 1.0, #1400; he answered the four open questions on 2026-11-08, in a direct message to Milo, recorded on #1408: items 2 and 5 as written, item 4's operator listener, item 2's narrower resume and item 3's 90-day default; he accepts the whole on merge of #1408, per the 2026-11-08 thread there) · Amended: 2026-11-08 (renamed: agent token → management token, `/agent/mcp` → `/manage/mcp`, the operator's decision on #1400); 2026-12-16 (item 7: a token is minted with scopes, and the MCP covers what an operator does except users, #1907) · Relates to: ADR-0026, ADR-0030, ADR-0046, ADR-0048, ADR-0056, ADR-0061
+Date: 2026-11-08 · Status: accepted (the operator decided on 2026-11-07 that Spool is manageable by agents through an MCP server of its own, with a first cut in 1.0, #1400; he answered the four open questions on 2026-11-08, in a direct message to Milo, recorded on #1408: items 2 and 5 as written, item 4's operator listener, item 2's narrower resume and item 3's 90-day default; he accepts the whole on merge of #1408, per the 2026-11-08 thread there) · Amended: 2026-11-08 (renamed: agent token → management token, `/agent/mcp` → `/manage/mcp`, the operator's decision on #1400); 2026-12-16 (item 7: a token is minted with scopes, and the MCP covers what an operator does except users, #1907); 2026-12-16 (item 7: a created loop's owner, surface by surface, #1912) · Relates to: ADR-0026, ADR-0030, ADR-0046, ADR-0048, ADR-0056, ADR-0061
 
 ## Context
 
@@ -313,6 +313,15 @@ the token it holds, and where it is served.
        range, and the plan cap is a hub setting, which stays out.
      - A new loop's owner, the user its `owner_dm` reaches, is the
        token's owner.
+       **Amendment (2026-12-16, #1912):** a token's owner is the user
+       who minted it, and a loop's owner is a sender, one per surface,
+       whom a user reaches through a link. So a created loop is owned, on
+       each surface, by the sender the token's owner is linked to there,
+       while that sender is allowed. Elsewhere, and for a token the
+       operator token minted, it keeps what a loop made in the control
+       room gets: the hub's default owner on Telegram, and none on
+       Slack. Where it isn't the token's owner, `create_loop`'s answer
+       and the loop's change record say so and why, naming no chat id.
      - A new loop lands in the channels the control room puts a loop
        with no team in, and a loop moved into a team lands in its
        team's home channel, as it does from the control room. Choosing

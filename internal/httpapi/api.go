@@ -1120,6 +1120,7 @@ func (server *Server) prepareLoop(ctx context.Context, req *createLoopReq) (*sto
 	// the first allowlisted sender no member's or admin's link allowed,
 	// reassignable per loop (#73, ADR-0051).
 	loopRecord.OwnerTGUserID = server.defaultOwnerID(ctx)
+	server.ownedByTokenOwner(ctx, loopRecord)
 
 	if refusal := server.loopTeamRefusal(ctx, req.Team); refusal != nil {
 		return nil, refusal

@@ -204,18 +204,34 @@ loop listener.
 - It offers a token only the tools its scopes open (ADR-0067 item 7,
   #1909): `read` opens `list_loops`, `get_loop`, `list_teams` and
   `list_connections` (#1911), `run` opens `pause_loop` and
-  `resume_loop`, `credentials` opens `set_loop_bot` (#1914), and
-  `configure` opens nothing yet. A token's scopes are fixed at mint;
-  one minted before scopes keeps `list_loops`, `pause_loop` and
-  `resume_loop` and gains none that come later. The list carries a
-  loop's name, runtime, state, pause and health. `get_loop` carries a
-  loop's settings, the connections it holds by name and kind, and per
-  chat surface whether a bot is attached, with the bot's public
-  username. `list_teams` carries each team's name, description, home
-  channel, Claude login and loops. `list_connections` carries each live
-  connection's name and kind, the loop it is private to, and the loops
-  and teams that hold it. No read carries a mission, a message, a turn,
-  problem text, a connection's config, a secret or a token.
+  `resume_loop`, `configure` opens `create_loop`, `update_loop`,
+  `get_mission` and `create_team` (#1912), and `credentials` opens
+  `set_loop_bot` (#1914). A token's scopes are fixed at mint; one minted
+  before scopes keeps `list_loops`, `pause_loop` and `resume_loop` and
+  gains none that come later. The list carries a loop's name, runtime,
+  state, pause and health. `get_loop` carries a loop's settings, the
+  connections it holds by name and kind, and per chat surface whether a
+  bot is attached, with the bot's public username. `list_teams` carries
+  each team's name, description, home channel, Claude login and loops.
+  `list_connections` carries each live connection's name and kind, the
+  loop it is private to, and the loops and teams that hold it. No read
+  carries a mission, a message, a turn, problem text, a connection's
+  config, a secret or a token; `get_mission`, under `configure`, is the
+  one tool that answers with a mission.
+- `configure`'s tools act on docker loops alone. `create_loop` makes one
+  on the hub's default image and limits, in no team, and is refused on a
+  hub with no docker; `update_loop` and `get_mission` refuse a bare loop
+  and a cloud loop, saying why. They go through the control room's own
+  create, edit and team handlers, as the token, so each is checked as a
+  person's call is, but ranks below a member: a role check inside a
+  handler refuses it, so the scope alone lets a tool through. A created
+  loop takes its first turn at once, and
+  `update_loop` sets the daily cap, so only the plan cap bounds what a
+  token with `configure` spends. A created loop's owner, on each
+  surface, is the sender the token's owner is linked to there, while
+  that sender is allowed, and otherwise what a control-room create gives:
+  the hub's default owner on Telegram, none on Slack. The tool's answer
+  and the change record say which, naming no chat id.
 - A token resumes only a loop a token paused. The hub keeps a loop's
   first pauser until it is resumed, so a token pausing a person's pause
   again doesn't make it its own. The worst a stolen token with `read`
@@ -243,12 +259,14 @@ loop listener.
     a token stops masking the old one, as replacing it from the control
     room does. And whoever holds the token can point a loop's chat at a
     bot they own, and read what the loop says there.
-- A pause and a resume are on the loop's change record under the token's
-  name and id; reads are not recorded.
-- **Decided, not built yet: the tools of `configure` and `credentials`**
-  (ADR-0067 item 7, #1907). `read` and `run` stay bounded as above. `configure` rewrites the
-  missions of docker loops, so it reaches every credential one of them
-  already holds, its own loop's included when a loop holds the token.
+- A pause, a resume, a created loop and an edit are on the loop's change
+  record under the token's name and id, an edit naming the fields it
+  changed and never a value; reads are not recorded.
+- **What `configure` and `credentials` reach** (ADR-0067 item 7, #1907;
+  `credentials` opens `set_loop_bot` alone so far). `read` and `run` stay
+  bounded as above. `configure` rewrites the missions of docker loops,
+  so it reaches every credential one of them already holds, its own
+  loop's included when a loop holds the token.
   It never touches a bare loop, which can read the operator token, or
   a cloud loop, which reaches the claude.ai account. Choosing a Claude
   login spends that login's plan but hands over no token. `credentials`
