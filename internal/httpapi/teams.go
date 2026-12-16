@@ -51,7 +51,7 @@ type teamView struct {
 }
 
 func (server *Server) teamViews(r *http.Request, teams ...*store.Team) ([]teamView, error) {
-	names, err := server.loopNames(r)
+	names, err := server.loopNames(r.Context())
 	if err != nil {
 		return nil, err
 	}
@@ -68,8 +68,8 @@ func (server *Server) teamViews(r *http.Request, teams ...*store.Team) ([]teamVi
 }
 
 // loopNames maps every loop's id to its name.
-func (server *Server) loopNames(r *http.Request) (map[string]string, error) {
-	loops, err := server.Store.Loops().List(r.Context())
+func (server *Server) loopNames(ctx context.Context) (map[string]string, error) {
+	loops, err := server.Store.Loops().List(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -438,7 +438,7 @@ func (server *Server) teamHasLoops(w http.ResponseWriter, r *http.Request, name 
 		server.teamErr(w, err, name)
 		return
 	}
-	names, err := server.loopNames(r)
+	names, err := server.loopNames(r.Context())
 	if err != nil {
 		server.jsonErr(w, 500, "%v", err)
 		return
