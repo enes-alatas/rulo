@@ -56,7 +56,12 @@ bearer. It offers a token only the tools its scopes open:
   paused: a person's pause, from the control room or the API, stays
   theirs to lift, and an agent pausing it again doesn't change whose it
   is.
-- `configure` and `credentials` can be minted, but open no tools yet.
+- `credentials` opens `set_loop_bot`: give a docker loop its Telegram bot
+  token, or its Slack app's two tokens, or none of them to detach its
+  bot. It answers with the bot's public name and never with a token, and
+  it refuses a bare or a cloud loop. Mint `credentials` only for an agent
+  you trust as yourself.
+- `configure` can be minted, but opens no tools yet.
 
 A token minted before scopes keeps `list_loops`, `pause_loop` and
 `resume_loop`, and gains none that come later.

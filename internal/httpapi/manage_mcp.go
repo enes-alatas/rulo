@@ -88,6 +88,9 @@ func (server *Server) manageMCPHandler() http.Handler {
 		if identity.Has(managementtoken.ScopeRun) {
 			server.addRunTools(mcpServer, identity)
 		}
+		if identity.Has(managementtoken.ScopeCredentials) {
+			server.addCredentialsTools(mcpServer, identity)
+		}
 		return mcpServer
 	}, &mcp.StreamableHTTPOptions{
 		Stateless: true,

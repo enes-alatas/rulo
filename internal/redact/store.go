@@ -170,6 +170,15 @@ func (eventStore events) Insert(ctx context.Context, ev *store.Event) (int64, er
 	return eventStore.EventStore.Insert(ctx, ev)
 }
 
+// Rewrite passes what clean makes of a payload through the redactor too,
+// so a rewrite can only mask more: whatever clean returns, a held secret
+// is not written back.
+func (eventStore events) Rewrite(ctx context.Context, since int64, clean func(string) string) (int, error) {
+	return eventStore.EventStore.Rewrite(ctx, since, func(payload string) string {
+		return eventStore.redactor.Text(clean(payload))
+	})
+}
+
 type messages struct {
 	store.MessageStore
 	redactor *Redactor

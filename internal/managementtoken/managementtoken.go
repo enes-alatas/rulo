@@ -40,8 +40,8 @@ const (
 	// ScopeConfigure opens nothing yet; it will open creating loops and
 	// teams and editing a loop.
 	ScopeConfigure = "configure"
-	// ScopeCredentials opens nothing yet; it will open the tools that give
-	// a loop credentials.
+	// ScopeCredentials opens the tools that give a docker loop credentials:
+	// set_loop_bot, for now.
 	ScopeCredentials = "credentials"
 )
 

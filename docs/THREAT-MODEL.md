@@ -204,22 +204,45 @@ loop listener.
 - It offers a token only the tools its scopes open (ADR-0067 item 7,
   #1909): `read` opens `list_loops`, `get_loop`, `list_teams` and
   `list_connections` (#1911), `run` opens `pause_loop` and
-  `resume_loop`, and `configure` and `credentials` open nothing yet. A
-  token's scopes are fixed at mint; one minted before scopes keeps
-  `list_loops`, `pause_loop` and `resume_loop` and gains none that come
-  later. The list carries a loop's name, runtime, state, pause and
-  health. `get_loop` carries a loop's settings, the connections it holds
-  by name and kind, and per chat surface whether a bot is attached, with
-  the bot's public username. `list_teams` carries each team's name,
-  description, home channel, Claude login and loops. `list_connections`
-  carries each live connection's name and kind, the loop it is private
-  to, and the loops and teams that hold it. No read carries a mission, a
-  message, a turn, problem text, a connection's config, a secret or a
-  token.
+  `resume_loop`, `credentials` opens `set_loop_bot` (#1914), and
+  `configure` opens nothing yet. A token's scopes are fixed at mint;
+  one minted before scopes keeps `list_loops`, `pause_loop` and
+  `resume_loop` and gains none that come later. The list carries a
+  loop's name, runtime, state, pause and health. `get_loop` carries a
+  loop's settings, the connections it holds by name and kind, and per
+  chat surface whether a bot is attached, with the bot's public
+  username. `list_teams` carries each team's name, description, home
+  channel, Claude login and loops. `list_connections` carries each live
+  connection's name and kind, the loop it is private to, and the loops
+  and teams that hold it. No read carries a mission, a message, a turn,
+  problem text, a connection's config, a secret or a token.
 - A token resumes only a loop a token paused. The hub keeps a loop's
   first pauser until it is resumed, so a token pausing a person's pause
-  again doesn't make it its own. The worst a stolen token does is pause
-  loops, which a person undoes and revoking the token ends.
+  again doesn't make it its own. The worst a stolen token with `read`
+  and `run` alone does is pause loops, which a person undoes and
+  revoking the token ends.
+- `set_loop_bot` (#1914) attaches, replaces or detaches a docker loop's
+  Telegram bot or Slack app, with the control room's checks: one
+  surface per loop, a Slack app as one pair, and a live check of the
+  token. It refuses a bare or a cloud loop. It answers with the
+  surface and the bot's public name, never a token, and a refusal
+  quotes none.
+  - **Holds:** the tokens a call carried, a refused one included, are
+    masked in every loop's events stored from ten minutes before the
+    call, once it ends. The redactor then holds them for ten minutes
+    after it, so they are masked on the way in to whatever the hub
+    writes then. That covers the calling turn's tool call wherever it
+    lands, before or after the call, and the model restating the
+    value. A token the hub stores stays masked after those ten minutes;
+    a refused one doesn't.
+  - **Doesn't hold:** a backup made during the call, or a person
+    watching the calling loop's live stream then, sees the value. So
+    does the calling loop's own session file in its workstation, where
+    the CLI keeps its transcript. A refused token written more than ten
+    minutes after the call, or restated later, is not masked. Replacing
+    a token stops masking the old one, as replacing it from the control
+    room does. And whoever holds the token can point a loop's chat at a
+    bot they own, and read what the loop says there.
 - A pause and a resume are on the loop's change record under the token's
   name and id; reads are not recorded.
 - **Decided, not built yet: the tools of `configure` and `credentials`**

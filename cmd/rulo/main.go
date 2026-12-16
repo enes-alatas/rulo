@@ -724,6 +724,16 @@ func main() {
 				log.Error("reload secrets for redaction", "err", err)
 			}
 		},
+		RedactStored: func(ctx context.Context, since int64, until time.Time, also map[string]string) {
+			values := make([]redact.Secret, 0, len(also))
+			for name, value := range also {
+				values = append(values, redact.Secret{Name: name, Value: value})
+			}
+			redactor.Hold(values, until)
+			if _, err := rdb.Events().Rewrite(ctx, since, redactor.Text); err != nil {
+				log.Error("mask a credential in stored events", "err", err)
+			}
+		},
 		OperatorToken: operatorToken,
 		ListenAddr:    apiAddr,
 		TrustedHosts:  splitList(*trustedHosts),

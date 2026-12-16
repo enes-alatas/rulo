@@ -217,3 +217,57 @@ func TestManagementTokensAreMaskedByTheirShape(t *testing.T) {
 		}
 	}
 }
+
+// A value a management tool call carried and the hub refused is held for a
+// while: masked with the source's secrets, in the same encoded forms, by
+// every Text until it expires, and kept across a reload (ADR-0067).
+func TestHoldMasksAValueTheSourceDoesNotNameUntilItExpires(t *testing.T) {
+	src := &fakeSource{secrets: []Secret{{Name: "GH_TOKEN", Value: "ghp_abcdefghij"}}}
+	now := time.Now()
+	redactor := New(src, 0)
+	redactor.now = func() time.Time { return now }
+	if err := redactor.Refresh(context.Background()); err != nil {
+		t.Fatalf("Refresh: %v", err)
+	}
+	encoded := base64.StdEncoding.EncodeToString([]byte("7100:carriedvalue"))
+	redactor.Hold([]Secret{{Name: "tg_bot_token", Value: "7100:carriedvalue"}}, now.Add(time.Minute))
+
+	got := redactor.Text("ghp_abcdefghij and 7100:carriedvalue and " + encoded)
+	if strings.Contains(got, "ghp_abcdefghij") || strings.Contains(got, "carriedvalue") || strings.Contains(got, encoded) {
+		t.Errorf("Text = %q, want the source's and the held values masked, base64 included", got)
+	}
+	if !strings.Contains(got, "<redacted:tg_bot_token>") {
+		t.Errorf("Text = %q, want the held value under its name", got)
+	}
+	reads := src.reads
+	if err := redactor.Refresh(context.Background()); err != nil {
+		t.Fatalf("Refresh: %v", err)
+	}
+	if got := redactor.Text("7100:carriedvalue"); got != "<redacted:tg_bot_token>" {
+		t.Errorf("after a reload Text = %q, want the held value still masked", got)
+	}
+
+	now = now.Add(time.Minute)
+	if got := redactor.Text("7100:carriedvalue"); got != "7100:carriedvalue" {
+		t.Errorf("Text = %q once the hold expired, want it untouched", got)
+	}
+	if got := redactor.Text("ghp_abcdefghij"); got != "<redacted:GH_TOKEN>" {
+		t.Errorf("Text = %q after the expiry, want the source's secret still masked", got)
+	}
+	if src.reads != reads+1 {
+		t.Errorf("the expiry queried the source: %d reads, want %d", src.reads, reads+1)
+	}
+}
+
+// A hold before the first load is kept when the source loads.
+func TestHoldBeforeTheFirstLoadSurvivesIt(t *testing.T) {
+	src := &fakeSource{secrets: []Secret{{Name: "GH_TOKEN", Value: "ghp_abcdefghij"}}}
+	redactor := New(src, 0)
+	redactor.Hold([]Secret{{Name: "tg_bot_token", Value: "7100:carriedvalue"}}, time.Now().Add(time.Hour))
+	if err := redactor.Refresh(context.Background()); err != nil {
+		t.Fatalf("Refresh: %v", err)
+	}
+	if got := redactor.Text("ghp_abcdefghij 7100:carriedvalue"); got != "<redacted:GH_TOKEN> <redacted:tg_bot_token>" {
+		t.Errorf("Text = %q, want both masked", got)
+	}
+}

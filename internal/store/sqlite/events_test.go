@@ -120,3 +120,53 @@ func dumpIDs(events []*store.Event) string {
 	}
 	return "[" + ids.String() + "]"
 }
+
+// Rewrite cleans every loop's events from since on, and leaves older ones
+// and those clean doesn't change as they are (ADR-0067).
+func TestEventsRewriteFromSince(t *testing.T) {
+	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ctx := context.Background()
+	now := time.Now().UnixMilli()
+	for _, id := range []string{"l1", "l2"} {
+		loopRecord := &store.Loop{ID: id, Name: "loop-" + id, Mission: "m", Status: store.StatusActive,
+			WorkspaceMode: store.WorkspaceNone, Runtime: store.RuntimeBare, Pacing: store.PacingFixed,
+			CreatedAt: now, UpdatedAt: now}
+		if err := db.Loops().Create(ctx, loopRecord); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, ev := range []store.Event{
+		{LoopID: "l1", TS: now - 60_000, Type: "assistant", Payload: `{"old":"VALUE"}`},
+		{LoopID: "l1", TS: now, Type: "assistant", Payload: `{"in":"VALUE"}`},
+		{LoopID: "l2", TS: now + 1, Type: "assistant", Payload: `{"in":"VALUE"}`},
+		{LoopID: "l2", TS: now + 2, Type: "assistant", Payload: `{"clean":"x"}`},
+	} {
+		if _, err := db.Events().Insert(ctx, &ev); err != nil {
+			t.Fatal(err)
+		}
+	}
+	changed, err := db.Events().Rewrite(ctx, now, func(text string) string { return strings.ReplaceAll(text, "VALUE", "<masked>") })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if changed != 2 {
+		t.Fatalf("rewrote %d events, want 2", changed)
+	}
+	var all strings.Builder
+	for _, id := range []string{"l1", "l2"} {
+		events, err := db.Events().ListByLoop(ctx, id, 0, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, ev := range events {
+			all.WriteString(ev.Payload)
+		}
+	}
+	if got := all.String(); got != `{"old":"VALUE"}{"in":"<masked>"}{"in":"<masked>"}{"clean":"x"}` {
+		t.Fatalf("events after Rewrite = %s", got)
+	}
+}
