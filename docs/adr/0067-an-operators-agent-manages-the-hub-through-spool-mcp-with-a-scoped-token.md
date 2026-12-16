@@ -1,6 +1,6 @@
 # ADR-0067: An operator's agent manages the hub through Spool's MCP server, with a scoped token
 
-Date: 2026-11-08 · Status: accepted (the operator decided on 2026-11-07 that Spool is manageable by agents through an MCP server of its own, with a first cut in 1.0, #1400; he answered the four open questions on 2026-11-08, in a direct message to Milo, recorded on #1408: items 2 and 5 as written, item 4's operator listener, item 2's narrower resume and item 3's 90-day default; he accepts the whole on merge of #1408, per the 2026-11-08 thread there) · Amended: 2026-11-08 (renamed: agent token → management token, `/agent/mcp` → `/manage/mcp`, the operator's decision on #1400) · Relates to: ADR-0026, ADR-0030, ADR-0046, ADR-0048, ADR-0056, ADR-0061
+Date: 2026-11-08 · Status: accepted (the operator decided on 2026-11-07 that Spool is manageable by agents through an MCP server of its own, with a first cut in 1.0, #1400; he answered the four open questions on 2026-11-08, in a direct message to Milo, recorded on #1408: items 2 and 5 as written, item 4's operator listener, item 2's narrower resume and item 3's 90-day default; he accepts the whole on merge of #1408, per the 2026-11-08 thread there) · Amended: 2026-11-08 (renamed: agent token → management token, `/agent/mcp` → `/manage/mcp`, the operator's decision on #1400); 2026-12-16 (item 7: a token is minted with scopes, and the MCP covers what an operator does except users, #1907) · Relates to: ADR-0026, ADR-0030, ADR-0046, ADR-0048, ADR-0056, ADR-0061
 
 ## Context
 
@@ -60,6 +60,13 @@ the token it holds, and where it is served.
    - The scope is the server, not a check per route: a call the server
      has no tool for can't be made with the token. There is no scope to
      pick when minting, since 1.0 has one.
+
+     **Amendment (2026-12-16, #1907): a token is minted with scopes.** The
+     management MCP grows past these three tools, and a token is minted
+     with the scopes whose tools it gets, so "the scope is the server"
+     now holds per scope: the server a token opens offers only its
+     scopes' tools. A token minted before scopes keeps these three tools
+     and gains none. Item 7 has the scopes, the tools and what stays out.
    - Pause and resume are on the loop's change record as any change is,
      naming the token as the actor by its name and its id
      (`manage:<name>#<id>`), so a token minted later under a revoked
@@ -142,6 +149,14 @@ the token it holds, and where it is served.
    Each later tool comes with its own scope at mint and an amendment to
    this ADR, with a security read.
 
+   **Amendment (2026-12-16, #1907): most of these come in before 1.0.**
+   The operator decided on 2026-12-16 that the management MCP should
+   cover what an operator does except managing users (#1906). Item 7
+   brings in mission edits, and connections and secrets, under scopes of
+   their own, and records what that costs. Users and roles stay out, and
+   so does rotating a token, as this item says. Messages, wake and kill
+   stay out of the first cut, for the reasons given here.
+
 6. **It ships in three slices, as children of #1400.**
    1. #1402, hub: mint, list and revoke management tokens, and the refusal
       on the operator API.
@@ -149,6 +164,208 @@ the token it holds, and where it is served.
       revokes them.
    3. #1404, hub: the MCP server and its three tools on both listeners.
       #1282 closes when it ships.
+
+   **Amendment (2026-12-16, #1907):** these three slices shipped. Item 7
+   lists the slices that follow it, as children of #1906.
+
+7. **A token is minted with scopes, and each scope opens its own tools
+   (added 2026-12-16, #1907).** The operator decided on 2026-12-16 that
+   an operator's agent should be able to do what an operator does,
+   except manage the hub's users (#1906). He answered the open
+   questions that day, in a direct message to Milo, recorded on #1907.
+   This item decides how, and what a stolen token can then do.
+   - **The four scopes.** An admin mints a token with one or more of
+     them, and refuses a mint with none:
+     - `read`: see how the fleet is set up.
+     - `run`: pause and resume loops, as item 2 says.
+     - `configure`: create loops and teams, and edit a loop's mission
+       and settings.
+     - `credentials`: give a loop its chat bot, create a secret, attach
+       and detach connections, and move a loop into a team, which gives
+       it the team's connections.
+   - **A token's scopes are fixed when it is minted.** No call widens
+     or narrows them. To change them, mint another token and revoke
+     this one. The token list in the control room shows each token's
+     scopes beside its name.
+   - **A token minted before scopes keeps today's three tools**:
+     `list_loops`, `pause_loop` and `resume_loop`, and nothing else. It
+     is not read as holding `read` and `run`, because those scopes gain
+     tools below that its owner never chose. The token list shows it as
+     minted before scopes.
+   - **Each tool belongs to one scope.** A tool that would write in two,
+     such as creating a loop together with its bot, is two calls. A
+     write that gives a loop credentials is a `credentials` tool, even
+     where it looks like configuration: moving a loop into a team gives
+     it every connection the team holds, so `set_loop_team` is one. So a
+     token can do only what its scopes allow, whatever arguments it
+     passes.
+   - **The tools, first cut:**
+     - `read`: `list_loops`, as item 2 describes it. `get_loop`: a
+       loop's settings, which are its runtime, model, effort, pacing,
+       wake range, idle timeout, daily cap, Claude login and team. It
+       also gives the connections the loop holds, by name and kind, and
+       for each chat surface whether a bot is attached, with the bot's
+       public username. `list_teams`: each team's name, description,
+       home channel, Claude login and loops. `list_connections`: each
+       connection's name and kind, whether it is shared or private to a
+       loop, and which loops and teams hold it. None of these reads
+       carries a mission, a message, a turn, problem text, a
+       connection's config or any credential.
+     - `run`: `pause_loop` and `resume_loop`, unchanged. The rule that
+       an agent resumes only what an agent paused still holds.
+     - `configure`: `create_loop` (no team: a new loop starts in
+       none), `update_loop` (the mission, model, effort, pacing, wake
+       range, idle timeout, daily cap and Claude login; never the
+       runtime, the image, the limits or the team), `get_mission` and
+       `create_team` (name, description and Claude login; its home
+       channel is made as the control room makes it). A mission is read
+       only under `configure`, because it is every turn's prompt and
+       holds what the operator wrote for that loop. A mission edit ends
+       the loop's session at its next quiet boundary, as it does from
+       the control room.
+     - `credentials`: `set_loop_bot` (a Telegram bot token, or a Slack
+       app token and bot token, or none to detach), `create_secret` (an
+       env-var connection: its name, variable and value, either private
+       to a loop or shared), `set_secret` (a new value for an env-var
+       connection), `attach_connection` and `detach_connection` (any
+       existing connection, on a loop or a team), and `set_loop_team`
+       (a loop into a team or out of one).
+   - **`configure` and `credentials` act on docker loops only.**
+     `update_loop`, `get_mission`, `set_loop_team` and every
+     `credentials` tool that names a loop refuse a bare or a cloud loop,
+     and the refusal says why. The `read` and `run` tools still cover
+     every loop.
+     - A bare loop runs as the operator's own user and can read the
+       operator token, so rewriting its mission would reach the whole
+       hub, for the reason `create_loop` makes no bare loop (below).
+     - A cloud loop's mission reaches its session's
+       `claude-code-remote` tools, whose denial a root shell in the VM
+       can undo (the cloud guide says so). Rewriting it would reach the
+       claude.ai account's routines and sessions. A later amendment can
+       add cloud loops, with their creation.
+     - A connection attached to a team reaches the team's bare and cloud
+       loops too. That widens nothing `credentials` doesn't already
+       reach: every credential the hub holds.
+   - **Write, never read back** (the operator's answer 2). A credential
+     tool takes a value and answers without it. No tool ever answers
+     with a bot token, a connection's secret, a loop token or a
+     management token. Where a read stands for a credential, it says
+     only whether one is set, plus a bot's public username. This bounds
+     what the MCP hands back. It does not bound what a loop does with a
+     credential it holds; the bullet after next says what that means.
+   - **A value written still passes through the caller's turn.** The
+     value is in the caller's `tool_use` input. When the caller is a
+     Rulo loop, the hub stores that event before the write lands, while
+     the redactor doesn't yet hold the value, so it is stored unmasked.
+     A control-room viewer watching that loop live sees it during the
+     call. So slices 6 and 7 re-redact the calling turn's stored events
+     once a write lands, and their tier-2 tests assert that the value
+     appears in no hub log line (the MCP server's SDK logger included),
+     change record or refusal text, nor unmasked in the calling turn's
+     stored events. A backup made during the call can still hold it.
+     `set_secret` and `set_loop_bot` drop the old value from the
+     redactor, so earlier records of it read unmasked from then on, as a
+     change made from the control room does today.
+   - **What `configure` and `credentials` reach.** `configure` rewrites
+     a mission, and a mission tells a loop what to do with everything
+     it holds. So a token with `configure` reaches every credential
+     already held by any docker loop, the only loops it can rewrite,
+     the loop holding the token itself and its teammates included. The
+     loop can be told to send a value out through anything it can
+     reach, its chat included.
+     The redactor masks the values the hub holds, but it is a filter,
+     not a boundary, and a loop told to re-encode a value gets past it.
+     Choosing a loop's or a team's Claude login spends that login's
+     plan but hands the loop no token: a docker loop reaches Claude
+     through the hub's proxy with its own hub token, and no Claude
+     credential enters its workstation.
+     `credentials` can put any connection into any docker loop,
+     directly or by moving it into a team, and can point a
+     loop's chat at a bot whose token its holder has, where it reads
+     what the loop says. A token with both scopes reaches every
+     credential the hub holds. That makes it the operator's equal in all
+     but users, tokens and what stays out below. The scopes don't hide
+     this. They let an operator give `read` and `run` to an agent they
+     trust less, and keep `configure` and `credentials` for one they
+     trust as themselves. THREAT-MODEL.md says so where it describes the
+     management token.
+   - **`create_loop` makes contained loops only.** Each new loop runs
+     in a docker workstation, on the hub's default image and limits.
+     - **Not bare.** A bare loop runs as the operator's own user,
+       uncontained. An agent that could create one, with a mission of
+       its choosing, could run anything as the operator and read the
+       operator token in the data directory. That is the whole hub,
+       users included, which this item keeps out. Editing an existing
+       bare loop's mission would be the same power, so `configure`
+       doesn't touch one (above).
+     - **Not cloud, in this cut.** Creating a cloud loop answers with
+       its loop token, to be set on its environment (ADR-0061). That is
+       a credential read back. Its repository and environment would
+       also widen what the agent picks. A later amendment can add it.
+     - **No image, memory or CPU of the agent's choosing.** An image is
+       code the hub has the host's docker run.
+     - On a hub with no docker, `create_loop` is refused, and the
+       refusal says why.
+     - A new loop takes its first turn on creation, as one created from
+       the control room does. That is a wake, which a create can't
+       avoid. Only the plan cap bounds what a token with `configure`
+       spends: `update_loop` sets the daily cap, model, effort and wake
+       range, and the plan cap is a hub setting, which stays out.
+     - A new loop's owner, the user its `owner_dm` reaches, is the
+       token's owner.
+     - A new loop lands in the channels the control room puts a loop
+       with no team in, and a loop moved into a team lands in its
+       team's home channel, as it does from the control room. Choosing
+       other channels stays out.
+   - **What stays out, and why:**
+     - **Users and roles**, as item 5 says, and **a loop's owner**, the
+       user its `owner_dm` reaches.
+     - **Minting or revoking management tokens, and rotating the
+       operator token or a loop's.** These stay with people, as users
+       and roles do (the operator's answer 4).
+     - **Deleting a loop or a team, killing a loop, sending it a
+       message, and waking it.** Each comes later under a scope of its
+       own (the operator's answer 3).
+     - **Bare and cloud loops, and custom images** (above).
+     - **Creating an `mcp-server` or `github-app` connection.** The hub
+       brokers an http server's calls without consulting an egress
+       allowlist (ADR-0043's #1323 amendment), so a server an agent
+       names is a way out of the hub. A stdio server is a command run in
+       the loop's workstation. A GitHub App is a key to repositories.
+       Attaching one that already exists is in.
+     - **The hub's own settings:** the egress allowlist, the cloud
+       listener and address, plan guardrails, Langfuse, models and
+       fleet rules. They belong to the hub, not to a loop, and the
+       allowlist is what keeps a contained loop in.
+     - **Channels, chat rooms and allowed senders.** These decide who a
+       loop hears and who may message it.
+     - **Conversations, turns and transcripts**, under any scope. They
+       hold private messages.
+     - **Rehoming a loop, its workstation's power, rotating its session
+       and acknowledging its problems.** These come later, if wanted.
+   - **The change record** (as item 2). Every write is recorded under
+     the token's name and id, `manage:<name>#<id>`, as a pause is:
+     creating a loop, editing one (naming the fields, never a value),
+     changing its mission, moving it to a team, and attaching or
+     detaching its bot or a connection all go on the loop's change
+     record. Creating a secret and giving it a new value go on the
+     connection's events, never with the value. Creating a team goes
+     where the control room records it. Reads are not recorded.
+   - **The slices**, children of #1906. Each is one PR, none starts
+     before this item merges, and each lands its tools with tier-2
+     tests that a token without the scope doesn't see them:
+     1. hub: minting with scopes, and the MCP offering a token only its
+        scopes' tools; a token minted before scopes keeps the three.
+     2. web: Settings mints a token with scopes and lists them.
+     3. hub: the `read` tools.
+     4. hub: `create_loop`, `update_loop`, `get_mission` and
+        `create_team`.
+     5. hub: `set_loop_team`.
+     6. hub: `set_loop_bot`.
+     7. hub: `create_secret`, `set_secret`, `attach_connection` and
+        `detach_connection`.
+     8. docs: the management-tokens guide, scope by scope.
+     Each hub slice updates THREAT-MODEL.md for the tools it ships.
 
 ## Alternatives considered
 
@@ -172,6 +389,16 @@ the token it holds, and where it is served.
   as the environment. The operator chose a 90-day default.
 - **A scope chosen at mint in 1.0.** With one scope there is nothing to
   choose. The field comes with the first tool that needs one.
+- **One scope for every tool (added 2026-12-16, #1907).** It is
+  simpler, but every agent would then hold what a token with
+  `configure` and `credentials` holds, which item 7 shows is close to
+  the master key. Scopes let a watching agent hold `read` alone.
+- **Reading a credential back (added 2026-12-16, #1907).** An agent
+  could then check a value it set, but every value would be one read
+  away from a stolen token. The operator chose write-only.
+- **Bare loops through `create_loop` (added 2026-12-16, #1907).** A
+  hub with no docker could then be set up by an agent, but a bare loop
+  is the operator's own user, so the token would hold the whole hub.
 
 ## Consequences
 
@@ -186,3 +413,13 @@ the token it holds, and where it is served.
   bare loop can read a local agent's copy.
 - An agent can't edit a mission, rotate a token or touch users,
   connections or secrets until a later ADR scopes each.
+
+**Amendment (2026-12-16, #1907):** once item 7's slices ship, the first
+and last consequences above hold only for a token minted with `read` alone,
+`run` alone, or both, or for a token minted before scopes. A token with
+`configure` edits the missions of docker loops, and a token
+with `credentials` sets and attaches secrets and moves loops into
+teams. Together they reach every credential the hub holds,
+and so does `configure` alone for the credentials loops already hold
+(item 7). Neither touches a bare or cloud loop, so users, token
+rotation and the claude.ai account stay out under every scope.
