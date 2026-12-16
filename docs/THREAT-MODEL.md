@@ -206,6 +206,23 @@ loop listener.
   loops, which a person undoes and revoking the token ends.
 - A pause and a resume are on the loop's change record under the token's
   name and id; reads are not recorded.
+- **Decided, not built yet: scopes** (ADR-0067 item 7, #1907). A token
+  will be minted with `read`, `run`, `configure` or `credentials`, and
+  will see only those scopes' tools; one minted before scopes keeps the
+  three above. Until the first slice ships, every token has those three.
+  `read` and `run` stay bounded as above. `configure` rewrites the
+  missions of docker loops, so it reaches every credential one of them
+  already holds, its own loop's included when a loop holds the token.
+  It never touches a bare loop, which can read the operator token, or
+  a cloud loop, which reaches the claude.ai account. Choosing a Claude
+  login spends that login's plan but hands over no token. `credentials`
+  puts any connection in any docker loop, directly or through a team.
+  A value a loop writes through a tool is stored unmasked in its turn
+  until the write lands and the turn is re-redacted, and a backup made
+  in between keeps it. A token with both reaches every credential the
+  hub holds. Nothing the MCP answers carries a credential, but a loop
+  told to leak one can. Mint those two only for an agent trusted as the
+  operator. Each slice updates this section for the tools it ships.
 
 **Sessions and passwords:**
 - Sessions are revocable, and expire after 14 days idle or 30 days.
