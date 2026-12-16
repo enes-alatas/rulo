@@ -20,6 +20,8 @@ const watcher: ManagementToken = {
   created_at: now - 2 * day,
   expires_at: now + 88 * day,
   last_used_at: now - 5 * 60_000,
+  scopes: ['read', 'run'],
+  minted_before_scopes: false,
 }
 const old: ManagementToken = {
   id: 'tok2',
@@ -28,12 +30,21 @@ const old: ManagementToken = {
   created_at: now - 100 * day,
   expires_at: 0,
   last_used_at: 0,
+  scopes: [],
+  minted_before_scopes: true,
 }
 
 describe('managementTokenMint', () => {
   it('leaves the end to the hub by default, and sends 0 for none', () => {
-    expect(managementTokenMint('night-watch', 'default')).toEqual({ name: 'night-watch' })
-    expect(managementTokenMint('night-watch', 'none')).toEqual({ name: 'night-watch', expires_at: 0 })
+    expect(managementTokenMint('night-watch', 'default', new Set(['run', 'read']))).toEqual({
+      name: 'night-watch',
+      scopes: ['read', 'run'],
+    })
+    expect(managementTokenMint('night-watch', 'none', new Set(['read']))).toEqual({
+      name: 'night-watch',
+      expires_at: 0,
+      scopes: ['read'],
+    })
   })
 })
 
@@ -73,6 +84,16 @@ describe('ManagementTokenList', () => {
     expect(html).toContain('by robin')
     expect(html).toContain('by the operator token')
     expect(html.match(/>Revoke</g)).toHaveLength(2)
+  })
+  it("shows each token's scopes, and an old token as minted before scopes", () => {
+    const html = renderToStaticMarkup(
+      <ManagementTokenList tokens={[watcher, old]} now={now} busy={false} onRevoke={() => {}} />,
+    )
+    expect(html.match(/management-token-held-scope">(\w+)</g)).toEqual([
+      'management-token-held-scope">read<',
+      'management-token-held-scope">run<',
+    ])
+    expect(html.match(/minted before scopes/g)).toHaveLength(1)
   })
   it('drops a revoked token from the list', () => {
     expect(withoutManagementToken([watcher, old], 'tok1')).toEqual([old])

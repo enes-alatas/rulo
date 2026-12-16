@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, ApiError, type ManagementToken } from '../api'
+import { api, ApiError, type ManagementToken, type ManagementTokenScope } from '../api'
 import {
+  MANAGEMENT_TOKEN_SCOPES,
   managementTokenEnd,
   managementTokenEnded,
   managementTokenMade,
@@ -25,6 +26,7 @@ export function ManagementTokensSection() {
   const { data: tokens, error: loadError } = useQuery({ queryKey: QUERY_KEY, queryFn: api.managementTokens })
   const [name, setName] = useState('')
   const [life, setLife] = useState<ManagementTokenLife>('default')
+  const [ticked, setTicked] = useState<ReadonlySet<ManagementTokenScope>>(new Set())
   const [minted, setMinted] = useState<{ name: string; token: string } | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -46,10 +48,11 @@ export function ManagementTokensSection() {
   const mint = () =>
     run(async () => {
       const tokenName = name.trim()
-      const token = await api.mintManagementToken(managementTokenMint(tokenName, life))
+      const token = await api.mintManagementToken(managementTokenMint(tokenName, life, ticked))
       setMinted({ name: tokenName, token })
       setName('')
       setLife('default')
+      setTicked(new Set())
     })
 
   const revoke = (token: ManagementToken) => {
@@ -65,6 +68,8 @@ export function ManagementTokensSection() {
     })
   }
 
+  const ready = name.trim() !== '' && ticked.size > 0
+
   // A hub that predates the routes is not a failed load: say what to do.
   const missing = loadError instanceof ApiError && loadError.status === 404
 
@@ -73,8 +78,8 @@ export function ManagementTokensSection() {
       <h2 className="section-head">Management tokens</h2>
       <p className="page-lede">
         A token for an agent of your own, to look after this hub through Rulo's management MCP in place of the
-        operator token. It can list the loops, pause one, and resume one an agent paused. It can't edit a
-        mission or any setting, read a message, or mint a token.
+        operator token. What it can do is the scopes it is minted with, fixed for its life. Whatever its
+        scopes, it can't manage users, read a message, or mint a token.
       </p>
 
       {minted && (
@@ -105,7 +110,7 @@ export function ManagementTokensSection() {
                     value={name}
                     disabled={busy}
                     onChange={(e) => setName(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && name.trim() && void mint()}
+                    onKeyDown={(e) => e.key === 'Enter' && ready && void mint()}
                   />
                 </div>
                 <div className="field">
@@ -121,15 +126,39 @@ export function ManagementTokensSection() {
                   </select>
                 </div>
               </div>
+              <fieldset className="management-token-scopes" disabled={busy}>
+                <legend>Scopes</legend>
+                {MANAGEMENT_TOKEN_SCOPES.map(({ scope, allows, trusted }) => (
+                  <label key={scope} className="management-token-scope">
+                    <input
+                      type="checkbox"
+                      checked={ticked.has(scope)}
+                      onChange={() => setTicked((was) => toggled(was, scope))}
+                    />
+                    <span className="management-token-scope-text">
+                      <code className="management-token-scope-name">{scope}</code>
+                      <span className="management-token-scope-allows">{allows}</span>
+                      {trusted && (
+                        <span className="management-token-scope-warning">
+                          Mint this only for an agent you trust as you trust yourself.
+                        </span>
+                      )}
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
               {error && (
                 <div className="form-error" role="alert">
                   {error}
                 </div>
               )}
-              <div>
-                <button className="btn primary" onClick={() => void mint()} disabled={busy || !name.trim()}>
+              <div className="management-token-mint">
+                <button className="btn primary" onClick={() => void mint()} disabled={busy || !ready}>
                   {busy ? 'Minting…' : 'Mint token'}
                 </button>
+                {ticked.size === 0 && (
+                  <span className="management-token-why">Tick a scope: a token holds at least one.</span>
+                )}
               </div>
             </div>
           </>
@@ -190,6 +219,17 @@ export function ManagementTokenList({
       {tokens.map((token) => (
         <div className="management-token-row" key={token.id}>
           <code className="management-token-name">{token.name}</code>
+          {token.minted_before_scopes ? (
+            <span className="management-token-unscoped">minted before scopes</span>
+          ) : (
+            <span className="management-token-held" aria-label="Scopes">
+              {token.scopes.map((scope) => (
+                <code key={scope} className="management-token-held-scope">
+                  {scope}
+                </code>
+              ))}
+            </span>
+          )}
           <span className="management-token-meta">
             by {managementTokenOwner(token)} · {managementTokenMade(token)} ·{' '}
             {managementTokenUsed(token, now)} ·{' '}
@@ -204,4 +244,15 @@ export function ManagementTokenList({
       ))}
     </div>
   )
+}
+
+// The ticked scopes with one ticked or unticked, as a new set so React sees
+// the change.
+function toggled(
+  ticked: ReadonlySet<ManagementTokenScope>,
+  scope: ManagementTokenScope,
+): ReadonlySet<ManagementTokenScope> {
+  const next = new Set(ticked)
+  if (!next.delete(scope)) next.add(scope)
+  return next
 }

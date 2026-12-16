@@ -1460,13 +1460,25 @@ export interface ManagementToken {
   expires_at: number
   // Unix ms; 0 before its first use.
   last_used_at: number
+  // Fixed at mint, in the order read, run, configure, credentials; empty
+  // for a token minted before scopes (ADR-0067).
+  scopes: ManagementTokenScope[]
+  // A token minted before scopes keeps the first three tools and holds none
+  // of the scopes.
+  minted_before_scopes: boolean
 }
 
+// What a management token may do through the MCP, each scope opening tools of
+// its own (ADR-0067).
+export type ManagementTokenScope = 'read' | 'run' | 'configure' | 'credentials'
+
 // A mint: expires_at left out ends the token 90 days from now, 0 gives it
-// no end, and a Unix ms time to come ends it then.
+// no end, and a Unix ms time to come ends it then. One scope or more: the
+// hub refuses a mint with none.
 export interface ManagementTokenMint {
   name: string
   expires_at?: number
+  scopes: ManagementTokenScope[]
 }
 
 // ApiError carries the API's machine-readable reason alongside its prose, so
