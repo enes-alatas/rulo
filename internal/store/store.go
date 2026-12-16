@@ -1624,6 +1624,12 @@ type EventStore interface {
 	// the timeline — the mirror of afterID 0 — which is what a page opening
 	// on a long-lived loop wants (#119).
 	ListByLoopBefore(ctx context.Context, loopID string, beforeID int64, limit int) ([]*Event, error)
+	// Rewrite passes the payload of every event, of any loop, from since
+	// on (Unix ms) through clean, and stores what it returns where that
+	// differs. It is how a credential a tool call carried is masked in the
+	// turn that already stored it (ADR-0067). It answers how many
+	// events changed.
+	Rewrite(ctx context.Context, since int64, clean func(string) string) (int, error)
 	// DeleteBefore prunes raw events older than cutoff (retention,
 	// docs/QUALITY.md). Messages and turns are never pruned.
 	DeleteBefore(ctx context.Context, cutoff int64) (int64, error)

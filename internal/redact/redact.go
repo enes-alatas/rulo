@@ -68,6 +68,17 @@ type Redactor struct {
 
 	// refreshing serializes reloads so a burst of callers makes one query.
 	refreshing sync.Mutex
+
+	// holding guards held and every store of snap, so a reload and a Hold
+	// that race can't drop each other's values.
+	holding sync.Mutex
+	held    []heldSecret
+}
+
+// heldSecret is a value the source doesn't name, masked until until.
+type heldSecret struct {
+	Secret
+	until time.Time
 }
 
 type snapshot struct {
@@ -77,11 +88,16 @@ type snapshot struct {
 	replacer *strings.Replacer
 	empty    bool
 	loadedAt time.Time
+	// sources is what the source last gave, kept so a Hold or an expiry
+	// rebuilds without a query.
+	sources []Secret
+	// heldUntil is when the first held value in it expires, zero for none.
+	heldUntil time.Time
 }
 
 // New returns a redactor over src. Until the first successful Refresh it
-// redacts nothing, so callers load once during wiring, before the store is
-// handed to anything that writes.
+// redacts nothing but what Hold gave it, so callers load once during
+// wiring, before the store is handed to anything that writes.
 //
 // ttl bounds how long a secret written while the process runs can stay
 // uncovered: refresh is explicit at the write sites, and the ttl is what
@@ -107,8 +123,52 @@ func (redactor *Redactor) reload(ctx context.Context) error {
 		// staleness is recoverable, an empty replacer is a leak.
 		return err
 	}
-	redactor.snap.Store(compile(secrets, redactor.now()))
+	redactor.holding.Lock()
+	defer redactor.holding.Unlock()
+	redactor.storeLocked(secrets, redactor.now())
 	return nil
+}
+
+// Hold masks secrets until until, beside what the source holds. They are
+// values the hub may never store: ones a management tool call carried and
+// then refused (ADR-0067). Holding them past the call masks the copies
+// written after it too: a late insert of the calling turn's own event, or
+// the model restating the value.
+func (redactor *Redactor) Hold(secrets []Secret, until time.Time) {
+	redactor.holding.Lock()
+	defer redactor.holding.Unlock()
+	for _, secret := range secrets {
+		redactor.held = append(redactor.held, heldSecret{Secret: secret, until: until})
+	}
+	var sources []Secret
+	loadedAt := redactor.now()
+	if snap := redactor.snap.Load(); snap != nil {
+		sources, loadedAt = snap.sources, snap.loadedAt
+	}
+	redactor.storeLocked(sources, loadedAt)
+}
+
+// storeLocked compiles sources and the values still held into the
+// snapshot, dropping expired ones. The caller holds holding.
+func (redactor *Redactor) storeLocked(sources []Secret, loadedAt time.Time) {
+	now := redactor.now()
+	all := append([]Secret{}, sources...)
+	live := redactor.held[:0]
+	var heldUntil time.Time
+	for _, held := range redactor.held {
+		if !now.Before(held.until) {
+			continue
+		}
+		live = append(live, held)
+		all = append(all, held.Secret)
+		if heldUntil.IsZero() || held.until.Before(heldUntil) {
+			heldUntil = held.until
+		}
+	}
+	redactor.held = live
+	snap := compile(all, loadedAt)
+	snap.sources, snap.heldUntil = sources, heldUntil
+	redactor.snap.Store(snap)
 }
 
 func compile(secrets []Secret, at time.Time) *snapshot {
@@ -221,6 +281,15 @@ func (redactor *Redactor) current() *snapshot {
 	snap := redactor.snap.Load()
 	if snap == nil {
 		return nil
+	}
+	if !snap.heldUntil.IsZero() && !redactor.now().Before(snap.heldUntil) {
+		// a held value expired: rebuild without it, no query needed
+		redactor.holding.Lock()
+		if current := redactor.snap.Load(); current == snap {
+			redactor.storeLocked(snap.sources, snap.loadedAt)
+		}
+		redactor.holding.Unlock()
+		snap = redactor.snap.Load()
 	}
 	if redactor.ttl <= 0 || redactor.now().Sub(snap.loadedAt) < redactor.ttl {
 		return snap

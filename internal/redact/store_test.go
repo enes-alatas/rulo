@@ -29,12 +29,19 @@ func (recorder *recordingTurns) Finish(_ context.Context, turn *store.Turn) erro
 
 type recordingEvents struct {
 	store.EventStore
-	got *store.Event
+	got    *store.Event
+	stored string
 }
 
 func (recorder *recordingEvents) Insert(_ context.Context, event *store.Event) (int64, error) {
 	recorder.got = event
 	return 7, nil
+}
+
+// Rewrite stands for one stored payload, recording what is written back.
+func (recorder *recordingEvents) Rewrite(_ context.Context, _ int64, clean func(string) string) (int, error) {
+	recorder.got = &store.Event{Payload: clean(recorder.stored)}
+	return 1, nil
 }
 
 type recordingMessages struct {
@@ -374,6 +381,7 @@ func TestEveryStoreWriteIsClassified(t *testing.T) {
 		},
 		"EventStore": {
 			"Insert":     true,
+			"Rewrite":    true,
 			"ListByLoop": false, "ListByLoopBefore": false, "DeleteBefore": false,
 		},
 		"MessageStore": {
@@ -598,5 +606,20 @@ func TestEveryStoreWriteIsClassified(t *testing.T) {
 		if !seen[name] {
 			t.Errorf("%s is listed here but is no longer part of the Store seam", name)
 		}
+	}
+}
+
+// A rewrite of stored events can only mask more: a held secret the caller's
+// clean leaves in, or puts back, is redacted before it is written.
+func TestEventRewriteIsRedactedOnTheWayIn(t *testing.T) {
+	redacting, recorders := decorated(t)
+	recorders.events.stored = `{"input":"` + secretValue + ` and carried"}`
+	if _, err := redacting.Events().Rewrite(context.Background(), 0, func(payload string) string {
+		return strings.ReplaceAll(payload, "carried", "<masked>")
+	}); err != nil {
+		t.Fatalf("Rewrite: %v", err)
+	}
+	if got := recorders.events.got.Payload; got != `{"input":"<redacted:GH_TOKEN> and <masked>"}` {
+		t.Errorf("rewritten payload %q", got)
 	}
 }

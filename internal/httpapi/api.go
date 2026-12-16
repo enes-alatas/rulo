@@ -102,6 +102,14 @@ type Server struct {
 	// serving its ttl out with a value it has never seen (#150). Wired in
 	// cmd; nil in tests that do not care.
 	SecretsChanged func(ctx context.Context)
+	// RedactStored has the redactor hold the values in also, keyed by the
+	// name each is shown under, until until, so what is written after the
+	// call is masked on the way in; then it masks them and every secret the
+	// redactor holds in each event stored from since on (Unix ms). A
+	// management tool that takes a credential calls it, since the calling
+	// turn stores the value with no order against the call (ADR-0067).
+	// Wired in cmd; nil in tests that do not care.
+	RedactStored func(ctx context.Context, since int64, until time.Time, also map[string]string)
 	// OperatorToken is the credential a request must carry to be the
 	// operator's (ADR-0030). Empty is not an open API but a closed one:
 	// every guarded route answers 401, because a hub with no token must not
@@ -1404,65 +1412,9 @@ func (server *Server) handlePatchLoop(w http.ResponseWriter, r *http.Request) {
 		// new environment (#1078).
 		edit.RevokeHubToken = moved
 	}
-	// One surface per loop (ADR-0029), judged on what the loop would
-	// hold after this request and before any live call is made.
-	slackGiven := req.SlackAppToken != nil || req.SlackBotToken != nil
-	if slackGiven && (req.SlackAppToken == nil || req.SlackBotToken == nil) {
-		server.jsonErr(w, 400, "slack_app_token and slack_bot_token go together: one Slack app is one pair")
+	if refusal := server.surfaceEdit(r.Context(), loopRecord, req.TGBotToken, req.SlackAppToken, req.SlackBotToken, &edit); refusal != nil {
+		server.refuse(w, refusal)
 		return
-	}
-	holdsTelegram := loopRecord.TGBotToken != ""
-	if req.TGBotToken != nil {
-		holdsTelegram = strings.TrimSpace(*req.TGBotToken) != ""
-	}
-	holdsSlack := loopRecord.SlackBotToken != ""
-	if slackGiven {
-		holdsSlack = strings.TrimSpace(*req.SlackBotToken) != "" || strings.TrimSpace(*req.SlackAppToken) != ""
-	}
-	if holdsTelegram && holdsSlack {
-		server.refuse(w, oneSurface(loopRecord.Surface()))
-		return
-	}
-	if slackGiven {
-		identity, refusal := server.slackIdentity(r.Context(), loopRecord.ID, *req.SlackAppToken, *req.SlackBotToken)
-		if refusal != nil {
-			server.refuse(w, refusal)
-			return
-		}
-		edit.Slack = &identity
-		// Detaching leaves no app in any of its rooms. Rotating keeps them,
-		// as a replaced Telegram token keeps its groups.
-		edit.ClearSlackRooms = identity.BotToken == ""
-		// Detaching keeps the owner, for a re-attach in the same workspace.
-		// An app from another workspace cannot reach them, so they go.
-		edit.ClearSlackOwner = !server.ownerInTeam(r.Context(), loopRecord.OwnerSlackUserID, identity.TeamID)
-	}
-	if req.TGBotToken != nil {
-		token := strings.TrimSpace(*req.TGBotToken)
-		username := ""
-		if telegram := server.Surfaces[store.SurfaceTelegram]; token != "" && telegram != nil {
-			// A live call to api.telegram.org, which is why nothing read
-			// before this point may be written back afterwards.
-			identity, err := telegram.ValidateCredential(r.Context(), surface.Credential{Token: token})
-			if err != nil {
-				server.jsonErr(w, 400, "telegram token rejected: %v", err)
-				return
-			}
-			names, err := server.namesInUse(r.Context())
-			if err != nil {
-				server.jsonErr(w, 500, "%v", err)
-				return
-			}
-			if refusal := names.botRefusal(identity.Name, loopRecord.ID); refusal != nil {
-				server.refuse(w, refusal)
-				return
-			}
-			username = identity.Name
-		}
-		edit.TGBotToken, edit.TGBotUsername = &token, &username
-		// A cleared token leaves no bot in any room. A replaced one keeps
-		// them as they are: the groups are the same groups.
-		edit.ClearTelegramRooms = token == ""
 	}
 	var updated *store.Loop
 	refusal, err := server.putOnLogin(r.Context(), putOn, func() (err error) {
@@ -1481,7 +1433,7 @@ func (server *Server) handlePatchLoop(w http.ResponseWriter, r *http.Request) {
 		server.storeErr(w, err, "loop")
 		return
 	}
-	if req.TGBotToken != nil || slackGiven {
+	if req.TGBotToken != nil || req.SlackAppToken != nil || req.SlackBotToken != nil {
 		server.secretsChanged(r.Context())
 	}
 	// leaving a team unbinds the loop's rooms in the team's channels

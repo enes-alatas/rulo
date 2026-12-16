@@ -1654,6 +1654,46 @@ func (table events) Insert(ctx context.Context, event *store.Event) (int64, erro
 	return id, nil
 }
 
+func (table events) Rewrite(ctx context.Context, since int64, clean func(string) string) (int, error) {
+	tx, err := table.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	rows, err := tx.QueryContext(ctx, `SELECT id, payload FROM events WHERE ts >= ?`, since)
+	if err != nil {
+		return 0, err
+	}
+	type change struct {
+		id      int64
+		payload string
+	}
+	var changes []change
+	for rows.Next() {
+		var id int64
+		var payload string
+		if err := rows.Scan(&id, &payload); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		if cleaned := clean(payload); cleaned != payload {
+			changes = append(changes, change{id, cleaned})
+		}
+	}
+	if err := rows.Close(); err != nil {
+		return 0, err
+	}
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+	for _, pending := range changes {
+		if _, err := tx.ExecContext(ctx, `UPDATE events SET payload=? WHERE id=?`, pending.payload, pending.id); err != nil {
+			return 0, err
+		}
+	}
+	return len(changes), tx.Commit()
+}
+
 func (table events) DeleteBefore(ctx context.Context, cutoff int64) (int64, error) {
 	res, err := table.db.ExecContext(ctx, `DELETE FROM events WHERE ts < ?`, cutoff)
 	if err != nil {
