@@ -356,11 +356,11 @@ func manageTools(t *testing.T, session *mcp.ClientSession) string {
 }
 
 // A token is minted with scopes, and the management MCP offers it only the
-// tools they open: read opens list_loops, run opens pause and resume, and
-// configure and credentials open nothing yet. A mint naming no scope, or
-// one there isn't, is refused. A token minted before scopes keeps the
-// first three tools, and the list says which is which (ADR-0067,
-// #1909).
+// tools they open: read opens the reads, run opens pause and resume,
+// configure opens its own four, and credentials nothing yet. A mint
+// naming no scope, or one there isn't, is refused. A token minted before
+// scopes keeps the first three tools, and the list says which is which
+// (ADR-0067, #1909).
 func TestATokenOpensOnlyItsScopesTools(t *testing.T) {
 	t.Parallel()
 	dataDir := t.TempDir()
@@ -399,8 +399,8 @@ func TestATokenOpensOnlyItsScopesTools(t *testing.T) {
 	if got := manageTools(t, manageSession(t, hub.baseURL, runner)); got != "pause_loop,resume_loop" {
 		t.Fatalf("a run token is offered %q, want pause_loop and resume_loop", got)
 	}
-	if got := manageTools(t, manageSession(t, hub.baseURL, builder)); got != "set_loop_bot" {
-		t.Fatalf("a configure and credentials token is offered %q, want set_loop_bot alone", got)
+	if got := manageTools(t, manageSession(t, hub.baseURL, builder)); got != "create_loop,create_team,get_mission,set_loop_bot,update_loop" {
+		t.Fatalf("a configure and credentials token is offered %q, want %s and set_loop_bot", got, configureTools)
 	}
 
 	listedScopes := map[string]string{}

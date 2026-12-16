@@ -72,8 +72,11 @@ func (server *Server) recordingChange(pattern string, next http.HandlerFunc) htt
 // A failure is logged rather than answered: the change itself is done.
 func (server *Server) recordChange(r *http.Request, action string, loopRecord *store.Loop) {
 	by := authorOf(r, "")
-	err := server.Store.LoopChanges().Record(r.Context(), &store.LoopChange{
-		At: time.Now().UnixMilli(), By: by, Action: action, LoopID: loopRecord.ID, LoopName: loopRecord.Name})
+	change := &store.LoopChange{At: time.Now().UnixMilli(), By: by, Action: action, LoopID: loopRecord.ID, LoopName: loopRecord.Name}
+	if who := callerOf(r); action == store.LoopChangeCreate && who != nil && who.owner != nil {
+		change.Note = who.owner.Note
+	}
+	err := server.Store.LoopChanges().Record(r.Context(), change)
 	if err != nil {
 		server.Log.Error("record loop change", "loop", loopRecord.Name, "action", action, "err", err)
 		return

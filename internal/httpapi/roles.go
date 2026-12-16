@@ -131,9 +131,19 @@ var routeRoles = func() map[string]string {
 	return roles
 }()
 
-// roleOf is the role a caller acts with: the operator token has no user
-// and acts as the owner (ADR-0048).
+// roleManagementToken is the role a tool of the management MCP calls a
+// handler with. roleRank does not list it, so it ranks below a member and
+// every role check refuses it: a tool is let through by its token's scope
+// alone, never by a role (ADR-0067).
+const roleManagementToken = "management token"
+
+// roleOf is the role a caller acts with: a management token's tool acts
+// with roleManagementToken, and the operator token has no user and acts as
+// the owner (ADR-0048).
 func roleOf(who *caller) string {
+	if who.manager != nil {
+		return roleManagementToken
+	}
 	if who.user == nil {
 		return store.RoleOwner
 	}

@@ -37,8 +37,8 @@ const (
 	ScopeRead = "read"
 	// ScopeRun opens pausing and resuming a loop.
 	ScopeRun = "run"
-	// ScopeConfigure opens nothing yet; it will open creating loops and
-	// teams and editing a loop.
+	// ScopeConfigure opens creating a docker loop and a team, and editing a
+	// docker loop and reading its mission.
 	ScopeConfigure = "configure"
 	// ScopeCredentials opens the tools that give a docker loop credentials:
 	// set_loop_bot, for now.
@@ -74,6 +74,9 @@ type Identity struct {
 	Name string
 	// Scopes are the token's, nil for one minted before scopes.
 	Scopes []string
+	// OwnerUserID is the user who minted the token, "" for one the
+	// operator token minted.
+	OwnerUserID string
 }
 
 // MintedBeforeScopes reports whether the token was minted before scopes,
@@ -133,5 +136,6 @@ func (checker *Checker) Verify(ctx context.Context, token string) (Identity, err
 }
 
 func identityOf(managementToken *store.ManagementToken) Identity {
-	return Identity{ID: managementToken.ID, Name: managementToken.Name, Scopes: managementToken.Scopes}
+	return Identity{ID: managementToken.ID, Name: managementToken.Name, Scopes: managementToken.Scopes,
+		OwnerUserID: managementToken.OwnerUserID}
 }

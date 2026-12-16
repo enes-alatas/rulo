@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/enes-alatas/rulo/internal/bus"
+	"github.com/enes-alatas/rulo/internal/managementtoken"
 	"github.com/enes-alatas/rulo/internal/route"
 	"github.com/enes-alatas/rulo/internal/store"
 	"github.com/enes-alatas/rulo/internal/surface"
@@ -55,6 +56,7 @@ func TestRolesRankOverTheTable(t *testing.T) {
 	owner := &caller{user: &store.User{Role: store.RoleOwner}}
 	token := &caller{}
 	stranger := &caller{user: &store.User{Role: "superuser"}}
+	manager := &caller{manager: &managementtoken.Identity{}}
 	for _, test := range []struct {
 		method, path string
 		who          *caller
@@ -73,11 +75,16 @@ func TestRolesRankOverTheTable(t *testing.T) {
 		{"POST", "/api/users", owner, true},
 		{"DELETE", "/api/users/dana", token, true},
 		{"GET", "/api/loops", stranger, false},
+		{"GET", "/api/loops", manager, false},
+		{"POST", "/api/loops", manager, false},
 	} {
 		r := httptest.NewRequest(test.method, test.path, nil)
 		if got := allows(mux, r, test.who); got != test.want {
 			t.Errorf("%s %s as %q = %v; want %v", test.method, test.path, roleOf(test.who), got, test.want)
 		}
+	}
+	if seesPrivate(manager) || seesPairCodes(manager) || seesConnectionConfig(manager) || seesCloudCheckDetail(manager) {
+		t.Error("a management token's tool passed a role check")
 	}
 	unlisted := httptest.NewRequest("GET", "/somewhere/else", nil)
 	if allows(mux, unlisted, member) {
