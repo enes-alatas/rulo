@@ -128,3 +128,35 @@ func TestAManagementTokensUseIsWrittenOnceAMinute(t *testing.T) {
 		t.Fatalf("Get(unknown): err = %v, want ErrNotFound", err)
 	}
 }
+
+// A token keeps the scopes it was minted with, and one minted before
+// scopes reads back with none (ADR-0067).
+func TestAManagementTokenKeepsItsScopes(t *testing.T) {
+	ctx := context.Background()
+	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	scoped, err := db.ManagementTokens().Mint(ctx, &store.ManagementToken{Name: "scoped", Scopes: []string{"read", "credentials"}, CreatedAt: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	older := &store.ManagementToken{Name: "older", CreatedAt: 11}
+	if _, err := db.ManagementTokens().Mint(ctx, older); err != nil {
+		t.Fatal(err)
+	}
+	got, err := db.ManagementTokens().GetByToken(ctx, scoped)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(got.Scopes, ",") != "read,credentials" {
+		t.Fatalf("the scoped token reads back with %q, want read and credentials", got.Scopes)
+	}
+	listed, err := db.ManagementTokens().Get(ctx, older.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if listed.Scopes != nil {
+		t.Fatalf("a token minted before scopes reads back with %q, want none", listed.Scopes)
+	}
+}

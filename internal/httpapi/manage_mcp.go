@@ -15,10 +15,12 @@ import (
 )
 
 // The management MCP (ADR-0067) is how an operator's own agent looks after
-// the hub: it lists the loops, pauses one and resumes one, and nothing
-// else. The agent holds a management token, and the server takes no other
-// credential: not the operator token, a user's session or a loop token.
-// The scope is the server: a call it has no tool for can't be made.
+// the hub. The agent holds a management token, and the server takes no
+// other credential: not the operator token, a user's session or a loop
+// token. The scope is the server: it is built per request with only the
+// tools the token's scopes open, so a call it has no tool for
+// can't be made. A token minted before scopes gets the first three tools,
+// list_loops, pause_loop and resume_loop, and no later one.
 //
 // It is served at manageMCPPath on the operator listener, for an agent on
 // the operator's machine, and on the cloud listener, for one in a cloud
@@ -76,22 +78,16 @@ func (server *Server) manageMCPHandler() http.Handler {
 			return nil
 		}
 		mcpServer := mcp.NewServer(&mcp.Implementation{Name: "spool-manage", Version: server.ClaudeVer}, nil)
-		mcp.AddTool(mcpServer, &mcp.Tool{
-			Name: "list_loops",
-			Description: "List the hub's loops: each one's name, runtime, state, whether it is paused " +
-				"and whether resume_loop can resume it, its health (ok, warning or failing) and when " +
-				"its latest turn started (Unix ms, 0 for none).",
-		}, server.listLoopsTool())
-		mcp.AddTool(mcpServer, &mcp.Tool{
-			Name: "pause_loop",
-			Description: "Pause a loop, by its name, as the control room's Pause does: it takes no " +
-				"turns until it is resumed. Pausing a loop already paused changes nothing.",
-		}, server.pauseLoopTool(identity))
-		mcp.AddTool(mcpServer, &mcp.Tool{
-			Name: "resume_loop",
-			Description: "Resume a loop, by its name, as the control room's Resume does. It resumes " +
-				"only a loop a management token paused: a person's pause is theirs to lift.",
-		}, server.resumeLoopTool(identity))
+		if identity.MintedBeforeScopes() {
+			server.addFirstTools(mcpServer, identity)
+			return mcpServer
+		}
+		if identity.Has(managementtoken.ScopeRead) {
+			server.addReadTools(mcpServer)
+		}
+		if identity.Has(managementtoken.ScopeRun) {
+			server.addRunTools(mcpServer, identity)
+		}
 		return mcpServer
 	}, &mcp.StreamableHTTPOptions{
 		Stateless: true,
@@ -124,6 +120,51 @@ func (server *Server) manageMCPHandler() http.Handler {
 		}
 		inner.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), manageIdentityKey{}, identity)))
 	})
+}
+
+// addFirstTools adds the three tools a token minted before scopes keeps,
+// each by name. It is not the read and run scopes' tools: those grow, and
+// such a token gains none of what they gain (ADR-0067).
+func (server *Server) addFirstTools(mcpServer *mcp.Server, identity managementtoken.Identity) {
+	server.addListLoops(mcpServer)
+	server.addPauseLoop(mcpServer, identity)
+	server.addResumeLoop(mcpServer, identity)
+}
+
+// addReadTools adds the tools the read scope opens.
+func (server *Server) addReadTools(mcpServer *mcp.Server) {
+	server.addListLoops(mcpServer)
+}
+
+// addRunTools adds the tools the run scope opens, which act as identity.
+func (server *Server) addRunTools(mcpServer *mcp.Server, identity managementtoken.Identity) {
+	server.addPauseLoop(mcpServer, identity)
+	server.addResumeLoop(mcpServer, identity)
+}
+
+func (server *Server) addListLoops(mcpServer *mcp.Server) {
+	mcp.AddTool(mcpServer, &mcp.Tool{
+		Name: "list_loops",
+		Description: "List the hub's loops: each one's name, runtime, state, whether it is paused " +
+			"and whether resume_loop can resume it, its health (ok, warning or failing) and when " +
+			"its latest turn started (Unix ms, 0 for none).",
+	}, server.listLoopsTool())
+}
+
+func (server *Server) addPauseLoop(mcpServer *mcp.Server, identity managementtoken.Identity) {
+	mcp.AddTool(mcpServer, &mcp.Tool{
+		Name: "pause_loop",
+		Description: "Pause a loop, by its name, as the control room's Pause does: it takes no " +
+			"turns until it is resumed. Pausing a loop already paused changes nothing.",
+	}, server.pauseLoopTool(identity))
+}
+
+func (server *Server) addResumeLoop(mcpServer *mcp.Server, identity managementtoken.Identity) {
+	mcp.AddTool(mcpServer, &mcp.Tool{
+		Name: "resume_loop",
+		Description: "Resume a loop, by its name, as the control room's Resume does. It resumes " +
+			"only a loop a management token paused: a person's pause is theirs to lift.",
+	}, server.resumeLoopTool(identity))
 }
 
 // manageOnOperatorListener is the management MCP on the operator listener,

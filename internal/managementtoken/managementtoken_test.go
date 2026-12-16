@@ -3,6 +3,7 @@ package managementtoken
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -43,7 +44,7 @@ func TestVerifyTakesOnlyAHeldTokenBeforeItsEnd(t *testing.T) {
 	live, ending, endless := store.NewManagementToken(), store.NewManagementToken(), store.NewManagementToken()
 	legacy := store.LegacyManagementTokenPrefix + strings.TrimPrefix(store.NewManagementToken(), store.ManagementTokenPrefix)
 	tokens := &tokenStore{byValue: map[string]*store.ManagementToken{
-		live:    {ID: "manage_1", Name: "watcher", ExpiresAt: now.UnixMilli() + 1},
+		live:    {ID: "manage_1", Name: "watcher", Scopes: []string{ScopeRead, ScopeRun}, ExpiresAt: now.UnixMilli() + 1},
 		ending:  {ID: "manage_2", Name: "ended", ExpiresAt: now.UnixMilli()},
 		endless: {ID: "manage_3", Name: "endless"},
 		legacy:  {ID: "manage_4", Name: "minted on v0.9"},
@@ -52,7 +53,8 @@ func TestVerifyTakesOnlyAHeldTokenBeforeItsEnd(t *testing.T) {
 	checker := &Checker{Tokens: tokens, Now: func() time.Time { return now }}
 	for _, token := range []string{live, endless, legacy} {
 		got, err := checker.Verify(ctx, token)
-		if want := tokens.byValue[token]; err != nil || got != (Identity{ID: want.ID, Name: want.Name}) {
+		want := tokens.byValue[token]
+		if err != nil || !reflect.DeepEqual(got, Identity{ID: want.ID, Name: want.Name, Scopes: want.Scopes}) {
 			t.Fatalf("Verify(%s's token) = %+v, %v", tokens.byValue[token].Name, got, err)
 		}
 	}
@@ -70,7 +72,7 @@ func TestVerifyTakesOnlyAHeldTokenBeforeItsEnd(t *testing.T) {
 		"in a sentence":  "token " + live,
 	}
 	for name, token := range refused {
-		if got, err := checker.Verify(ctx, token); !errors.Is(err, ErrRefused) || got != (Identity{}) {
+		if got, err := checker.Verify(ctx, token); !errors.Is(err, ErrRefused) || !reflect.DeepEqual(got, Identity{}) {
 			t.Errorf("Verify(%s) = %+v, %v; want ErrRefused", name, got, err)
 		}
 	}
@@ -101,5 +103,40 @@ func TestVerifyWritesAUseOnceAMinute(t *testing.T) {
 		if len(tokens.touched) != step.touched {
 			t.Fatalf("a call %v on: %d uses written, want %d", step.after, len(tokens.touched), step.touched)
 		}
+	}
+}
+
+// A mint's scopes come back each once, in Scopes' order; a mint naming
+// none, or a scope there isn't, is refused (ADR-0067).
+func TestParseScopesKeepsKnownScopesInOrder(t *testing.T) {
+	got, err := ParseScopes([]string{ScopeCredentials, ScopeRead, ScopeCredentials})
+	if err != nil || !reflect.DeepEqual(got, []string{ScopeRead, ScopeCredentials}) {
+		t.Fatalf("ParseScopes(credentials, read, credentials) = %v, %v; want read, credentials", got, err)
+	}
+	for name, names := range map[string][]string{
+		"none":       nil,
+		"empty":      {},
+		"unknown":    {ScopeRead, "admin"},
+		"blank":      {""},
+		"wrong case": {"Read"},
+		"two in one": {"read,run"},
+		"padded":     {" read"},
+	} {
+		if got, err := ParseScopes(names); err == nil {
+			t.Errorf("ParseScopes(%s: %q) = %v, want refused", name, names, got)
+		}
+	}
+}
+
+// A token minted before scopes is told apart from one minted with them,
+// and has none of them.
+func TestATokenMintedBeforeScopesHasNone(t *testing.T) {
+	before := Identity{ID: "manage_1", Name: "older"}
+	if !before.MintedBeforeScopes() || before.Has(ScopeRead) || before.Has(ScopeRun) {
+		t.Fatalf("a token minted before scopes: before=%v read=%v run=%v", before.MintedBeforeScopes(), before.Has(ScopeRead), before.Has(ScopeRun))
+	}
+	reader := Identity{ID: "manage_2", Name: "reader", Scopes: []string{ScopeRead}}
+	if reader.MintedBeforeScopes() || !reader.Has(ScopeRead) || reader.Has(ScopeRun) {
+		t.Fatalf("a read token: before=%v read=%v run=%v", reader.MintedBeforeScopes(), reader.Has(ScopeRead), reader.Has(ScopeRun))
 	}
 }

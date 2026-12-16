@@ -9,13 +9,16 @@ after the hub, in place of the operator token. It opens only
 the management MCP, below. An admin mints, lists and revokes them in
 Settings → Management tokens, or over the API:
 
-- `POST /api/management-tokens` with `{"name": "watcher"}` mints one and
-  answers with it once, as plain text. Copy it then: the hub keeps only
-  its hash and can't show it again. It ends in 90 days; send
-  `"expires_at"` as a Unix time in milliseconds for another end, or `0`
-  for none.
-- `GET /api/management-tokens` lists them by name, owner, when each was made,
-  when it ends and when it was last used, never by value.
+- `POST /api/management-tokens` with
+  `{"name": "watcher", "scopes": ["read", "run"]}` mints one and answers
+  with it once, as plain text. A token's scopes decide which tools it
+  sees, below; name at least one, and they can't change later. Copy it
+  then: the hub keeps only its hash and can't show it again. It ends in
+  90 days; send `"expires_at"` as a Unix time in milliseconds for another
+  end, or `0` for none.
+- `GET /api/management-tokens` lists them by name, owner, scopes, when
+  each was made, when it ends and when it was last used, never by value.
+  A token minted before scopes lists none, with `minted_before_scopes`.
 - `DELETE /api/management-tokens/<id>` revokes one at once: its owner may,
   even once no longer an admin, and so may any admin. Removing a user
   revokes the tokens they minted.
@@ -30,16 +33,21 @@ older hub carries on as it is.
 ## Pointing an agent at the hub
 
 The management MCP is `/manage/mcp`, streamable HTTP, with the token as a
-bearer. It has three tools:
+bearer. It offers a token only the tools its scopes open:
 
-- `list_loops`: each loop's name, runtime, state, whether it is paused
-  and whether `resume_loop` can resume it, its health (`ok`, `warning`
-  or `failing`) and when its latest turn started. No mission, message or
-  secret.
-- `pause_loop` and `resume_loop`, by the loop's name, as the control
-  room's Pause and Resume. An agent resumes only a loop an agent paused:
-  a person's pause, from the control room or the API, stays theirs to
-  lift, and an agent pausing it again doesn't change whose it is.
+- `read` opens `list_loops`: each loop's name, runtime, state, whether it
+  is paused and whether `resume_loop` can resume it, its health (`ok`,
+  `warning` or `failing`) and when its latest turn started. No mission,
+  message or secret.
+- `run` opens `pause_loop` and `resume_loop`, by the loop's name, as the
+  control room's Pause and Resume. An agent resumes only a loop an agent
+  paused: a person's pause, from the control room or the API, stays
+  theirs to lift, and an agent pausing it again doesn't change whose it
+  is.
+- `configure` and `credentials` can be minted, but open no tools yet.
+
+A token minted before scopes keeps all three tools above, and gains none
+that come later.
 
 Each pause and resume is on the loop's change record as
 `manage:<token name>#<token id>`.

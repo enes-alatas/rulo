@@ -43,15 +43,18 @@ func IsManagementToken(token string) bool { return managementTokenWhole.MatchStr
 // ManagementToken is one token an operator's agent holds to manage the hub
 // (ADR-0067). The store keeps only the token's SHA-256, never the value.
 // OwnerUserID is "" for one the operator token minted, which belongs to no
-// user. Times are Unix milliseconds; ExpiresAt is 0 for a token with no end,
+// user. Scopes are the scopes it was minted with, in the order
+// managementtoken.Scopes lists them, and nil for a token minted before
+// scopes (ADR-0067). Times are Unix milliseconds; ExpiresAt is 0 for a token with no end,
 // and LastUsedAt 0 for one never used.
 type ManagementToken struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	OwnerUserID string `json:"owner_user_id,omitempty"`
-	CreatedAt   int64  `json:"created_at"`
-	ExpiresAt   int64  `json:"expires_at"`
-	LastUsedAt  int64  `json:"last_used_at"`
+	ID          string   `json:"id"`
+	Name        string   `json:"name"`
+	OwnerUserID string   `json:"owner_user_id,omitempty"`
+	Scopes      []string `json:"scopes,omitempty"`
+	CreatedAt   int64    `json:"created_at"`
+	ExpiresAt   int64    `json:"expires_at"`
+	LastUsedAt  int64    `json:"last_used_at"`
 }
 
 // ManagementTouchEvery is how often a token's use is written at most: calls on

@@ -197,20 +197,21 @@ loop listener.
 - On this listener it sits outside the `/api` middleware's token check,
   but under its `Host`, cross-site and body-size checks, before the
   token is read.
-- It has three tools, `list_loops`, `pause_loop` and `resume_loop`, and
-  no other. The list carries a loop's name, runtime, state, pause and
-  health, and no mission, message, problem text, secret or token.
+- It offers a token only the tools its scopes open (ADR-0067 item 7,
+  #1909): `read` opens `list_loops`, `run` opens `pause_loop` and
+  `resume_loop`, and `configure` and `credentials` open nothing yet. A
+  token's scopes are fixed at mint; one minted before scopes keeps those
+  three tools and gains none that come later. The list carries a loop's
+  name, runtime, state, pause and health, and no mission, message,
+  problem text, secret or token.
 - A token resumes only a loop a token paused. The hub keeps a loop's
   first pauser until it is resumed, so a token pausing a person's pause
   again doesn't make it its own. The worst a stolen token does is pause
   loops, which a person undoes and revoking the token ends.
 - A pause and a resume are on the loop's change record under the token's
   name and id; reads are not recorded.
-- **Decided, not built yet: scopes** (ADR-0067 item 7, #1907). A token
-  will be minted with `read`, `run`, `configure` or `credentials`, and
-  will see only those scopes' tools; one minted before scopes keeps the
-  three above. Until the first slice ships, every token has those three.
-  `read` and `run` stay bounded as above. `configure` rewrites the
+- **Decided, not built yet: the tools of `configure` and `credentials`**
+  (ADR-0067 item 7, #1907). `read` and `run` stay bounded as above. `configure` rewrites the
   missions of docker loops, so it reaches every credential one of them
   already holds, its own loop's included when a loop holds the token.
   It never touches a bare loop, which can read the operator token, or

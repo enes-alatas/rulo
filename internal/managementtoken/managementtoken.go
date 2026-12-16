@@ -8,6 +8,9 @@ package managementtoken
 import (
 	"context"
 	"errors"
+	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/enes-alatas/rulo/internal/store"
@@ -26,11 +29,58 @@ var ErrRefused = errors.New("managementtoken: refused")
 // rule can tell a management token's change from a person's.
 const ActorPrefix = "manage:"
 
-// Identity is who a token it takes speaks for.
+// The scopes a token is minted with (ADR-0067). Each opens its own
+// tools, and a token's are fixed at mint.
+const (
+	// ScopeRead opens the reads: list_loops, for now.
+	ScopeRead = "read"
+	// ScopeRun opens pausing and resuming a loop.
+	ScopeRun = "run"
+	// ScopeConfigure opens nothing yet; it will open creating loops and
+	// teams and editing a loop.
+	ScopeConfigure = "configure"
+	// ScopeCredentials opens nothing yet; it will open the tools that give
+	// a loop credentials.
+	ScopeCredentials = "credentials"
+)
+
+// Scopes is every scope, in the order a token's are kept and listed in.
+var Scopes = []string{ScopeRead, ScopeRun, ScopeConfigure, ScopeCredentials}
+
+// ParseScopes is the scopes a mint names, each once and in Scopes' order.
+// A mint that names none, or one Scopes doesn't hold, is refused.
+func ParseScopes(names []string) ([]string, error) {
+	if len(names) == 0 {
+		return nil, fmt.Errorf("name at least one scope: %s", strings.Join(Scopes, ", "))
+	}
+	for _, name := range names {
+		if !slices.Contains(Scopes, name) {
+			return nil, fmt.Errorf("no scope is named %q; the scopes are %s", name, strings.Join(Scopes, ", "))
+		}
+	}
+	var scopes []string
+	for _, scope := range Scopes {
+		if slices.Contains(names, scope) {
+			scopes = append(scopes, scope)
+		}
+	}
+	return scopes, nil
+}
+
+// Identity is who a token it takes speaks for, and what it may do.
 type Identity struct {
 	ID   string
 	Name string
+	// Scopes are the token's, nil for one minted before scopes.
+	Scopes []string
 }
+
+// MintedBeforeScopes reports whether the token was minted before scopes,
+// so keeps the first three tools and gains no later one (ADR-0067).
+func (identity Identity) MintedBeforeScopes() bool { return len(identity.Scopes) == 0 }
+
+// Has reports whether the token was minted with scope.
+func (identity Identity) Has(scope string) bool { return slices.Contains(identity.Scopes, scope) }
 
 // Actor names the token on a loop's change record, by its name and its id,
 // so a token minted later under a revoked one's name is told apart
@@ -73,10 +123,14 @@ func (checker *Checker) Verify(ctx context.Context, token string) (Identity, err
 	// valid token's calls don't each take the database's write lock.
 	// Touch's own guard still holds when two calls race.
 	if at-managementToken.LastUsedAt < store.ManagementTouchEvery {
-		return Identity{ID: managementToken.ID, Name: managementToken.Name}, nil
+		return identityOf(managementToken), nil
 	}
 	if err := checker.Tokens.Touch(ctx, managementToken.ID, at); err != nil {
 		return Identity{}, err
 	}
-	return Identity{ID: managementToken.ID, Name: managementToken.Name}, nil
+	return identityOf(managementToken), nil
+}
+
+func identityOf(managementToken *store.ManagementToken) Identity {
+	return Identity{ID: managementToken.ID, Name: managementToken.Name, Scopes: managementToken.Scopes}
 }

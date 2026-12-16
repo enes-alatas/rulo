@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/enes-alatas/rulo/internal/managementtoken"
@@ -17,16 +18,20 @@ import (
 // bearer, so a management token is a 401 here, by construction.
 const managementTokensPath = "/api/management-tokens"
 
-// managementTokenView is a token as the list shows it: by name, owner and times,
-// never by value (ADR-0067). Owner is the minting user's name, ""
-// for a token the operator token minted.
+// managementTokenView is a token as the list shows it: by name, owner,
+// scopes and times, never by value (ADR-0067). Owner is the minting user's
+// name, "" for a token the operator token minted. Scopes is empty, and
+// MintedBeforeScopes true, for a token minted before scopes, which keeps
+// the first three tools.
 type managementTokenView struct {
-	ID         string `json:"id"`
-	Name       string `json:"name"`
-	Owner      string `json:"owner"`
-	CreatedAt  int64  `json:"created_at"`
-	ExpiresAt  int64  `json:"expires_at"`
-	LastUsedAt int64  `json:"last_used_at"`
+	ID                 string   `json:"id"`
+	Name               string   `json:"name"`
+	Owner              string   `json:"owner"`
+	Scopes             []string `json:"scopes"`
+	MintedBeforeScopes bool     `json:"minted_before_scopes"`
+	CreatedAt          int64    `json:"created_at"`
+	ExpiresAt          int64    `json:"expires_at"`
+	LastUsedAt         int64    `json:"last_used_at"`
 }
 
 func (server *Server) handleListManagementTokens(w http.ResponseWriter, r *http.Request) {
@@ -49,8 +54,12 @@ func (server *Server) handleListManagementTokens(w http.ResponseWriter, r *http.
 }
 
 func (server *Server) managementTokenView(ctx context.Context, managementToken *store.ManagementToken, owners map[string]string) (managementTokenView, error) {
-	view := managementTokenView{ID: managementToken.ID, Name: managementToken.Name, CreatedAt: managementToken.CreatedAt,
-		ExpiresAt: managementToken.ExpiresAt, LastUsedAt: managementToken.LastUsedAt}
+	view := managementTokenView{ID: managementToken.ID, Name: managementToken.Name, Scopes: []string{},
+		MintedBeforeScopes: len(managementToken.Scopes) == 0,
+		CreatedAt:          managementToken.CreatedAt, ExpiresAt: managementToken.ExpiresAt, LastUsedAt: managementToken.LastUsedAt}
+	if !view.MintedBeforeScopes {
+		view.Scopes = managementToken.Scopes
+	}
 	if managementToken.OwnerUserID == "" {
 		return view, nil
 	}
@@ -66,15 +75,18 @@ func (server *Server) managementTokenView(ctx context.Context, managementToken *
 	return view, nil
 }
 
-// handleMintManagementToken mints a token under a name and answers with it,
-// once (ADR-0067). expires_at left out ends it DefaultLife
+// handleMintManagementToken mints a token under a name, with the scopes
+// it names, and answers with it, once (ADR-0067). A mint that names no
+// scope, or one there isn't, is refused; the scopes are fixed from then
+// on. expires_at left out ends it DefaultLife
 // from now, 0 gives it no end, and a time to come ends it then. The hub
 // keeps only the token's hash; the answer is text/plain and uncached, as
 // a cloud loop's rotated token is, and its id is in Location for the list.
 func (server *Server) handleMintManagementToken(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Name      string `json:"name"`
-		ExpiresAt *int64 `json:"expires_at"`
+		Name      string   `json:"name"`
+		Scopes    []string `json:"scopes"`
+		ExpiresAt *int64   `json:"expires_at"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		server.jsonErr(w, http.StatusBadRequest, "bad json: %v", err)
@@ -82,6 +94,11 @@ func (server *Server) handleMintManagementToken(w http.ResponseWriter, r *http.R
 	}
 	if !nameRe.MatchString(req.Name) {
 		server.jsonErr(w, http.StatusBadRequest, "name must match %s", nameRe)
+		return
+	}
+	scopes, err := managementtoken.ParseScopes(req.Scopes)
+	if err != nil {
+		server.jsonErr(w, http.StatusBadRequest, "%v", err)
 		return
 	}
 	now := time.Now()
@@ -93,7 +110,7 @@ func (server *Server) handleMintManagementToken(w http.ResponseWriter, r *http.R
 			return
 		}
 	}
-	managementToken := &store.ManagementToken{Name: req.Name, CreatedAt: now.UnixMilli(), ExpiresAt: expiresAt}
+	managementToken := &store.ManagementToken{Name: req.Name, Scopes: scopes, CreatedAt: now.UnixMilli(), ExpiresAt: expiresAt}
 	if who := callerOf(r); who != nil && who.user != nil {
 		managementToken.OwnerUserID = who.user.ID
 	}
@@ -106,7 +123,7 @@ func (server *Server) handleMintManagementToken(w http.ResponseWriter, r *http.R
 		server.jsonErr(w, http.StatusInternalServerError, "%v", err)
 		return
 	}
-	server.Log.Info("management token minted", "name", managementToken.Name, "id", managementToken.ID)
+	server.Log.Info("management token minted", "name", managementToken.Name, "id", managementToken.ID, "scopes", strings.Join(scopes, ","))
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Location", managementTokensPath+"/"+managementToken.ID)
