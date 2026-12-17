@@ -474,6 +474,12 @@ the token it holds, and where it is served.
        every approval URL and onto the page: at most 5 redirect URIs, of
        at most 512 bytes each, and a name of at most 64 characters with
        no control characters. A registration over any cap is refused.
+
+       **Amendment (2026-12-17, #1944):** a name holds no format
+       characters either (Unicode `Cf`: the bidi overrides and the
+       zero-width characters), because on the page a right-to-left
+       override can reorder what the admin reads.
+
      - Every client is public: no client secret is issued, and PKCE
        stands in for one.
      - A registration grants nothing. An admin's approval is the gate.
@@ -502,6 +508,14 @@ the token it holds, and where it is served.
        host, taken from the parsed URI and shown in its ASCII form
        (punycode for an international name), with its port if it has
        one, so a Unicode look-alike can't pass for the host it imitates.
+
+       **Amendment (2026-12-17, #1944):** a redirect URI is registered
+       in printable ASCII alone, its host in punycode and the rest
+       percent-encoded, and one holding anything else is refused at
+       registration. So the page has no international name to convert,
+       the hub takes no IDNA dependency for it, and no bidi override in
+       a path or query reorders the URI the page shows.
+
        The agent's name comes after it, as plain text, marked as the
        name the agent gave itself, because anyone can register any name.
        Above the approve button the page says to approve only an agent

@@ -89,3 +89,19 @@ func TestWriteReportsTheCallersLength(t *testing.T) {
 		}
 	})
 }
+
+// Past writes under the redactor, for the token endpoint's answer, and
+// leaves a writer HTTP didn't wrap as it is.
+func TestPastWritesUnderTheRedactor(t *testing.T) {
+	rec := served(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprintf(Past(w), `{"access_token":%q}`, secretValue)
+	})
+	if body := rec.Body.String(); !strings.Contains(body, secretValue) {
+		t.Fatalf("Past's answer was redacted: %s", body)
+	}
+	plain := httptest.NewRecorder()
+	if Past(plain) != http.ResponseWriter(plain) {
+		t.Fatal("Past changed a writer HTTP didn't wrap")
+	}
+}

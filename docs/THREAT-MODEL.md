@@ -217,6 +217,40 @@ loop listener.
   the 401 is bare. On this listener the documents sit under the same
   `Host` and cross-site checks as `/manage/mcp`, since they name the
   address the request did.
+- **An agent that signs in gets a management token only by an admin's
+  approval** (ADR-0067 item 8, #1944). While the switch is on, both
+  listeners also serve `POST /oauth/register` and `POST /oauth/token`
+  with no credential; both are 404 while it is off.
+  - Registration writes nothing. Its `client_id` is the registration
+    itself, the agent's name, at most 5 redirect URIs and the listener's
+    issuer, signed with HMAC-SHA256 under the switch's key, so a
+    switch-off-and-on ends every earlier one. A redirect URI is https,
+    or http on loopback, at most 512 bytes, with no userinfo or fragment
+    and nothing outside printable ASCII (an international host in
+    punycode, the rest percent-encoded), so no look-alike host or bidi
+    override misleads the page. A name is at most 64 characters with no
+    control or format characters, so no bidi override reorders what the
+    admin reads. A registration grants nothing.
+  - The approval is two `/api` calls, under the guard and an admin's
+    alone, as minting is. They check the request first, and every
+    refusal is an error the page shows, with no redirect: a `client_id`
+    the current key didn't sign, a redirect URI it doesn't list, no
+    `S256` challenge, or a `resource` other than its issuer's
+    `/manage/mcp`. The admin picks the token's name, scopes and end; the
+    page is told what the agent asked for, and nothing is ticked for it.
+  - An approval's code is 256 bits from `crypto/rand`, held in memory as
+    its SHA-256 for 60 seconds, at most 64 at once, and bound to the
+    client, its issuer, the redirect URI and the challenge. The first
+    exchange spends it, right or wrong, so a guess or a probe burns it.
+    Every mismatch, the other listener included, answers `invalid_grant`
+    alike. A code that comes back revokes the token its first exchange
+    minted, even one still minting.
+  - The exchange mints an ordinary management token, owned by the
+    approving admin and marked with the agent's name and redirect host.
+    Its answer is the one JSON answer written past the response
+    redactor, which masks a management token's shape wherever it sees
+    one; it is `no-store`, and no log carries the token. There is no
+    refresh token.
 - It offers a token only the tools its scopes open (ADR-0067 item 7,
   #1909): `read` opens `list_loops`, `get_loop`, `list_teams` and
   `list_connections` (#1911), `run` opens `pause_loop` and
@@ -577,9 +611,12 @@ agent's management MCP calls (ADR-0067); and the hub's own address check
   management token alone, and refuses every loop's token, a cloud loop's
   included, as an unknown one.
   While an admin has agent sign-in on, and the hub has a cloud address,
-  the two sign-in documents are served here too, with no credential, and
-  name that address as the issuer (ADR-0067 item 8, #1943). They carry
-  addresses and the scopes' names, nothing else; otherwise they are 404.
+  the two sign-in documents, registration and the token endpoint are
+  served here too, with no credential, and name that address as the
+  issuer (ADR-0067 item 8, #1943, #1944). The documents carry addresses
+  and the scopes' names, registration writes nothing, and the token
+  endpoint answers only a code an admin's approval handed out; otherwise
+  all four are 404. The approval itself is never on this listener.
 - **A request refused for its token is read for one thing:** the session
   it names, in `X-Rulo-Session` (or the old `X-Spool-Session`, below) on
   `/mcp` or the `session` field of a `/hooks` post, inside the same
@@ -587,9 +624,11 @@ agent's management MCP calls (ADR-0067); and the hub's own address check
   and only to tell a setup check under way that its session reached the
   hub with the wrong token (#1182). Each check keeps at most 64 of them.
 - **The response redactor rewrites every JSON and event-stream
-  response.** The hand-off, `text/plain`, is written past it on purpose
-  (ADR-0059), and the route's other `text/plain` answers, its refusals
-  and 404s, carry no secret.
+  response but two.** The hand-off, `text/plain`, is written past it on
+  purpose (ADR-0059), and the route's other `text/plain` answers, its
+  refusals and 404s, carry no secret. The agent sign-in's token answer,
+  JSON, is written past it too, because the redactor masks a management
+  token by its shape; the hub keeps only the token's hash.
 - **Bounds come before authentication:** headers at 16 KiB, a body at
   1 MiB (16 MiB on `/hooks`, for a turn's transcript lines), 10 seconds
   for the headers and 30 for the request, two minutes for the answer.

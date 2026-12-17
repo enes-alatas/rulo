@@ -32,6 +32,16 @@ type managementTokenView struct {
 	CreatedAt          int64    `json:"created_at"`
 	ExpiresAt          int64    `json:"expires_at"`
 	LastUsedAt         int64    `json:"last_used_at"`
+	// SignIn is set on a token an agent got by signing in (ADR-0067): the
+	// name the agent gave itself and the host its approval went to. Nil
+	// for a token an admin minted.
+	SignIn *managementTokenSignIn `json:"signin,omitempty"`
+}
+
+// managementTokenSignIn marks a token given by sign-in in the list.
+type managementTokenSignIn struct {
+	Agent        string `json:"agent"`
+	RedirectHost string `json:"redirect_host"`
 }
 
 func (server *Server) handleListManagementTokens(w http.ResponseWriter, r *http.Request) {
@@ -60,6 +70,9 @@ func (server *Server) managementTokenView(ctx context.Context, managementToken *
 	if !view.MintedBeforeScopes {
 		view.Scopes = managementToken.Scopes
 	}
+	if managementToken.SignInAgent != "" || managementToken.SignInRedirectHost != "" {
+		view.SignIn = &managementTokenSignIn{Agent: managementToken.SignInAgent, RedirectHost: managementToken.SignInRedirectHost}
+	}
 	if managementToken.OwnerUserID == "" {
 		return view, nil
 	}
@@ -73,6 +86,20 @@ func (server *Server) managementTokenView(ctx context.Context, managementToken *
 	}
 	owners[managementToken.OwnerUserID], view.Owner = user.Name, user.Name
 	return view, nil
+}
+
+// tokenExpiry is when a token minted at now ends, in Unix milliseconds:
+// DefaultLife from now when asked is nil, no end when it is 0, and the
+// time asked otherwise, which must be still to come. The mint and an
+// agent's approval share it.
+func tokenExpiry(now time.Time, asked *int64) (int64, error) {
+	if asked == nil {
+		return now.Add(managementtoken.DefaultLife).UnixMilli(), nil
+	}
+	if *asked != 0 && *asked <= now.UnixMilli() {
+		return 0, errors.New("expires_at must be 0, for no end, or a time to come")
+	}
+	return *asked, nil
 }
 
 // handleMintManagementToken mints a token under a name, with the scopes
@@ -102,13 +129,10 @@ func (server *Server) handleMintManagementToken(w http.ResponseWriter, r *http.R
 		return
 	}
 	now := time.Now()
-	expiresAt := now.Add(managementtoken.DefaultLife).UnixMilli()
-	if req.ExpiresAt != nil {
-		expiresAt = *req.ExpiresAt
-		if expiresAt != 0 && expiresAt <= now.UnixMilli() {
-			server.jsonErr(w, http.StatusBadRequest, "expires_at must be 0, for no end, or a time to come")
-			return
-		}
+	expiresAt, err := tokenExpiry(now, req.ExpiresAt)
+	if err != nil {
+		server.jsonErr(w, http.StatusBadRequest, "%v", err)
+		return
 	}
 	managementToken := &store.ManagementToken{Name: req.Name, Scopes: scopes, CreatedAt: now.UnixMilli(), ExpiresAt: expiresAt}
 	if who := callerOf(r); who != nil && who.user != nil {
