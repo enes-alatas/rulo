@@ -7,11 +7,10 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"testing"
 
 	"github.com/enes-alatas/rulo/internal/store"
-	"github.com/enes-alatas/rulo/internal/store/sqlite"
+	"github.com/enes-alatas/rulo/internal/store/sqlite/sqlitetest"
 )
 
 // loopsReadThen is a loop store that runs then once, right after its
@@ -45,7 +44,7 @@ func (db storeWithLoops) Loops() store.LoopStore { return db.loops }
 // waiting for the check to end reads its result next (#1243).
 func TestASetupViewNeverShowsTheCheckBeforeTheOneThatEnded(t *testing.T) {
 	ctx := context.Background()
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

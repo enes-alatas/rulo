@@ -3,7 +3,6 @@ package sqlite
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"testing"
 
 	"github.com/enes-alatas/rulo/internal/store"
@@ -12,7 +11,7 @@ import (
 // A resolution is one row per model, replaced in place; a custom entry is
 // unique by model, and deleting it takes its resolution along (#332).
 func TestModelStore(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

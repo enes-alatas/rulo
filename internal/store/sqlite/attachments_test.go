@@ -3,7 +3,6 @@ package sqlite
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"testing"
 
 	"github.com/enes-alatas/rulo/internal/store"
@@ -13,7 +12,7 @@ import (
 // expiry marks the rows it returns as removed and leaves them readable, and
 // an attachment already expired is not returned a second time.
 func TestAttachmentsOutliveTheirFiles(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +59,7 @@ func TestAttachmentsOutliveTheirFiles(t *testing.T) {
 // upload waits unclaimed, one message claims it, and a second claim, or a
 // claim after expiry, is refused. Expiry of unsent uploads leaves sent ones.
 func TestAnUploadWaitsForOneMessage(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +104,7 @@ func TestAnUploadWaitsForOneMessage(t *testing.T) {
 // A cloud loop's upload whose send never came goes whatever its age, once;
 // a sent one, or one already removed, is not waiting (ADR-0073).
 func TestRemoveUnsentTakesOneWaitingUpload(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +134,7 @@ func TestRemoveUnsentTakesOneWaitingUpload(t *testing.T) {
 // one retention already removed, or that never arrived, is not returned
 // again (ADR-0055).
 func TestRemoveByMessageTakesOneMessagesFiles(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

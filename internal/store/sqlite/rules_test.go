@@ -3,7 +3,6 @@ package sqlite
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"testing"
 
 	"github.com/enes-alatas/rulo/internal/store"
@@ -13,7 +12,7 @@ import (
 // returns every rule in creation order regardless of enabled state, Update
 // rewrites text and the flag in place, and Delete removes one.
 func TestFleetRulesRoundTrip(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

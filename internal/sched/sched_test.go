@@ -2,13 +2,12 @@ package sched
 
 import (
 	"context"
-	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/enes-alatas/rulo/internal/bus"
 	"github.com/enes-alatas/rulo/internal/store"
-	"github.com/enes-alatas/rulo/internal/store/sqlite"
+	"github.com/enes-alatas/rulo/internal/store/sqlite/sqlitetest"
 )
 
 // tickCounter records which loops were ticked.
@@ -26,7 +25,7 @@ func (tickCounter) CheckHealth() {}
 // at once (#595). Run used to rescan on start, beside the API, and jittered
 // such a tick up to a minute out.
 func TestATickAskedForOnceTheSchedulerRunsFiresAtOnce(t *testing.T) {
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +75,7 @@ func TestATickAskedForOnceTheSchedulerRunsFiresAtOnce(t *testing.T) {
 // the loop's longest wake; a duration is still clamped to the range, and
 // no trailer is the interval (#1897).
 func TestScheduleAfterTurnTakesAClockTimeAsItIs(t *testing.T) {
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -2,12 +2,11 @@ package loop
 
 import (
 	"context"
-	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/enes-alatas/rulo/internal/store"
-	"github.com/enes-alatas/rulo/internal/store/sqlite"
+	"github.com/enes-alatas/rulo/internal/store/sqlite/sqlitetest"
 )
 
 // A day is its calendar date in its own zone, so the day a DST change
@@ -36,7 +35,7 @@ func TestLocalDayFollowsTheCalendarAcrossDST(t *testing.T) {
 // day started, holds until the next day at or over the cap, and holds
 // nothing with no cap, or once the spend is a day old (#652).
 func TestTheDailyCapCountsTodaysTurns(t *testing.T) {
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

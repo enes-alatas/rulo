@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/enes-alatas/rulo/internal/store"
-	"github.com/enes-alatas/rulo/internal/store/sqlite"
+	"github.com/enes-alatas/rulo/internal/store/sqlite/sqlitetest"
 )
 
 // Synthetic key halves, as the hub's Langfuse file holds them.
@@ -103,7 +103,7 @@ func TestReadLangfuseFileRefuses(t *testing.T) {
 // let go of stays redacted (#1388).
 func TestApplyLangfuseFile(t *testing.T) {
 	ctx := context.Background()
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

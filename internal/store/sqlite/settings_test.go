@@ -3,7 +3,6 @@ package sqlite
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"testing"
 
 	"github.com/enes-alatas/rulo/internal/store"
@@ -13,7 +12,7 @@ import (
 // rides on: an unset key is ErrNotFound, Set then Get returns the value, and a
 // second Set overwrites in place (so "" clears a stored token).
 func TestSettingsRoundTrip(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

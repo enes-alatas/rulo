@@ -5,12 +5,11 @@ import (
 	"errors"
 	"io"
 	"log/slog"
-	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/enes-alatas/rulo/internal/store"
-	"github.com/enes-alatas/rulo/internal/store/sqlite"
+	"github.com/enes-alatas/rulo/internal/store/sqlite/sqlitetest"
 )
 
 // failingChannels is a channel store whose description write fails.
@@ -72,7 +71,7 @@ func crewTeam() *store.Team {
 // them, for the operator.
 func TestATeamThatCannotBeUndoneNamesWhatIsLeft(t *testing.T) {
 	ctx := context.Background()
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +121,7 @@ func TestATeamThatFailsToStoreLeavesNothing(t *testing.T) {
 		{name: "the description fails", channels: failingChannels{failDescribe: true}, status: 500},
 		{name: "a name taken meanwhile", loopTaken: "qa", status: 409},
 	} {
-		db, err := sqlite.Open(filepath.Join(t.TempDir(), "test.db"))
+		db, err := sqlitetest.Open(t.TempDir())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -165,7 +164,7 @@ func TestATeamThatFailsToStoreLeavesNothing(t *testing.T) {
 		}
 	}
 
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

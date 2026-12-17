@@ -35,6 +35,13 @@ var adapters = map[string][]string{
 	module + "/internal/runtime/cloud":  {module + "/internal/loop"},
 }
 
+// testSupport packages open an adapter for other packages' tests, so they
+// may import it, and only test files may import them: wiring a test helper
+// into the hub would be the adapter import by another name.
+var testSupport = map[string]string{
+	module + "/internal/store/sqlite/sqlitetest": module + "/internal/store/sqlite",
+}
+
 var runnerPkgs = []string{
 	module + "/internal/loop",
 	module + "/internal/claude",
@@ -77,7 +84,11 @@ func TestSeamRules(t *testing.T) {
 			// A parent may reach into its own subpackage; everyone else has
 			// to go through the seam.
 			ownSubpackage := strings.HasPrefix(imp, pkg+"/")
-			if _, isAdapterImport := adapters[imp]; isAdapterImport && !isWiring && !ownSubpackage {
+			if _, isTestSupport := testSupport[imp]; isTestSupport {
+				t.Errorf("%s imports test support %s — only test files may", pkg, imp)
+			}
+			opensForTests := testSupport[pkg] == imp
+			if _, isAdapterImport := adapters[imp]; isAdapterImport && !isWiring && !ownSubpackage && !opensForTests {
 				t.Errorf("%s imports adapter %s — only cmd/ wiring may (ADR-0004)", pkg, imp)
 			}
 			if allowed, ok := runnerInternals[imp]; ok && !isWiring && !contains(allowed, pkg) {

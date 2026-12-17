@@ -3,20 +3,19 @@ package loop
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/enes-alatas/rulo/internal/claude"
 	"github.com/enes-alatas/rulo/internal/store"
-	"github.com/enes-alatas/rulo/internal/store/sqlite"
+	"github.com/enes-alatas/rulo/internal/store/sqlite/sqlitetest"
 )
 
 // TestPlanUsageKeepsTheNewestObservation: an older observation never
 // overwrites a newer one, and a window an observation leaves out keeps its
 // last value until that window resets.
 func TestPlanUsageKeepsTheNewestObservation(t *testing.T) {
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +61,7 @@ func TestPlanUsageKeepsTheNewestObservation(t *testing.T) {
 // and no reading moves its reset, earlier or later. Once it resets, the next
 // reading is its value again (ADR-0047).
 func TestPlanUsageOnlyRisesWithinAWindow(t *testing.T) {
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +137,7 @@ func TestPlanUsageFromRefusesAWindowOutsideItsSpan(t *testing.T) {
 // reports into the default's, a removed login keeps nothing, and the list
 // gives the default first, the rest by name.
 func TestPlanUsageIsKeptPerLogin(t *testing.T) {
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

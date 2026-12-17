@@ -6,11 +6,10 @@ import (
 	"io"
 	"log/slog"
 	"net/http/httptest"
-	"path/filepath"
 	"testing"
 
 	"github.com/enes-alatas/rulo/internal/store"
-	"github.com/enes-alatas/rulo/internal/store/sqlite"
+	"github.com/enes-alatas/rulo/internal/store/sqlite/sqlitetest"
 )
 
 // revokeRecorder is a sign-in source that keeps every account it was asked
@@ -38,7 +37,7 @@ func (recorder *revokeRecorder) SignOut(_ context.Context, account store.CloudAc
 // it is refused and revoked at the source.
 func TestASignInFinishedAfterItsLoginWasRemovedIsRefused(t *testing.T) {
 	ctx := context.Background()
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +68,7 @@ func TestASignInFinishedAfterItsLoginWasRemovedIsRefused(t *testing.T) {
 // A request that reached a login's route with no caller, as one the guard
 // missed would, is refused rather than let through.
 func TestALoginRouteWithNoCallerIsRefused(t *testing.T) {
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +86,7 @@ func TestALoginRouteWithNoCallerIsRefused(t *testing.T) {
 // otherwise hold its starter's slot under the caps for its lifetime.
 func TestRemovingALoginEndsItsWaitingSignIn(t *testing.T) {
 	ctx := context.Background()
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

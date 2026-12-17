@@ -3,7 +3,6 @@ package sqlite
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"reflect"
 	"testing"
 
@@ -16,7 +15,7 @@ import (
 // A send still pending, and the control room's own words, count for none,
 // and so does anything a loop no longer in the fleet carried.
 func TestTraffic(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +90,7 @@ func TestTraffic(t *testing.T) {
 // counts, and deleting the fleet's last loop, not any earlier one, clears
 // the completed flag (#580).
 func TestOnboardingFacts(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"sync"
 	"testing"
 
@@ -16,7 +15,7 @@ import (
 	"github.com/enes-alatas/rulo/internal/loop"
 	"github.com/enes-alatas/rulo/internal/route"
 	"github.com/enes-alatas/rulo/internal/store"
-	"github.com/enes-alatas/rulo/internal/store/sqlite"
+	"github.com/enes-alatas/rulo/internal/store/sqlite/sqlitetest"
 	"github.com/enes-alatas/rulo/internal/users"
 )
 
@@ -51,7 +50,7 @@ func inboundFixture(t *testing.T) (*Adapter, store.Store, *deliveries) {
 func inboundFixtureLogging(t *testing.T, out io.Writer) (*Adapter, store.Store, *deliveries) {
 	t.Helper()
 	ctx := context.Background()
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

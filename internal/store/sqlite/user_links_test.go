@@ -3,7 +3,6 @@ package sqlite
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"testing"
 
 	"github.com/enes-alatas/rulo/internal/store"
@@ -16,7 +15,7 @@ import (
 // a surface replaces the user's old one there; and links, codes and
 // confirmations go with their user.
 func TestUserLinksRoundTrip(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +175,7 @@ func TestUserLinksRoundTrip(t *testing.T) {
 // so a link removed takes the loops its person owns from them, as an
 // admin deleting the sender does (ADR-0051).
 func TestUnlinkingDisownsTheLoopsAPersonOwns(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -217,7 +216,7 @@ func TestUnlinkingDisownsTheLoopsAPersonOwns(t *testing.T) {
 // blocked while linked stays blocked when the link goes, or the
 // block would lift and the code check would be open to them again.
 func TestABlockOutlivesTheLink(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

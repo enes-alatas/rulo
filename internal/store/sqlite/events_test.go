@@ -2,7 +2,6 @@ package sqlite
 
 import (
 	"context"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -12,7 +11,7 @@ import (
 )
 
 func TestEventsDeleteBefore(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +54,7 @@ func TestEventsDeleteBefore(t *testing.T) {
 // back oldest first, and a loop with fewer events than the limit is not a
 // special case.
 func TestEventsNewestWindow(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +123,7 @@ func dumpIDs(events []*store.Event) string {
 // Rewrite cleans every loop's events from since on, and leaves older ones
 // and those clean doesn't change as they are (ADR-0067).
 func TestEventsRewriteFromSince(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

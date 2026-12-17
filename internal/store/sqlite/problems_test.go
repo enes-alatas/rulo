@@ -2,7 +2,6 @@ package sqlite
 
 import (
 	"context"
-	"path/filepath"
 	"testing"
 
 	"github.com/enes-alatas/rulo/internal/store"
@@ -12,7 +11,7 @@ import (
 // it is open changes nothing, clearing it closes it once, and the same
 // symptom afterwards opens a new one (ADR-0053, #764).
 func TestProblems(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

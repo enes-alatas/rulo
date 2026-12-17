@@ -9,14 +9,13 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/enes-alatas/rulo/internal/store"
-	"github.com/enes-alatas/rulo/internal/store/sqlite"
+	"github.com/enes-alatas/rulo/internal/store/sqlite/sqlitetest"
 )
 
 // copyingWall is an egress wall whose copies into the proxy succeed, or
@@ -53,7 +52,7 @@ func (wall *copyingWall) SetTeamEgress(_ context.Context, teams map[string][]str
 // (#1737).
 func TestATeamNarrowingThatFailedToApplyIsShown(t *testing.T) {
 	ctx := context.Background()
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +113,7 @@ func TestATeamNarrowingThatFailedToApplyIsShown(t *testing.T) {
 // change of a team's hosts does, so a stale read can't land after a
 // removal's apply (#1737).
 func TestALoopsMoveWaitsForATeamHostChange(t *testing.T) {
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

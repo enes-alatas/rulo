@@ -5,13 +5,12 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"testing"
 	"testing/fstest"
 
 	"github.com/enes-alatas/rulo/internal/bus"
-	"github.com/enes-alatas/rulo/internal/store/sqlite"
+	"github.com/enes-alatas/rulo/internal/store/sqlite/sqlitetest"
 	"github.com/enes-alatas/rulo/internal/users"
 )
 
@@ -532,7 +531,7 @@ func TestTrustedIPv6LiteralIsNotMistakenForAPort(t *testing.T) {
 // up in.
 func testUsers(t *testing.T) *users.Users {
 	t.Helper()
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

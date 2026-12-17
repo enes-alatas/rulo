@@ -4,12 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"path/filepath"
 	"slices"
 	"testing"
 
 	"github.com/enes-alatas/rulo/internal/store"
-	"github.com/enes-alatas/rulo/internal/store/sqlite"
+	"github.com/enes-alatas/rulo/internal/store/sqlite/sqlitetest"
 )
 
 func TestCapOf(t *testing.T) {
@@ -99,7 +98,7 @@ func TestCapOf(t *testing.T) {
 // stored, so a fresh PlanCap over the same settings still holds off; Cap
 // again ends the hold, and a restart keeps it ended.
 func TestPlanCapReadsItsSettings(t *testing.T) {
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +168,7 @@ func TestPlanCapReadsItsSettings(t *testing.T) {
 // and Resume now holds off one login's cap, stored where that login keeps
 // it, so a restart keeps it; Cap again ends one login's hold alone.
 func TestPlanCapIsJudgedPerLogin(t *testing.T) {
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -242,7 +241,7 @@ func TestPlanCapIsJudgedPerLogin(t *testing.T) {
 // taken as it comes, lower or not, one made before is dropped, and then the
 // usage only rises again (#1870).
 func TestAReadingOutOfDateLiftsTheCap(t *testing.T) {
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

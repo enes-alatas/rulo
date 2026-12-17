@@ -2,7 +2,6 @@ package sqlite
 
 import (
 	"context"
-	"path/filepath"
 	"testing"
 
 	"github.com/enes-alatas/rulo/internal/store"
@@ -17,7 +16,7 @@ import (
 // The migration is re-run rather than reimplemented: the column is dropped and
 // the version forgotten, so the file that ships is the thing under test.
 func TestCostBackfillRewritesHistory(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +87,7 @@ func TestCostBackfillRewritesHistory(t *testing.T) {
 // has to be the session's latest total and must ignore the in-flight turn
 // asking, whose own column is still zero.
 func TestSessionCostIsTheSessionsHighest(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +156,7 @@ func unmigrate0019(db *DB) error {
 // reintroduced by the repair. Pricing against the session's high agrees with
 // the engine's SessionCost by construction.
 func TestCostBackfillPricesAgainstTheSessionHigh(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -231,7 +230,7 @@ func nearly(got, want float64) bool {
 // result still costs 0, not unknown (ADR-0059). The sum's turn count
 // leaves out the unknown turn and one still running (#1515).
 func TestAnEstimatedTurnCostKeepsItsMarks(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

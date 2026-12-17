@@ -9,7 +9,6 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -18,7 +17,7 @@ import (
 	"github.com/enes-alatas/rulo/internal/runtime"
 	"github.com/enes-alatas/rulo/internal/runtime/cloud"
 	"github.com/enes-alatas/rulo/internal/store"
-	"github.com/enes-alatas/rulo/internal/store/sqlite"
+	"github.com/enes-alatas/rulo/internal/store/sqlite/sqlitetest"
 )
 
 // Synthetic hub tokens, never real ones.
@@ -141,7 +140,7 @@ func hookServerRedacting(t *testing.T, hooks CloudHooks, redacted func(http.Hand
 // hookServerStore is hookServerRedacting, with the store it serves.
 func hookServerStore(t *testing.T, hooks CloudHooks, redacted func(http.Handler) http.Handler) (http.Handler, store.Store) {
 	t.Helper()
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -490,7 +489,7 @@ func TestCloudHookRouteHoldsAddRepoToTheLoopsRepos(t *testing.T) {
 // once a minute, with the path and what came but never the token; the
 // loop listener's refusals log nothing.
 func TestCloudListenerLogsATokenRefusalOnceAMinute(t *testing.T) {
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
