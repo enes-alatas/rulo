@@ -108,6 +108,7 @@ func (server *Server) addCredentialsTools(mcpServer *mcp.Server, identity manage
 			"loop's bot. A loop has one surface: detach one before giving the other. The answer says " +
 			"which bot is attached, by its public name, and never carries a token; no tool reads one back.",
 	}, server.setLoopBotTool(identity))
+	server.addSecretTools(mcpServer, identity)
 }
 
 func (server *Server) setLoopBotTool(identity managementtoken.Identity) func(context.Context, *mcp.CallToolRequest, setLoopBotIn) (*mcp.CallToolResult, setLoopBotOut, error) {
@@ -215,7 +216,7 @@ const storedWindow = 10 * time.Minute
 // the store write lands must not leave the value unmasked. A failure is
 // logged: the call's own work is done.
 func (server *Server) redactStoredSince(ctx context.Context, called time.Time, also map[string]string) {
-	if server.RedactStored == nil {
+	if server.RedactStored == nil || len(also) == 0 {
 		return
 	}
 	server.RedactStored(context.WithoutCancel(ctx), called.Add(-storedWindow).UnixMilli(), time.Now().Add(storedWindow), also)

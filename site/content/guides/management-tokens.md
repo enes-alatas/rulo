@@ -82,15 +82,21 @@ bearer. It offers a token only the tools its scopes open:
 - `credentials` opens `set_loop_bot`: give a docker loop its Telegram bot
   token, or its Slack app's two tokens, or none of them to detach its
   bot. It answers with the bot's public name and never with a token, and
-  it refuses a bare or a cloud loop. Mint `credentials` only for an agent
-  you trust as yourself.
+  it refuses a bare or a cloud loop. `create_secret` makes an env-var
+  secret (a name, the variable it sets and its value), shared or private
+  to a docker loop; `set_secret` gives one a new value; and
+  `attach_connection` and `detach_connection` put any existing
+  connection on a docker loop or a team, or take it off. A team that
+  holds a bare or a cloud loop is refused, and so is a new value for a
+  secret one of them holds. None of them answers with a value. Mint `credentials` only for an agent you trust as
+  yourself.
 
 A token minted before scopes keeps `list_loops`, `pause_loop` and
 `resume_loop`, and gains none that come later.
 
-Each pause, resume, create and edit is on the loop's change record as
-`manage:<token name>#<token id>`, and an edit names the settings it
-changed, never their values.
+Each pause, resume, create, edit, attach and detach is on the loop's
+change record as `manage:<token name>#<token id>`, and an edit names the
+settings it changed, never their values.
 
 An agent on the hub's own machine, such as Claude Code in a terminal,
 uses the operator listener:

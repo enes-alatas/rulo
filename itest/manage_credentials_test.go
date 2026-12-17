@@ -84,8 +84,8 @@ func TestAnAgentGivesADockerLoopItsTelegramBot(t *testing.T) {
 	token, id := hub.mintManagementToken("", map[string]any{"name": "setup", "scopes": []string{"credentials"}})
 	actor := "manage:setup#" + id
 	agent := manageSession(t, hub.baseURL, token)
-	if got := manageTools(t, agent); got != "set_loop_bot" {
-		t.Fatalf("a credentials token is offered %q, want set_loop_bot alone", got)
+	if got := manageTools(t, agent); got != credentialsTools {
+		t.Fatalf("a credentials token is offered %q, want %s", got, credentialsTools)
 	}
 	watcher, _ := hub.mintManagementToken("", map[string]any{"name": "watcher", "scopes": []string{"read", "run"}})
 	if got := manageTools(t, manageSession(t, hub.baseURL, watcher)); strings.Contains(got, "set_loop_bot") {
