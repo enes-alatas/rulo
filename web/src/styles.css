@@ -1028,6 +1028,20 @@ textarea {
   flex: none;
   white-space: nowrap;
 }
+/* why a loop a token created has the owner it has (#1925): a line of its own
+   under the row, so the action and its time keep theirs */
+.side-panel .row:has(.change-note) {
+  flex-wrap: wrap;
+}
+.side-panel .row:has(.change-note) .k {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.side-panel .row .change-note {
+  flex-basis: 100%;
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
 /* bare loops run on the host with no wall around them (ADR-0017): a standing
    unsafe condition, not a state, so it takes the danger tokens (ADR-0027) */
 .containment-badge {

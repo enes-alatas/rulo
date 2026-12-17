@@ -1164,6 +1164,12 @@ export interface LoopChange {
   by: string
   action: string
   loop: string
+  // The settings an edit through the management MCP changed, by name and
+  // never by value; empty for every other change (ADR-0067).
+  fields: string[]
+  // Why a loop a management token created isn't owned by the token's owner
+  // on a surface; '' for every other change.
+  note: string
 }
 
 // Which build this Rulo is, mirrored from internal/version.Info. Served
