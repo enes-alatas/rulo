@@ -35,3 +35,27 @@ const SAID: Record<string, string> = {
 export function changeOnPage(action: string): string {
   return SAID[action] ?? action
 }
+
+// Each setting an edit through the management MCP names (#1925), as the
+// room's own settings call it.
+const SETTING: Record<string, string> = {
+  mission: 'mission',
+  model: 'model',
+  effort: 'effort',
+  pacing: 'pacing',
+  tick_interval_sec: 'tick interval',
+  min_wake_sec: 'min wake',
+  max_wake_sec: 'max wake',
+  idle_timeout_sec: 'idle timeout',
+  daily_cap_usd: 'daily cap',
+  claude_login: 'Claude login',
+}
+
+// "edited model, daily cap": what a change did, naming the settings an edit
+// changed when the record has them, never their values. A setting this build
+// does not know is said by its name.
+export function changeWithFields(action: string, fields: readonly string[]): string {
+  const said = changeOnPage(action)
+  if (fields.length === 0) return said
+  return `${said} ${fields.map((field) => SETTING[field] ?? field.replaceAll('_', ' ')).join(', ')}`
+}

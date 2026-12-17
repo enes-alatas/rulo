@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api, type LoopView } from '../api'
-import { changeOnPage } from '../changes'
+import { changeWithFields } from '../changes'
 import { formatAgo } from '../format'
 import { useMinuteClock } from './PlanUsage'
 
@@ -47,11 +47,13 @@ export function LoopChangesPanel({ name }: { name: string }) {
         changes?.slice(0, all ? undefined : SHOWN).map((change) => (
           <div className="row" key={change.id}>
             <span className="k">
-              {changeOnPage(change.action)} by <span className="change-by">{change.by}</span>
+              {changeWithFields(change.action, change.fields ?? [])} by{' '}
+              <span className="change-by">{change.by}</span>
             </span>
             <span className="v change-when" title={new Date(change.at).toLocaleString()}>
               {formatAgo(change.at, now)}
             </span>
+            {change.note && <span className="change-note">{change.note}</span>}
           </div>
         ))
       )}
