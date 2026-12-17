@@ -206,20 +206,20 @@ loop listener.
   `list_connections` (#1911), `run` opens `pause_loop` and
   `resume_loop`, `configure` opens `create_loop`, `update_loop`,
   `get_mission` and `create_team` (#1912), and `credentials` opens
-  `set_loop_bot` (#1914), `create_secret`, `set_secret`,
-  `attach_connection` and `detach_connection` (#1915). A token's
-  scopes are fixed at mint; one minted before scopes keeps
+  `set_loop_bot` (#1914), `set_loop_team` (#1913), `create_secret`,
+  `set_secret`, `attach_connection` and `detach_connection` (#1915). A
+  token's scopes are fixed at mint; one minted before scopes keeps
   `list_loops`, `pause_loop` and `resume_loop` and gains none that come
-  later. The list carries a loop's name, runtime,
-  state, pause and health. `get_loop` carries a loop's settings, the
-  connections it holds by name and kind, and per chat surface whether a
-  bot is attached, with the bot's public username. `list_teams` carries
-  each team's name, description, home channel, Claude login and loops.
-  `list_connections` carries each live connection's name and kind, the
-  loop it is private to, and the loops and teams that hold it. No read
-  carries a mission, a message, a turn, problem text, a connection's
-  config, a secret or a token; `get_mission`, under `configure`, is the
-  one tool that answers with a mission.
+  later. The list carries a loop's name, runtime, state, pause and
+  health. `get_loop` carries a loop's settings, the connections it holds
+  by name and kind, and per chat surface whether a bot is attached, with
+  the bot's public username. `list_teams` carries each team's name,
+  description, home channel, Claude login and loops. `list_connections`
+  carries each live connection's name and kind, the loop it is private
+  to, and the loops and teams that hold it. No read carries a mission, a
+  message, a turn, problem text, a connection's config, a secret or a
+  token; `get_mission`, under `configure`, is the one tool that answers
+  with a mission.
 - `configure`'s tools act on docker loops alone. `create_loop` makes one
   on the hub's default image and limits, in no team, and is refused on a
   hub with no docker; `update_loop` and `get_mission` refuse a bare loop
@@ -282,11 +282,19 @@ loop listener.
   token. A value a call carried is masked as `set_loop_bot`'s are, with
   the same holds and gaps; a new value retires the old one, which stays
   masked, as a rotation from the control room does.
+- `set_loop_team` (#1913) moves a docker loop into a team or out of one
+  through the control room's own edit, with its checks: the team exists,
+  and none of its connections clashes with one the loop holds. In the
+  team the loop holds every connection the team holds, which the answer
+  names, reaches the team's egress hosts, runs on the team's Claude login
+  when it has one, and is in the team's home channel; out of it, it loses
+  all four. It refuses a bare or a cloud loop, which the move would give
+  them.
 - A pause, a resume, a created loop and an edit are on the loop's change
   record under the token's name and id, an edit naming the fields it
   changed and never a value; reads are not recorded.
 - **What `configure` and `credentials` reach** (ADR-0067 item 7, #1907;
-  `credentials` opens `set_loop_bot` alone so far). `read` and `run` stay
+  `credentials` opens all six of its tools). `read` and `run` stay
   bounded as above. `configure` rewrites the missions of docker loops,
   so it reaches every credential one of them already holds, its own
   loop's included when a loop holds the token.

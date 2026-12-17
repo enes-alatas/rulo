@@ -399,7 +399,7 @@ func TestATokenOpensOnlyItsScopesTools(t *testing.T) {
 	if got := manageTools(t, manageSession(t, hub.baseURL, runner)); got != "pause_loop,resume_loop" {
 		t.Fatalf("a run token is offered %q, want pause_loop and resume_loop", got)
 	}
-	if got := manageTools(t, manageSession(t, hub.baseURL, builder)); got != "attach_connection,create_loop,create_secret,create_team,detach_connection,get_mission,set_loop_bot,set_secret,update_loop" {
+	if got := manageTools(t, manageSession(t, hub.baseURL, builder)); got != "attach_connection,create_loop,create_secret,create_team,detach_connection,get_mission,set_loop_bot,set_loop_team,set_secret,update_loop" {
 		t.Fatalf("a configure and credentials token is offered %q, want %s and the credentials tools", got, configureTools)
 	}
 
