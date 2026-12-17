@@ -1478,6 +1478,17 @@ export interface ManagementToken {
 // its own (ADR-0067).
 export type ManagementTokenScope = 'read' | 'run' | 'configure' | 'credentials'
 
+// Whether agents can sign in for a management token (ADR-0067), mirrored
+// from httpapi's manageSignInView. address is the control room's, where the
+// approval page is and that the metadata publishes, '' while it is off.
+export interface ManageSignIn {
+  on: boolean
+  address: string
+  // Unix ms; 0 while it is off.
+  on_at: number
+  on_by?: string
+}
+
 // A mint: expires_at left out ends the token 90 days from now, 0 gives it
 // no end, and a Unix ms time to come ends it then. One scope or more: the
 // hub refuses a mint with none.
@@ -1964,6 +1975,11 @@ export const api = {
   mintManagementToken: (body: ManagementTokenMint) =>
     reqText('/api/management-tokens', { method: 'POST', body: JSON.stringify(body) }),
   revokeManagementToken: (id: string) => req<void>(`/api/management-tokens/${id}`, { method: 'DELETE' }),
+  manageSignIn: () => req<ManageSignIn>('/api/settings/manage-signin'),
+  // On takes the control room's origin, which the operator listener must
+  // answer to; while on, another origin is refused (409) until it goes off.
+  setManageSignIn: (body: { on: boolean; address?: string }) =>
+    req<ManageSignIn>('/api/settings/manage-signin', { method: 'PUT', body: JSON.stringify(body) }),
   cloudSettings: () => req<CloudSettings>('/api/settings/cloud'),
   // Opens the listener where `listen` names, the hub's default when empty,
   // or closes it. Refused with 409 `cloud_listener`: a bind failure, another
