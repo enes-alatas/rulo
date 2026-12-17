@@ -1,6 +1,6 @@
 # ADR-0056: A loop can run in a Claude Code cloud session, beside contained loops
 
-Date: 2026-10-15 · Status: accepted (operator decision of 2026-10-15 on #859, accepting it as written; operator direction of 2026-10-15 on #758: build it, in a mixed hub, on the undocumented read-back if that is noted, without OpenTelemetry; and of 2026-10-15 on #859: the egress allowlist is the hub's own); superseded in part by ADR-0073: item 2's *Attachments*, for a file a cloud loop sends · Amended: 2026-10-15 (items 2, 3, 5, 6, 7 and 9: the API check, #861; operator decision of 2026-10-15 on #872: cloud turns report their cost); 2026-10-16 (item 4: the page switches the listener on, #864; item 6: what holds a cloud loop, and the cloud_address symptom, #864; item 6: the sign-in is the CLI's own login, #864); 2026-10-17 (item 5: the ingress-credentials probe — no copyable token found, but private-key material is shell-reachable and its scope untested; operator decision of 2026-10-18 on #919: ship as one trust domain, #866); 2026-10-18 (item 6: the account is the hub's Claude login, and how it refreshes, ADR-0058, #928); 2026-10-19 (item 6: a hub with no `claude` signs in with the workstation image's, #952); 2026-10-24 (item 6: what green means, and the session's verdict, #1093); 2026-11-08 (item 4: the cloud listener serves the management MCP, ADR-0067, #1404); 2026-11-29 (items 4 and 6: the address check asks for every path, #1760; operator decision of 2026-11-30 on #1760) · Relates to: ADR-0017, ADR-0018, ADR-0022, ADR-0026, ADR-0028, ADR-0030, ADR-0037, ADR-0039, ADR-0044, ADR-0046, ADR-0047, ADR-0053
+Date: 2026-10-15 · Status: accepted (operator decision of 2026-10-15 on #859, accepting it as written; operator direction of 2026-10-15 on #758: build it, in a mixed hub, on the undocumented read-back if that is noted, without OpenTelemetry; and of 2026-10-15 on #859: the egress allowlist is the hub's own); superseded in part by ADR-0073: item 2's *Attachments*, for a file a cloud loop sends · Amended: 2026-10-15 (items 2, 3, 5, 6, 7 and 9: the API check, #861; operator decision of 2026-10-15 on #872: cloud turns report their cost); 2026-10-16 (item 4: the page switches the listener on, #864; item 6: what holds a cloud loop, and the cloud_address symptom, #864; item 6: the sign-in is the CLI's own login, #864); 2026-10-17 (item 5: the ingress-credentials probe — no copyable token found, but private-key material is shell-reachable and its scope untested; operator decision of 2026-10-18 on #919: ship as one trust domain, #866); 2026-10-18 (item 6: the account is the hub's Claude login, and how it refreshes, ADR-0058, #928); 2026-10-19 (item 6: a hub with no `claude` signs in with the workstation image's, #952); 2026-10-24 (item 6: what green means, and the session's verdict, #1093); 2026-11-08 (item 4: the cloud listener serves the management MCP, ADR-0067, #1404); 2026-11-29 (items 4 and 6: the address check asks for every path, #1760; operator decision of 2026-11-30 on #1760); 2026-12-17 (item 4: the cloud listener serves the management MCP's sign-in, ADR-0067, #1933) · Relates to: ADR-0017, ADR-0018, ADR-0022, ADR-0026, ADR-0028, ADR-0030, ADR-0037, ADR-0039, ADR-0044, ADR-0046, ADR-0047, ADR-0053
 
 ## Context
 
@@ -216,6 +216,22 @@ the bar for setup: it has to be really simple.
    - it sits under the same bounds as `/mcp`, applied before the token is
      read, and its answers pass the same response redactor;
    - it is there only while the listener is on, as `/mcp` is.
+
+   **Amendment (2026-12-17, #1933): it serves the management MCP's
+   sign-in.** ADR-0067 item 8 lets an agent that signs in with OAuth get
+   a management token. While an admin has that switched on, this
+   listener serves four more paths, a third exception to "nothing
+   else": the protected resource metadata for `/manage/mcp`, the
+   authorization server metadata, client registration and the token
+   endpoint.
+   - They sit under the same bounds as `/mcp`, applied before anything
+     is read, and are there only while the listener is on.
+   - Registration stores nothing, and the token endpoint answers only a
+     code an admin's approval gave, so a caller without one learns where
+     to start and nothing else.
+   - The approval page is not here. It is the control room's, where a
+     session is, so no sign-in form faces the internet through this
+     listener.
 
 5. **Each cloud loop gets its own environment, which the hub creates and
    keeps.** A Custom environment is where the allowlist and the secrets
