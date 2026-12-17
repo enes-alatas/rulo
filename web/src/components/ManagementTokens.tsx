@@ -14,6 +14,7 @@ import {
 import { Copyable } from './Copyable'
 import { useMinuteClock } from './PlanUsage'
 import { ManageSignInSwitch } from './ManageSignIn'
+import { ManageAddress } from './ManageAddress'
 import { ScopeTicks } from './ScopeTicks'
 
 const QUERY_KEY = ['management-tokens']
@@ -83,6 +84,7 @@ export function ManagementTokensSection() {
         scopes, it can't manage users, read a message, or mint a token.
       </p>
 
+      <ManageAddress />
       <ManageSignInSwitch />
 
       {minted && (

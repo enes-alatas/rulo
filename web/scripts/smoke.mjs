@@ -299,7 +299,7 @@ try {
   // Egress opens as a dialog from its summary (#971), and adding a host as a
   // second one over it, whose hint carries a chip.
   step = 'Egress'
-  await page.getByRole('button', { name: 'Manage' }).click()
+  await page.getByRole('button', { name: 'Manage', exact: true }).click()
   const egress = page.getByRole('dialog', { name: 'Egress' })
   await see(egress.getByRole('button', { name: 'Add a host' }), 'the add-host button')
   const addHost = page.getByRole('dialog', { name: 'Add a host' })

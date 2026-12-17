@@ -14,6 +14,7 @@ import { ChatAccess } from '../components/ChatAccess'
 import { LinksSection } from '../components/LinksSection'
 import { CapBanners, useCloudOnly, useMinuteClock } from '../components/PlanUsage'
 import { ManagementTokensSection } from '../components/ManagementTokens'
+import { ManageAddressSection } from '../components/ManageAddress'
 import { capFields, capGate, capReach, capValue, type CapDraft } from '../planCap'
 import {
   ERROR_TURN_STOPS,
@@ -47,7 +48,7 @@ export default function Settings() {
       <ClaudeLoginSection settings={settings} />
       {/* The rest is the hub's own configuration, which only an admin
           changes (#679): a member's Settings is who they are, their Claude
-          logins and which Rulo this is. */}
+          logins, the management MCP's address and which Rulo this is. */}
       {may('manage') && (
         <>
           <CustomModels />
@@ -59,6 +60,7 @@ export default function Settings() {
           <ManagementTokensSection />
         </>
       )}
+      {!may('manage') && <ManageAddressSection />}
       <Build />
     </div>
   )
