@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError, type ManagementToken, type ManagementTokenScope } from '../api'
 import {
-  MANAGEMENT_TOKEN_SCOPES,
   managementTokenEnd,
   managementTokenEnded,
   managementTokenMade,
@@ -15,6 +14,7 @@ import {
 import { Copyable } from './Copyable'
 import { useMinuteClock } from './PlanUsage'
 import { ManageSignInSwitch } from './ManageSignIn'
+import { ScopeTicks } from './ScopeTicks'
 
 const QUERY_KEY = ['management-tokens']
 
@@ -129,27 +129,12 @@ export function ManagementTokensSection() {
                   </select>
                 </div>
               </div>
-              <fieldset className="management-token-scopes" disabled={busy}>
-                <legend>Scopes</legend>
-                {MANAGEMENT_TOKEN_SCOPES.map(({ scope, allows, trusted }) => (
-                  <label key={scope} className="management-token-scope">
-                    <input
-                      type="checkbox"
-                      checked={ticked.has(scope)}
-                      onChange={() => setTicked((was) => toggled(was, scope))}
-                    />
-                    <span className="management-token-scope-text">
-                      <code className="management-token-scope-name">{scope}</code>
-                      <span className="management-token-scope-allows">{allows}</span>
-                      {trusted && (
-                        <span className="management-token-scope-warning">
-                          Mint this only for an agent you trust as you trust yourself.
-                        </span>
-                      )}
-                    </span>
-                  </label>
-                ))}
-              </fieldset>
+              <ScopeTicks
+                ticked={ticked}
+                onChange={setTicked}
+                disabled={busy}
+                warning="Mint this only for an agent you trust as you trust yourself."
+              />
               {error && (
                 <div className="form-error" role="alert">
                   {error}
@@ -247,15 +232,4 @@ export function ManagementTokenList({
       ))}
     </div>
   )
-}
-
-// The ticked scopes with one ticked or unticked, as a new set so React sees
-// the change.
-function toggled(
-  ticked: ReadonlySet<ManagementTokenScope>,
-  scope: ManagementTokenScope,
-): ReadonlySet<ManagementTokenScope> {
-  const next = new Set(ticked)
-  if (!next.delete(scope)) next.add(scope)
-  return next
 }
