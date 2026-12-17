@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ManageSignIn } from './api'
-import { ManageSignInView } from './components/ManageSignIn'
+import { ManageSignInView, pillAction } from './components/ManageSignIn'
 
 const off: ManageSignIn = { on: false, address: '', on_at: 0 }
 const on: ManageSignIn = { on: true, address: 'http://127.0.0.1:8080', on_at: 1, on_by: 'robin' }
@@ -25,21 +25,24 @@ const render = (props: Partial<Parameters<typeof ManageSignInView>[0]>) =>
   )
 
 describe('ManageSignInView', () => {
-  it('shows an admin that it is off, with a way to switch it on', () => {
+  it('shows an admin that it is off, as the pressed one of an Off | On pair', () => {
     const html = render({})
-    expect(html).toContain('>off<')
-    expect(html).toContain('>Switch on<')
+    expect(html).toContain('<button type="button" class="figures-window on" aria-pressed="true">Off</button>')
+    expect(html).toContain('<button type="button" class="figures-window" aria-pressed="false">On</button>')
   })
   it('shows the address and what publishing it means before it goes on', () => {
     const html = render({ confirming: true })
     expect(html).toContain('This records <code>http://127.0.0.1:8080</code>')
     expect(html).toContain('Anyone who can reach the cloud listener can then read that address.')
     expect(html).toContain('>Cancel<')
+    // On holds while the address waits to be confirmed
+    expect(html).toContain('aria-pressed="true">On</button>')
   })
-  it('shows the recorded address while on, with a way to switch it off', () => {
+  it('shows where agents are sent while on, with Off to switch it off', () => {
     const html = render({ view: on })
-    expect(html).toContain('>http://127.0.0.1:8080<')
-    expect(html).toContain('>Switch off<')
+    expect(html).toContain('Agents are sent to <code>http://127.0.0.1:8080</code> for approval.')
+    expect(html).toContain('<button type="button" class="figures-window on" aria-pressed="true">On</button>')
+    expect(html).toContain('aria-pressed="false">Off</button>')
   })
   it('says tokens already given keep working once it is switched off', () => {
     expect(render({ switchedOff: true })).toContain(
@@ -55,5 +58,18 @@ describe('ManageSignInView', () => {
     const html = render({ view: on, manage: false })
     expect(html).toContain('>on<')
     expect(html).not.toContain('<button')
+  })
+})
+
+describe('pillAction', () => {
+  it('switches with the pill not pressed, and does nothing with the pressed one', () => {
+    expect(pillAction('on', false, false)).toBe('switch-on')
+    expect(pillAction('off', false, false)).toBeNull()
+    expect(pillAction('off', true, false)).toBe('switch-off')
+    expect(pillAction('on', true, false)).toBeNull()
+  })
+  it('goes back to off with Off while the address waits to be confirmed', () => {
+    expect(pillAction('off', false, true)).toBe('cancel')
+    expect(pillAction('on', false, true)).toBeNull()
   })
 })
