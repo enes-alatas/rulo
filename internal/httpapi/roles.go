@@ -43,7 +43,7 @@ var memberRoutes = []string{
 	"GET /api/connections", "GET /api/connections/{name}", "GET /api/connections/{name}/events",
 	"GET /api/channels", "GET /api/channels/{name}", "GET /api/channels/{name}/messages", "GET /api/channels/{name}/chats/found",
 	"GET /api/teams", "GET /api/teams/order", "GET /api/teams/{name}",
-	"GET /api/settings", "GET /api/settings/egress", "GET /api/settings/cloud", "GET /api/settings/langfuse", "GET /api/onboarding", "GET /api/plan-usage",
+	"GET /api/settings", "GET /api/settings/egress", "GET /api/settings/cloud", "GET /api/settings/langfuse", "GET " + manageSignInPath, "GET /api/onboarding", "GET /api/plan-usage",
 	"GET /api/rules", "GET /api/models", "GET /api/telegram/senders", "GET /api/slack/senders",
 
 	"POST /api/loops/{name}/message", "POST /api/loops/{name}/wake",
@@ -105,6 +105,7 @@ var adminRoutes = []string{
 	"GET " + linkChangesPath,
 	"GET /api/strangers", "DELETE /api/strangers/{surface}/pause",
 	"GET " + managementTokensPath, "POST " + managementTokensPath,
+	"PUT " + manageSignInPath,
 }
 
 // ownerRoutes manage the hub's users, which is where an owner differs

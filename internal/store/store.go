@@ -340,6 +340,26 @@ type PlanUsageWindow struct {
 	ResetsAt    int64   `json:"resets_at"`
 }
 
+// SettingManageSignIn holds whether an agent can sign in to the
+// management MCP with OAuth (ADR-0067), a ManageSignIn as JSON. It carries
+// a key, so the whole value is sealed under the hub key (ADR-0046). Unset
+// or "", after an admin's switch-off or a forgotten hub key, is off.
+const SettingManageSignIn = "manage_signin"
+
+// ManageSignIn is the sign-in an admin switched on: the control room's
+// address as their browser had it, where the approval page is, and the
+// key the hub signs registrations with, made anew each time it goes on.
+type ManageSignIn struct {
+	// Address is an origin, scheme and host with no path.
+	Address string `json:"address"`
+	// Key is 32 random bytes, base64url. It never leaves the hub.
+	Key string `json:"key"`
+	// OnAt is when it was switched on, in Unix ms.
+	OnAt int64 `json:"on_at"`
+	// OnBy is who switched it on, as the change record names an actor.
+	OnBy string `json:"on_by,omitempty"`
+}
+
 // SettingOnboardingCompleted is set the first time the hub finds
 // every onboarding pillar done (#580), or when the operator skips the chat
 // surface (#798). It is what keeps the first-run page aside once the

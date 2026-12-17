@@ -332,6 +332,8 @@ func (server *Server) routes() *routeMux {
 	mux.HandleFunc("DELETE /api/settings/cloud/address", server.handleClearCloudAddress)
 	mux.HandleFunc("POST /api/settings/cloud/check", server.handleCheckCloudAddress)
 	mux.HandleFunc("PUT /api/settings/cloud/listener", server.handleSwitchCloudListener)
+	mux.HandleFunc("GET "+manageSignInPath, server.handleGetManageSignIn)
+	mux.HandleFunc("PUT "+manageSignInPath, server.handlePutManageSignIn)
 	mux.HandleFunc("GET /api/claude-logins", server.handleListClaudeLogins)
 	mux.HandleFunc("POST /api/claude-logins", server.handleAddClaudeLogin)
 	mux.HandleFunc("DELETE /api/claude-logins/{name}", server.handleRemoveClaudeLogin)
@@ -400,6 +402,11 @@ func (server *Server) routes() *routeMux {
 	// operator's machine, outside the guard's token check: it takes a
 	// management token, which every /api route refuses.
 	mux.HandleFunc(manageMCPPath, server.manageOnOperatorListener())
+	// Where an agent that signs in starts (ADR-0067): 404 until an admin
+	// switches agent sign-in on, registered here so the control room's
+	// catch-all never answers them.
+	mux.HandleFunc(protectedResourcePath, server.manageMetadataOnOperatorListener())
+	mux.HandleFunc(authServerMetadataPath, server.manageMetadataOnOperatorListener())
 
 	// Registered in every build, not just one that embeds the control
 	// room, so tier 2 sees what the shipped binary answers (#245).

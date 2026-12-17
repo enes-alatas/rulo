@@ -24,6 +24,9 @@ const (
 	fixtureSetupToken = "sk-ant-oat01-synthetic"
 	fixtureCloud      = "sk-ant-oat01-synthetic-cloud"
 	fixtureLangfuse   = `{"relay_upstream":"http://langfuse-web","ingest_key":"pk-lf-synthetic:sk-lf-synthetic"}`
+	// fixtureManageSignIn is the agent sign-in switch, whose key signs
+	// registrations (ADR-0067).
+	fixtureManageSignIn = `{"address":"http://127.0.0.1:8080","key":"signin-synthetic-key","on_at":1}`
 )
 
 // fixtureLong is a synthetic secret longer than a database page.
@@ -54,6 +57,9 @@ func seedSecrets(t *testing.T, db *DB) {
 		t.Fatal(err)
 	}
 	if err := db.Settings().Set(ctx, store.SettingLangfuse, fixtureLangfuse); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Settings().Set(ctx, store.SettingManageSignIn, fixtureManageSignIn); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.ClaudeLogins().Create(ctx, &store.ClaudeLogin{
@@ -100,6 +106,9 @@ func assertSecretsRead(t *testing.T, db *DB) {
 	if langfuse, err := db.Settings().Get(ctx, store.SettingLangfuse); err != nil || langfuse != fixtureLangfuse {
 		t.Fatalf("the langfuse settings read back as %q (%v)", langfuse, err)
 	}
+	if signIn, err := db.Settings().Get(ctx, store.SettingManageSignIn); err != nil || signIn != fixtureManageSignIn {
+		t.Fatalf("the agent sign-in switch reads back as %q (%v)", signIn, err)
+	}
 	if login, err := db.ClaudeLogins().Get(ctx, store.DefaultClaudeLogin); err != nil || login.Account.Token != fixtureCloud {
 		t.Fatalf("the Claude login doesn't read back (%v)", err)
 	}
@@ -138,7 +147,7 @@ func assertNoPlainSecret(t *testing.T, db *DB, path string) {
 		if err != nil && !os.IsNotExist(err) {
 			t.Fatal(err)
 		}
-		for _, secret := range []string{fixtureTGToken, fixtureSlackApp, fixtureSlackBot, fixtureHubToken, fixtureConnection, fixtureRotated, fixtureSetupToken, fixtureCloud, "sk-lf-synthetic", fixtureLong} {
+		for _, secret := range []string{fixtureTGToken, fixtureSlackApp, fixtureSlackBot, fixtureHubToken, fixtureConnection, fixtureRotated, fixtureSetupToken, fixtureCloud, "sk-lf-synthetic", "signin-synthetic-key", fixtureLong} {
 			// a value longer than a page is split across overflow
 			// pages, so its leading run is what is searched for
 			if strings.Contains(string(data), secret[:min(len(secret), 64)]) {
@@ -420,6 +429,9 @@ func TestALostKeyIsForgottenOnRequest(t *testing.T) {
 			}
 			if langfuse, err := db.Settings().Get(ctx, store.SettingLangfuse); err != nil || langfuse != "" {
 				t.Errorf("the langfuse settings survive (%v)", err)
+			}
+			if signIn, err := db.Settings().Get(ctx, store.SettingManageSignIn); err != nil || signIn != "" {
+				t.Errorf("the agent sign-in switch survives (%v)", err)
 			}
 			// the login itself stays, signed out, so its loops keep a valid name
 			if login, err := db.ClaudeLogins().Get(ctx, store.DefaultClaudeLogin); err != nil || login.SignedIn() {

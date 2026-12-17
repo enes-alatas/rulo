@@ -201,6 +201,22 @@ loop listener.
 - On this listener it sits outside the `/api` middleware's token check,
   but under its `Host`, cross-site and body-size checks, before the
   token is read.
+- **Agent sign-in is off until an admin switches it on** (ADR-0067 item
+  8, #1943). Switching it on records the control room's address, which
+  has to pass this listener's `Host` check, and makes a fresh 32-byte
+  key, sealed in `rulo.db` under the hub key and in no answer. A hub that
+  starts with its hub key missing or wrong forgets the switch, which then
+  reads as off. While it is on, this listener
+  and the cloud listener each serve two documents with no credential:
+  the protected resource metadata for `/manage/mcp` and the
+  authorization server metadata. They name the listener's own address
+  as the issuer, the control room's address as the approval page, and
+  the four scopes' names. A 401 from `/manage/mcp` then names the first
+  document. So anyone who can reach the cloud listener learns the
+  control room's address. While it is off, both documents are 404 and
+  the 401 is bare. On this listener the documents sit under the same
+  `Host` and cross-site checks as `/manage/mcp`, since they name the
+  address the request did.
 - It offers a token only the tools its scopes open (ADR-0067 item 7,
   #1909): `read` opens `list_loops`, `get_loop`, `list_teams` and
   `list_connections` (#1911), `run` opens `pause_loop` and
@@ -560,6 +576,10 @@ agent's management MCP calls (ADR-0067); and the hub's own address check
   `/manage/mcp` is the management MCP (ADR-0067, #1404). It takes a
   management token alone, and refuses every loop's token, a cloud loop's
   included, as an unknown one.
+  While an admin has agent sign-in on, and the hub has a cloud address,
+  the two sign-in documents are served here too, with no credential, and
+  name that address as the issuer (ADR-0067 item 8, #1943). They carry
+  addresses and the scopes' names, nothing else; otherwise they are 404.
 - **A request refused for its token is read for one thing:** the session
   it names, in `X-Rulo-Session` (or the old `X-Spool-Session`, below) on
   `/mcp` or the `session` field of a `/hooks` post, inside the same
