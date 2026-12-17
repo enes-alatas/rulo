@@ -51,6 +51,77 @@ A token revoked or past its end is refused at the agent's next call. A
 bare loop can read a token a local agent keeps in your files, as it can
 read the operator token (THREAT-MODEL.md).
 
+## Connecting an agent that signs in
+
+Some agents, such as ChatGPT, connect to an MCP server only by signing
+in, with no place to paste a token. Such an agent gets a management
+token by an admin's approval instead, and from then on it holds a
+management token like any other.
+
+### Switching it on
+
+It is off until an admin switches it on, in Settings → Management
+tokens → **Agents can sign in**. Switching it on records the control
+room's address as your browser has it, and shows it to you first: an
+agent sends you to that address to approve it, and anyone who can reach
+the cloud listener can read it there. On a hub whose control room is on
+loopback or a private network, the address is published, but nothing
+outside your network can open it.
+
+While it is off, the hub serves nothing an agent needs to sign in, so
+the agent can't connect at all. If an agent that signs in won't
+connect, check this switch first.
+
+Switching it off refuses every sign-in from then on. Tokens agents
+already got keep working until you revoke them or they end, as pasted
+ones do. To move the control room's address, switch it off and on again
+from the new one; agents registered before then sign in afresh.
+
+### Connecting
+
+Give the agent the management MCP's address, with sign-in (OAuth) as
+its way in. Settings → Management tokens shows both addresses ready to
+copy; a member's Settings shows them under *Management MCP*:
+
+- an agent on the internet, such as ChatGPT, uses the cloud listener's
+  public address, `https://<your address>/manage/mcp`, with the cloud
+  listener on (see Cloud loops);
+- an agent on the hub's own machine uses the operator listener,
+  `http://127.0.0.1:8080/manage/mcp`.
+
+The agent registers itself; there is no client id or secret to copy.
+It then sends your browser to the control room to approve it, so
+connect it from a browser on a machine that can open the control room,
+signed in as an admin. A member is told only an admin approves.
+
+### Approving
+
+The page, *An agent asks for a management token*, leads with where the
+token will go, the host the agent asked to have it sent to. The name
+the agent gave itself comes after it: any agent can give itself any
+name, so go by the host, and approve only an agent you have just
+connected yourself.
+
+- **Scopes:** none is ticked. The page lists the scopes the agent asked
+  for, and it gets only what you tick, in the same scopes as at mint
+  (below).
+- **Name:** it starts as the agent's name, and you can change it.
+- **End:** in 90 days, or never.
+
+Approve sends your browser back to the agent, which then has its token.
+Deny sends it back with nothing. Nothing is remembered: the agent's
+next sign-in shows the page again.
+
+### After it is connected
+
+- The token is owned by the admin who approved it. The token list marks
+  it as given by sign-in, naming the agent and the host it went to.
+- There is no refresh token. When the token ends or you revoke it, the
+  agent's next call is refused, and it asks you to sign it in again,
+  which shows the approval page again.
+- Revoke it in Settings → Management tokens, as any token. It is refused
+  at the agent's next call.
+
 ## What each scope opens
 
 ### `read`
