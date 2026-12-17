@@ -3744,6 +3744,18 @@ textarea {
   font-size: var(--fs-small);
   color: var(--text-muted);
 }
+/* a token an agent got by signing in (#1948): who it says it is and where
+   the token went, on a line of its own under the times */
+.management-token-signin {
+  order: 2;
+  flex-basis: 100%;
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+.management-token-signin code {
+  font-family: var(--mono);
+  color: var(--text);
+}
 .management-token-ended {
   color: var(--danger);
 }

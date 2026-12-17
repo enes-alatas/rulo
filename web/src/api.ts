@@ -1472,6 +1472,9 @@ export interface ManagementToken {
   // A token minted before scopes keeps the first three tools and holds none
   // of the scopes.
   minted_before_scopes: boolean
+  // Set on a token an agent got by signing in (ADR-0067): the name the
+  // agent gave itself and the host its token was sent to.
+  signin?: { agent: string; redirect_host: string }
 }
 
 // What a management token may do through the MCP, each scope opening tools of

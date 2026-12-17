@@ -95,6 +95,20 @@ describe('ManagementTokenList', () => {
     ])
     expect(html.match(/minted before scopes/g)).toHaveLength(1)
   })
+  it('marks a token given by sign-in with its agent and host, and offers its Revoke as any other', () => {
+    const helper: ManagementToken = {
+      ...watcher,
+      id: 'tok3',
+      name: 'helper',
+      signin: { agent: 'Helper', redirect_host: 'agent.example.com' },
+    }
+    const html = renderToStaticMarkup(
+      <ManagementTokenList tokens={[helper, watcher]} now={now} busy={false} onRevoke={() => {}} />,
+    )
+    expect(html).toContain('given by sign-in to Helper, sent to <code>agent.example.com</code>')
+    expect(html.match(/management-token-signin/g)).toHaveLength(1)
+    expect(html.match(/>Revoke</g)).toHaveLength(2)
+  })
   it('drops a revoked token from the list', () => {
     expect(withoutManagementToken([watcher, old], 'tok1')).toEqual([old])
   })
