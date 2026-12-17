@@ -62,8 +62,9 @@ export function ManageSignInSwitch() {
   )
 }
 
-// The switch as a line in the Cloud section's style, what it is for, the
-// address to confirm before it goes on, and what switching off leaves.
+// The switch as an Off | On pill pair, the room's own (#1964), beside what
+// it is for and, while on, where agents are sent; the address to confirm
+// before it goes on, and what switching off leaves.
 // A member sees where it stands and nothing to press.
 export function ManageSignInView({
   view,
@@ -90,25 +91,51 @@ export function ManageSignInView({
   onCancel: () => void
   onSwitchOff: () => void
 }) {
+  const act = (action: PillAction) => {
+    if (action === 'switch-on') onSwitchOn()
+    else if (action === 'switch-off') onSwitchOff()
+    else if (action === 'cancel') onCancel()
+  }
   return (
     <div className="manage-signin">
-      <div className={`cloud-step ${view.on ? 'ok' : 'todo'}`}>
-        <span className="cloud-dot" aria-hidden />
-        <span className="cloud-step-title">Agents can sign in</span>
-        {view.on && <span className="cloud-step-value">{view.address}</span>}
-        <span className="cloud-step-end">
-          <span className="cloud-step-state">{view.on ? 'on' : 'off'}</span>
-          {manage && !confirming && (
-            <button className="btn sm" disabled={busy} onClick={view.on ? onSwitchOff : onSwitchOn}>
-              {view.on ? 'Switch off' : 'Switch on'}
+      <div className="manage-signin-row">
+        <div className="manage-signin-text">
+          <span className="manage-signin-title">Agents can sign in</span>
+          <p className="manage-signin-what">
+            {view.on && (
+              <>
+                Agents are sent to <code>{view.address}</code> for approval.{' '}
+              </>
+            )}
+            For an agent that connects only by signing in, with no place for a token. You approve each sign-in
+            here, choosing its scopes as you would at mint.
+          </p>
+        </div>
+        {manage ? (
+          <div className="figures-windows" role="group" aria-label="Agents can sign in">
+            <button
+              type="button"
+              className={`figures-window${!view.on && !confirming ? ' on' : ''}`}
+              aria-pressed={!view.on && !confirming}
+              disabled={busy}
+              onClick={() => act(pillAction('off', view.on, confirming))}
+            >
+              Off
             </button>
-          )}
-        </span>
+            <button
+              type="button"
+              className={`figures-window${view.on || confirming ? ' on' : ''}`}
+              aria-pressed={view.on || confirming}
+              disabled={busy}
+              onClick={() => act(pillAction('on', view.on, confirming))}
+            >
+              On
+            </button>
+          </div>
+        ) : (
+          <span className="manage-signin-state">{view.on ? 'on' : 'off'}</span>
+        )}
       </div>
-      <p className="manage-signin-what">
-        For an agent that connects only by signing in, with no place for a token. You approve each sign-in
-        here, choosing its scopes as you would at mint.
-      </p>
       {confirming && (
         <div className="manage-signin-confirm" role="group" aria-label="Switch on sign-in for agents">
           <p>
@@ -138,4 +165,15 @@ export function ManageSignInView({
       )}
     </div>
   )
+}
+
+export type PillAction = 'switch-on' | 'switch-off' | 'cancel' | null
+
+// What pressing a pill does: the one not pressed switches, Off while the
+// address waits to be confirmed goes back to off, and the pressed one does
+// nothing.
+export function pillAction(pill: 'on' | 'off', on: boolean, confirming: boolean): PillAction {
+  if (pill === 'on') return on || confirming ? null : 'switch-on'
+  if (confirming) return 'cancel'
+  return on ? 'switch-off' : null
 }

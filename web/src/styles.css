@@ -7200,6 +7200,36 @@ button.orb:focus-visible:not([data-returned]) .orb-peek {
   gap: 10px;
   margin-bottom: 20px;
 }
+/* the title and what it is for at the left, the Off | On pills at the
+   right edge, as wide as they need (#1964) */
+.manage-signin-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.manage-signin-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.manage-signin-title {
+  font-size: var(--fs-body);
+}
+.manage-signin-row .figures-windows {
+  flex: none;
+}
+.manage-signin-state {
+  font-family: var(--mono);
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+.manage-signin-what code {
+  font-family: var(--mono);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
 .manage-signin-what,
 .manage-signin-note {
   margin: 0;
