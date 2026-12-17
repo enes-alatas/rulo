@@ -209,6 +209,9 @@ type Server struct {
 	// cloudChecks are the address-check values issued and not yet seen
 	// back on the cloud listener (ADR-0056).
 	cloudChecks cloudChecks
+	// oauthCodes are the codes agent sign-in's approvals have handed out
+	// (ADR-0067), held for a minute.
+	oauthCodes oauthCodes
 	// cloudCheck is the last check of the public address.
 	cloudCheck cloudCheckState
 	// cloudAccountCheck is the last account check.
@@ -334,6 +337,8 @@ func (server *Server) routes() *routeMux {
 	mux.HandleFunc("PUT /api/settings/cloud/listener", server.handleSwitchCloudListener)
 	mux.HandleFunc("GET "+manageSignInPath, server.handleGetManageSignIn)
 	mux.HandleFunc("PUT "+manageSignInPath, server.handlePutManageSignIn)
+	mux.HandleFunc("POST "+oauthAuthorizationPath, server.handleOAuthAuthorization)
+	mux.HandleFunc("POST "+oauthApprovalPath, server.handleOAuthApproval)
 	mux.HandleFunc("GET /api/claude-logins", server.handleListClaudeLogins)
 	mux.HandleFunc("POST /api/claude-logins", server.handleAddClaudeLogin)
 	mux.HandleFunc("DELETE /api/claude-logins/{name}", server.handleRemoveClaudeLogin)
@@ -407,6 +412,8 @@ func (server *Server) routes() *routeMux {
 	// catch-all never answers them.
 	mux.HandleFunc(protectedResourcePath, server.manageMetadataOnOperatorListener())
 	mux.HandleFunc(authServerMetadataPath, server.manageMetadataOnOperatorListener())
+	mux.HandleFunc(oauthRegisterPath, server.oauthOnOperatorListener(server.handleOAuthRegister))
+	mux.HandleFunc(oauthTokenPath, server.oauthOnOperatorListener(server.handleOAuthToken))
 
 	// Registered in every build, not just one that embeds the control
 	// room, so tier 2 sees what the shipped binary answers (#245).

@@ -17,10 +17,11 @@ import (
 // session reaches the hub: over the internet, through the tunnel or proxy
 // the operator puts in front of it. It serves /mcp for cloud loops' tokens,
 // the management MCP for management tokens (ADR-0067) and, while an admin
-// has agent sign-in on, its two sign-in documents, the address check, and
-// the hooks' routes when the hub takes hook posts (ADR-0059, ADR-0073),
-// and nothing else. Any host on the internet can reach its parser, so
-// every bound below applies before a token is read.
+// has agent sign-in on, its sign-in documents, registration and token
+// endpoint, the address check, and the hooks' routes when the hub takes
+// hook posts (ADR-0059, ADR-0073), and nothing else. Any host on the
+// internet can reach its parser, so every bound below applies before a
+// token is read.
 
 // Bounds on a cloud listener request, all applied before authentication.
 const (
@@ -57,14 +58,15 @@ func CloudHTTPServer(handler http.Handler) *http.Server {
 
 // CloudHandler serves the cloud listener: the loop listener's /mcp for a
 // cloud loop's token alone, the management MCP for a management token
-// alone and its sign-in documents while agent sign-in is on, the address
+// alone and its sign-in paths while agent sign-in is on, the address
 // check, and the hooks' routes while CloudHooks is set.
 // Every response goes through redacted, the hub's
-// response redactor, which rewrites JSON and event-stream bodies, but one:
+// response redactor, which rewrites JSON and event-stream bodies, but two:
 // the SessionStart answer, the connections and the prompt as text/plain,
-// which the hooks' route writes past it on purpose (ADR-0059). The
-// route's other text/plain answers, its refusals and 404s, carry no
-// secret. Every other path is 404, the brokered servers' included: they
+// which the hooks' route writes past it on purpose (ADR-0059), and the
+// sign-in's token answer, whose token the redactor masks by its shape.
+// The hooks' route's other text/plain answers, its refusals and 404s,
+// carry no secret. Every other path is 404, the brokered servers' included: they
 // carry organisation credentials, and putting them on the internet is a
 // decision of its own.
 func (server *Server) CloudHandler(redacted func(http.Handler) http.Handler) http.Handler {
@@ -141,6 +143,12 @@ var cloudRoutes = []cloudRoute{
 	}},
 	{path: authServerMetadataPath, method: http.MethodGet, serve: func(server *Server, _ cloudRouted, exchange cloudExchange) {
 		server.handleManageMetadata(exchange.w, exchange.r)
+	}},
+	{path: oauthRegisterPath, method: http.MethodPost, serve: func(server *Server, _ cloudRouted, exchange cloudExchange) {
+		server.handleOAuthRegister(exchange.w, exchange.r)
+	}},
+	{path: oauthTokenPath, method: http.MethodPost, serve: func(server *Server, _ cloudRouted, exchange cloudExchange) {
+		server.handleOAuthToken(exchange.w, exchange.r)
 	}},
 	{path: cloudHooksPath, method: http.MethodPost, probed: true, serve: func(server *Server, _ cloudRouted, exchange cloudExchange) {
 		server.handleCloudHook(exchange.w, exchange.unredacted, exchange.r)

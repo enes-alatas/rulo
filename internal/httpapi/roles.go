@@ -106,6 +106,8 @@ var adminRoutes = []string{
 	"GET /api/strangers", "DELETE /api/strangers/{surface}/pause",
 	"GET " + managementTokensPath, "POST " + managementTokensPath,
 	"PUT " + manageSignInPath,
+	// approving an agent's sign-in mints a token, an admin's as minting is
+	"POST " + oauthAuthorizationPath, "POST " + oauthApprovalPath,
 }
 
 // ownerRoutes manage the hub's users, which is where an owner differs

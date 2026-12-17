@@ -6,7 +6,7 @@ import (
 )
 
 // HTTP wraps next so no JSON response or SSE frame leaves the API carrying a
-// known secret value.
+// known secret value, but what a handler writes through Past.
 //
 // This is the belt to the store decorator's braces, and it exists for the
 // rows written before the decorator did: those are on disk with the value in
@@ -32,6 +32,18 @@ func HTTP(next http.Handler, redactor *Redactor) http.Handler {
 type responseWriter struct {
 	http.ResponseWriter
 	redactor *Redactor
+}
+
+// Past is the writer under HTTP's, for the one answer whose whole point is
+// a credential: the token endpoint handing an agent the management token
+// its sign-in minted (ADR-0067). The redactor masks every value of that
+// shape, so the answer has to go past it, as a mint's text/plain answer
+// does by its type. A writer HTTP didn't wrap is returned as it is.
+func Past(w http.ResponseWriter) http.ResponseWriter {
+	if writer, ok := w.(*responseWriter); ok {
+		return writer.ResponseWriter
+	}
+	return w
 }
 
 func (writer *responseWriter) Write(data []byte) (int, error) {

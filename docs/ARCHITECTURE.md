@@ -305,8 +305,10 @@ credential is ever handed to the other's audience. The *management MCP*,
 `/manage/mcp` on the operator and cloud listeners, takes a management token
 alone, and refuses the operator token, a session and every loop's token
 (ADR-0067). While an admin has agent sign-in on, both listeners also
-serve its two sign-in documents with no credential: they name addresses
-and scopes, and grant nothing (ADR-0067 item 8). Every credential the
+serve its two sign-in documents, registration and the token endpoint with
+no credential. None grants anything without an admin's approval in the
+control room, whose code the token endpoint exchanges once for a
+management token (ADR-0067 item 8). Every credential the
 store keeps — connection secrets, bot tokens, hub MCP tokens, the Claude
 login's tokens, the setup-token — is sealed in `rulo.db` under the **hub key**, `<data-dir>/hub.key`, so a
 copy of the database alone carries none of them (ADR-0046).

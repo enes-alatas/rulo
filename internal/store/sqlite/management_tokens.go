@@ -15,13 +15,14 @@ import (
 // by its SHA-256 alone.
 type managementTokens struct{ db *sql.DB }
 
-const managementTokenCols = `id, name, owner_user_id, scopes, created_at, expires_at, last_used_at`
+const managementTokenCols = `id, name, owner_user_id, scopes, created_at, expires_at, last_used_at, signin_agent, signin_redirect_host`
 
 func scanManagementToken(row rowScanner) (*store.ManagementToken, error) {
 	var managementToken store.ManagementToken
 	var owner sql.NullString
 	var scopes string
-	err := row.Scan(&managementToken.ID, &managementToken.Name, &owner, &scopes, &managementToken.CreatedAt, &managementToken.ExpiresAt, &managementToken.LastUsedAt)
+	err := row.Scan(&managementToken.ID, &managementToken.Name, &owner, &scopes, &managementToken.CreatedAt, &managementToken.ExpiresAt, &managementToken.LastUsedAt,
+		&managementToken.SignInAgent, &managementToken.SignInRedirectHost)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, store.ErrNotFound
 	}
@@ -40,9 +41,11 @@ func (table managementTokens) Mint(ctx context.Context, managementToken *store.M
 		managementToken.ID = "manage_" + strconv.FormatInt(time.Now().UnixNano(), 36)
 	}
 	minted := store.NewManagementToken()
-	_, err := table.db.ExecContext(ctx, `INSERT INTO management_tokens (id, name, owner_user_id, scopes, token_hash, created_at, expires_at, last_used_at)
-		VALUES (?,?,?,?,?,?,?,0)`, managementToken.ID, managementToken.Name, nullIfEmpty(managementToken.OwnerUserID),
-		strings.Join(managementToken.Scopes, ","), tokenHash(minted), managementToken.CreatedAt, managementToken.ExpiresAt)
+	_, err := table.db.ExecContext(ctx, `INSERT INTO management_tokens (id, name, owner_user_id, scopes, token_hash, created_at, expires_at, last_used_at,
+		signin_agent, signin_redirect_host)
+		VALUES (?,?,?,?,?,?,?,0,?,?)`, managementToken.ID, managementToken.Name, nullIfEmpty(managementToken.OwnerUserID),
+		strings.Join(managementToken.Scopes, ","), tokenHash(minted), managementToken.CreatedAt, managementToken.ExpiresAt,
+		managementToken.SignInAgent, managementToken.SignInRedirectHost)
 	if err != nil && strings.Contains(err.Error(), "UNIQUE") {
 		return "", store.ErrDuplicate
 	}

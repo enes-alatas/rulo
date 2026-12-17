@@ -55,6 +55,11 @@ type ManagementToken struct {
 	CreatedAt   int64    `json:"created_at"`
 	ExpiresAt   int64    `json:"expires_at"`
 	LastUsedAt  int64    `json:"last_used_at"`
+	// SignInAgent and SignInRedirectHost are set on a token an agent got by
+	// signing in (ADR-0067): the name the agent gave itself, and the host
+	// its approval was sent to. Both are "" for one an admin minted.
+	SignInAgent        string `json:"signin_agent,omitempty"`
+	SignInRedirectHost string `json:"signin_redirect_host,omitempty"`
 }
 
 // ManagementTouchEvery is how often a token's use is written at most: calls on
