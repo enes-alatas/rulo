@@ -1489,6 +1489,42 @@ export interface ManageSignIn {
   on_by?: string
 }
 
+// An agent's sign-in as its redirect to /oauth/authorize carried it, sent
+// on as JSON to the approval API (ADR-0067). The page passes the request on
+// and leaves every check to the hub.
+export interface OAuthRequest {
+  client_id: string
+  redirect_uri: string
+  response_type: string
+  state: string
+  code_challenge: string
+  code_challenge_method: string
+  resource: string
+  scope: string
+}
+
+// What the approval page shows for a request the hub checked, mirrored from
+// httpapi's answer. redirect_host leads; agent_name is the name the agent
+// gave itself; asked_scopes are listed as asked and never ticked; token_name
+// is a free name from the agent's; expires_at is the 90-day default end.
+export interface OAuthAuthorization {
+  redirect_host: string
+  redirect_uri: string
+  agent_name: string
+  asked_scopes: string[]
+  token_name: string
+  expires_at: number
+  scopes: ManagementTokenScope[]
+}
+
+// An admin's answer: approve with a name, scopes and end, or deny.
+export interface OAuthApproval extends OAuthRequest {
+  approve: boolean
+  name: string
+  scopes: ManagementTokenScope[]
+  expires_at: number
+}
+
 // A mint: expires_at left out ends the token 90 days from now, 0 gives it
 // no end, and a Unix ms time to come ends it then. One scope or more: the
 // hub refuses a mint with none.
@@ -1980,6 +2016,14 @@ export const api = {
   // answer to; while on, another origin is refused (409) until it goes off.
   setManageSignIn: (body: { on: boolean; address?: string }) =>
     req<ManageSignIn>('/api/settings/manage-signin', { method: 'PUT', body: JSON.stringify(body) }),
+  // Checks an agent's sign-in and answers what the approval page shows;
+  // refused 400 `oauth_request_invalid` for a request the page can't trust,
+  // and 409 `oauth_off` while sign-in is off.
+  oauthAuthorization: (request: OAuthRequest) =>
+    req<OAuthAuthorization>('/api/oauth/authorization', { method: 'POST', body: JSON.stringify(request) }),
+  // Answers the agent's redirect URI, with a code or with access_denied.
+  oauthApproval: (approval: OAuthApproval) =>
+    req<{ redirect: string }>('/api/oauth/approval', { method: 'POST', body: JSON.stringify(approval) }),
   cloudSettings: () => req<CloudSettings>('/api/settings/cloud'),
   // Opens the listener where `listen` names, the hub's default when empty,
   // or closes it. Refused with 409 `cloud_listener`: a bind failure, another

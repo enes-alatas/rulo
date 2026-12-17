@@ -557,6 +557,57 @@ textarea {
   align-self: center;
 }
 
+/* The approval an agent's sign-in sends the admin to (#1947): the sign-in
+   card, wider for the form, leading with where the token goes */
+.login-card.approval-card {
+  max-width: 560px;
+  gap: 16px;
+}
+.approval-card h1 {
+  margin: 0;
+  font-size: var(--fs-page-title);
+  font-weight: 600;
+}
+.approval-to,
+.approval-agent {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.approval-label {
+  font-family: var(--mono);
+  font-size: var(--fs-label);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.approval-host {
+  font-family: var(--mono);
+  font-size: var(--fs-page-title);
+  overflow-wrap: anywhere;
+}
+.approval-hint,
+.approval-asked,
+.approval-lede {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+.approval-asked code {
+  font-family: var(--mono);
+  color: var(--text);
+}
+.approval-caution {
+  margin: 0;
+  font-size: var(--fs-body);
+  color: var(--active);
+}
+.approval-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 /* ---- build identity (#224) ---- */
 /* The Build section of Settings: machine facts, in a label/value list. Each
    value is monospace because every one of them is a string to copy exactly —
