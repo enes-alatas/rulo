@@ -206,9 +206,11 @@ loop listener.
   `list_connections` (#1911), `run` opens `pause_loop` and
   `resume_loop`, `configure` opens `create_loop`, `update_loop`,
   `get_mission` and `create_team` (#1912), and `credentials` opens
-  `set_loop_bot` (#1914). A token's scopes are fixed at mint; one minted
-  before scopes keeps `list_loops`, `pause_loop` and `resume_loop` and
-  gains none that come later. The list carries a loop's name, runtime,
+  `set_loop_bot` (#1914), `create_secret`, `set_secret`,
+  `attach_connection` and `detach_connection` (#1915). A token's
+  scopes are fixed at mint; one minted before scopes keeps
+  `list_loops`, `pause_loop` and `resume_loop` and gains none that come
+  later. The list carries a loop's name, runtime,
   state, pause and health. `get_loop` carries a loop's settings, the
   connections it holds by name and kind, and per chat surface whether a
   bot is attached, with the bot's public username. `list_teams` carries
@@ -259,6 +261,27 @@ loop listener.
     a token stops masking the old one, as replacing it from the control
     room does. And whoever holds the token can point a loop's chat at a
     bot they own, and read what the loop says there.
+- `create_secret`, `set_secret`, `attach_connection` and
+  `detach_connection` (#1915) go through the control room's own
+  connection handlers, as the token, with their checks. `create_secret`
+  makes an env-var connection, shared or private to a docker loop;
+  `set_secret` gives an env-var a new value; the attach and detach take
+  any existing connection, an mcp-server or a github-app included, on a
+  docker loop or a team. A call that names a loop refuses a bare or a
+  cloud loop. So does an attach to a team that holds one, and a
+  `set_secret` on a connection one holds, directly or through a team: an
+  env-var on a bare loop is configuration of a process that runs as the
+  operator, and `NODE_OPTIONS` or `BASH_ENV` there would run the token
+  holder's code and reach the operator token (ADR-0067). A person who
+  later moves a bare or a cloud loop into a team gives it what the team
+  holds, a token-made secret included; the control room shows the
+  team's connections before that move. No answer carries a value. The
+  connection's events record
+  a create, a new value, an attach and a detach, never with the value,
+  and an attach or detach on a loop is on its change record under the
+  token. A value a call carried is masked as `set_loop_bot`'s are, with
+  the same holds and gaps; a new value retires the old one, which stays
+  masked, as a rotation from the control room does.
 - A pause, a resume, a created loop and an edit are on the loop's change
   record under the token's name and id, an edit naming the fields it
   changed and never a value; reads are not recorded.

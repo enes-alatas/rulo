@@ -101,6 +101,7 @@ func TestDockerRows(t *testing.T) {
 		{"ABareHubRemovesTheOldProxy", aBareHubRemovesTheOldProxy},
 		{"LangfuseFollowsTheWall", langfuseFollowsTheWall},
 		{"AnAgentCreatesAndEditsADockerLoop", anAgentCreatesAndEditsADockerLoop},
+		{"AnAgentGivesADockerLoopASecret", anAgentGivesADockerLoopASecret},
 	} {
 		t.Run(row.name, row.run)
 	}

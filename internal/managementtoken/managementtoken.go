@@ -41,7 +41,7 @@ const (
 	// docker loop and reading its mission.
 	ScopeConfigure = "configure"
 	// ScopeCredentials opens the tools that give a docker loop credentials:
-	// set_loop_bot, for now.
+	// its chat bot, secrets, and connections attached to it or its team.
 	ScopeCredentials = "credentials"
 )
 

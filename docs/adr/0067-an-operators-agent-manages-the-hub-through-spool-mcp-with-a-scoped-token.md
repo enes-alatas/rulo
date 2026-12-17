@@ -1,6 +1,6 @@
 # ADR-0067: An operator's agent manages the hub through Spool's MCP server, with a scoped token
 
-Date: 2026-11-08 · Status: accepted (the operator decided on 2026-11-07 that Spool is manageable by agents through an MCP server of its own, with a first cut in 1.0, #1400; he answered the four open questions on 2026-11-08, in a direct message to Milo, recorded on #1408: items 2 and 5 as written, item 4's operator listener, item 2's narrower resume and item 3's 90-day default; he accepts the whole on merge of #1408, per the 2026-11-08 thread there) · Amended: 2026-11-08 (renamed: agent token → management token, `/agent/mcp` → `/manage/mcp`, the operator's decision on #1400); 2026-12-16 (item 7: a token is minted with scopes, and the MCP covers what an operator does except users, #1907); 2026-12-16 (item 7: a created loop's owner, surface by surface, #1912) · Relates to: ADR-0026, ADR-0030, ADR-0046, ADR-0048, ADR-0056, ADR-0061
+Date: 2026-11-08 · Status: accepted (the operator decided on 2026-11-07 that Spool is manageable by agents through an MCP server of its own, with a first cut in 1.0, #1400; he answered the four open questions on 2026-11-08, in a direct message to Milo, recorded on #1408: items 2 and 5 as written, item 4's operator listener, item 2's narrower resume and item 3's 90-day default; he accepts the whole on merge of #1408, per the 2026-11-08 thread there) · Amended: 2026-11-08 (renamed: agent token → management token, `/agent/mcp` → `/manage/mcp`, the operator's decision on #1400); 2026-12-16 (item 7: a token is minted with scopes, and the MCP covers what an operator does except users, #1907); 2026-12-16 (item 7: a created loop's owner, surface by surface, #1912); 2026-12-17 (item 7: the team attach and `set_secret` refuse when they would reach a bare or a cloud loop, #1915) · Relates to: ADR-0026, ADR-0030, ADR-0046, ADR-0048, ADR-0056, ADR-0061
 
 ## Context
 
@@ -246,6 +246,19 @@ the token it holds, and where it is served.
      - A connection attached to a team reaches the team's bare and cloud
        loops too. That widens nothing `credentials` doesn't already
        reach: every credential the hub holds.
+       **Amendment (2026-12-17, #1915):** it widens something. A
+       connection is process configuration as well as a credential. An
+       env-var a bare loop holds is set in a process that runs as the
+       operator, so a variable such as `NODE_OPTIONS` or `BASH_ENV` runs
+       the token holder's code there, and reaches the operator token. On
+       a cloud loop it lands in the session on the claude.ai account. So
+       `attach_connection` refuses a team that holds a bare or a cloud
+       loop, and `set_secret` refuses a connection that a bare or a
+       cloud loop holds, directly or through a team. Each refusal says
+       why. One path stays with people: a person who later moves a bare
+       or a cloud loop into a team gives it what the team holds, a
+       token-made secret included. The control room shows the team's connections
+       before that move.
    - **Write, never read back** (the operator's answer 2). A credential
      tool takes a value and answers without it. No tool ever answers
      with a bot token, a connection's secret, a loop token or a
@@ -266,6 +279,9 @@ the token it holds, and where it is served.
      `set_secret` and `set_loop_bot` drop the old value from the
      redactor, so earlier records of it read unmasked from then on, as a
      change made from the control room does today.
+     **Amendment (2026-12-17, #1915):** `set_secret` doesn't. Its new
+     value retires the old one as a rotation from the control room does,
+     and the old one stays masked.
    - **What `configure` and `credentials` reach.** `configure` rewrites
      a mission, and a mission tells a loop what to do with everything
      it holds. So a token with `configure` reaches every credential
