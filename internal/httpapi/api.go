@@ -613,8 +613,9 @@ type loopView struct {
 	// OwnerUsername is the configured owner's telegram handle, when known —
 	// the name the UI shows instead of a numeric id.
 	OwnerUsername string `json:"owner_username,omitempty"`
-	// OwnerUser is the name of the user linked as the owner, and "" when
-	// the owner is a sender no user is linked as: not linked (#731).
+	// OwnerUser is the name of the user who owns the loop, and "" when it
+	// has none or an unclaimed owner, a sender no user is linked as (#731,
+	// ADR-0075).
 	OwnerUser string `json:"owner_user"`
 	// Connections are the connections attached to the loop, name-sorted,
 	// by name and kind only: never a value (ADR-0043).
@@ -715,9 +716,9 @@ func (server *Server) view(ctx context.Context, loopRecord *store.Loop) *loopVie
 			out.OwnerUsername = defaultStr(sender.Display, sender.Username)
 		}
 	}
-	if owner := shownOwner(loopRecord); owner != "" {
-		if linked, err := server.Store.UserLinks().LinkedUsers(ctx); err == nil {
-			out.OwnerUser = linked[owner]
+	if loopRecord.OwnerUserID != "" {
+		if user, err := server.Store.Users().Get(ctx, loopRecord.OwnerUserID); err == nil {
+			out.OwnerUser = user.Name
 		}
 	}
 	if actor, ok := server.Manager.Get(loopRecord.ID); ok {
@@ -792,19 +793,6 @@ func (server *Server) view(ctx context.Context, loopRecord *store.Loop) *loopVie
 		server.Log.Error("undelivered count", "loop", loopRecord.Name, "err", err)
 	}
 	return out
-}
-
-// shownOwner is the owner the loop view names, as TGPerson or SlackPerson
-// key them: the Slack owner on a Slack loop, and otherwise the Telegram
-// one, which a loop not yet on a surface carries by default.
-func shownOwner(loopRecord *store.Loop) string {
-	switch {
-	case loopRecord.Surface() == store.SurfaceSlack:
-		return loopRecord.OwnerPerson()
-	case loopRecord.OwnerTGUserID != 0:
-		return store.TGPerson(loopRecord.OwnerTGUserID)
-	}
-	return ""
 }
 
 // --- handlers ---
@@ -2504,7 +2492,8 @@ func (server *Server) handleSenderStatus(status string) http.HandlerFunc {
 }
 
 // setTGSenderStatus sets a Telegram sender's status and tells the control
-// room. One no longer allowed owns no loop any more.
+// room. One no longer allowed holds no unclaimed owner's claim any more,
+// and isn't reached for the user they are linked to (ADR-0075).
 func (server *Server) setTGSenderStatus(ctx context.Context, id int64, status string) (*store.TGSender, error) {
 	if err := server.Store.TGSenders().SetStatus(ctx, id, status, time.Now().UnixMilli()); err != nil {
 		return nil, err
@@ -2579,23 +2568,14 @@ func (server *Server) adoptDefaultOwner(ctx context.Context, tgUserID int64) {
 	}
 }
 
-// disownLoopsOf drops the ownership of a sender who may no longer reach the
-// fleet. An owner is an allowed sender — checked when one is set — and that
-// invariant has to survive the reverse transitions too: otherwise blocking
-// or deleting someone leaves the loops they own still messaging them
-// privately, with the control room reporting those loops as ready to do it.
+// disownLoopsOf ends the claims of a sender who may no longer reach the
+// fleet, as an unclaimed owner (ADR-0075): otherwise blocking or
+// deleting someone leaves the loops they hold still messaging them
+// privately. A user's ownership stays, and owner_dm is refused while their
+// sender is blocked (decision 5).
 func (server *Server) disownLoopsOf(ctx context.Context, tgUserID int64) {
-	loops, err := server.Store.Loops().List(ctx)
-	if err != nil {
-		return
-	}
-	for _, loopRecord := range loops {
-		if loopRecord.OwnerTGUserID != tgUserID {
-			continue
-		}
-		if err := server.Store.Loops().SetOwner(ctx, loopRecord.ID, 0, 0, time.Now().UnixMilli()); err != nil {
-			server.Log.Error("disown loop", "loop", loopRecord.Name, "err", err)
-		}
+	if err := server.Store.Loops().DropClaims(ctx, store.TGPerson(tgUserID), time.Now().UnixMilli()); err != nil {
+		server.Log.Error("disown loops", "err", err)
 	}
 }
 
@@ -2650,12 +2630,13 @@ func (server *Server) ownerByUser(ctx context.Context, loopRecord *store.Loop, n
 		msg: user.Name + " has no " + surface + " link: they link it in Settings → Account"}
 }
 
-// handlePutOwner sets which person a loop may message privately, named as
-// a hub user and stored as the person their link is (#731, #775). The
-// link must hold an allowed sender: being able to reach a bot is not the
-// same as owning the loop it belongs to (#73). Changing the owner drops the
-// captured chat — it belonged to the previous one — and the new owner's
-// first DM to this bot captures theirs.
+// handlePutOwner sets a loop's owner, named as a hub user and stored as
+// the user (#731, #775, ADR-0075), ending any unclaimed owner's claim.
+// Until #1937 the user still needs a link on the loop's surface that holds
+// an allowed sender: being able to reach a bot is not the same as owning
+// the loop it belongs to (#73). The captured chat belonged to the previous
+// person, so it is no longer used, and on Telegram the new owner's first
+// DM to this bot captures theirs.
 func (server *Server) handlePutOwner(w http.ResponseWriter, r *http.Request) {
 	loopRecord := server.loopByName(w, r)
 	if loopRecord == nil {
@@ -2672,28 +2653,31 @@ func (server *Server) handlePutOwner(w http.ResponseWriter, r *http.Request) {
 	}
 	tgUserID, slackUserID, refusal := server.ownerByUser(r.Context(), loopRecord, req.User)
 	if refusal == nil && slackUserID != "" {
-		refusal = server.putSlackOwner(r.Context(), loopRecord, slackUserID)
+		refusal = server.checkSlackOwner(r.Context(), loopRecord, slackUserID)
+	}
+	if refusal == nil && slackUserID == "" {
+		sender, err := server.Store.TGSenders().Get(r.Context(), tgUserID)
+		if errors.Is(err, store.ErrNotFound) || (err == nil && sender.Status != store.SenderAllowed) {
+			refusal = &requestError{status: http.StatusBadRequest, msg: "owner must be an allowed telegram sender"}
+		} else if err != nil {
+			refusal = &requestError{status: http.StatusInternalServerError, msg: err.Error()}
+		}
 	}
 	if refusal != nil {
 		server.refuse(w, refusal)
 		return
 	}
-	if slackUserID != "" {
-		writeJSON(w, 200, server.view(r.Context(), loopRecord))
+	user, err := server.Store.Users().GetByName(r.Context(), req.User)
+	if err != nil {
+		server.storeErr(w, err, "user")
 		return
 	}
-	sender, err := server.Store.TGSenders().Get(r.Context(), tgUserID)
-	if errors.Is(err, store.ErrNotFound) || (err == nil && sender.Status != store.SenderAllowed) {
-		server.jsonErr(w, 400, "owner must be an allowed telegram sender")
-		return
-	} else if err != nil {
-		server.jsonErr(w, 500, "%v", err)
-		return
-	}
-	if loopRecord.OwnerTGUserID != tgUserID {
-		loopRecord.OwnerTGUserID, loopRecord.OwnerDMChatID = tgUserID, 0
-		loopRecord.UpdatedAt = time.Now().UnixMilli()
-		if err := server.Store.Loops().SetOwner(r.Context(), loopRecord.ID, loopRecord.OwnerTGUserID, 0, loopRecord.UpdatedAt); err != nil {
+	if loopRecord.OwnerUserID != user.ID {
+		if err := server.Store.Loops().SetOwnerUser(r.Context(), loopRecord.ID, user.ID, time.Now().UnixMilli()); err != nil {
+			server.storeErr(w, err, "loop")
+			return
+		}
+		if loopRecord, err = server.Store.Loops().Get(r.Context(), loopRecord.ID); err != nil {
 			server.storeErr(w, err, "loop")
 			return
 		}

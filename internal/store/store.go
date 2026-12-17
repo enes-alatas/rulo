@@ -535,14 +535,16 @@ type Loop struct {
 	// halted workstation from a dead one (ADR-0021). Surfaced to the UI as
 	// down_reason, not as a field of its own.
 	WorkstationOff bool `json:"-"`
-	// OwnerTGUserID is the allowlisted Telegram sender configured as this
-	// loop's owner (0 = none). Being known to Rulo does not make someone
-	// an owner; the operator chooses (#73).
+	// OwnerTGUserID is the Telegram sender owner_dm reaches (0 = none): the
+	// owner user's link, as the store resolves it at every read while it
+	// can be reached, or an unclaimed owner (ADR-0075). Being known to Rulo
+	// does not make someone an owner; the operator chooses (#73).
 	OwnerTGUserID int64 `json:"owner_tg_user_id,omitempty"`
-	// OwnerDMChatID is the private chat between that owner and this loop's
+	// OwnerDMChatID is the private chat between that person and this loop's
 	// own bot, captured when they write to it (0 = not captured yet). A bot
-	// cannot open a private chat, so until the owner writes once there is
-	// nowhere to send — reported, never substituted (ADR-0025).
+	// cannot open a private chat, so until they write once there is nowhere
+	// to send — reported, never substituted (ADR-0025). A chat captured
+	// with someone else reads as 0.
 	OwnerDMChatID int64 `json:"-"`
 
 	// The loop's identity on Slack (#230), written together by LoopEdit.Slack
@@ -556,12 +558,21 @@ type Loop struct {
 	SlackBotName   string `json:"slack_bot_name,omitempty"`
 	SlackTeamID    string `json:"slack_team_id,omitempty"`
 	SlackTeamName  string `json:"slack_team_name,omitempty"`
-	// OwnerSlackUserID is the allowlisted Slack sender configured as this
-	// loop's owner ("" = none). OwnerSlackDMChannel is the DM the bot opened
-	// with them. Unlike a Telegram bot, a Slack bot can open that DM itself,
-	// so it is a cache of conversations.open, not a precondition for sending.
+	// OwnerSlackUserID is the Slack sender owner_dm reaches ("" = none),
+	// resolved as OwnerTGUserID is. OwnerSlackDMChannel is the DM the bot
+	// opened with them, "" when it was opened with someone else. Unlike a
+	// Telegram bot, a Slack bot can open that DM itself, so it is a cache of
+	// conversations.open, not a precondition for sending.
 	OwnerSlackUserID    string `json:"owner_slack_user_id,omitempty"`
 	OwnerSlackDMChannel string `json:"-"`
+	// OwnerUserID is the hub user who owns the loop, "" for nobody or for
+	// an unclaimed owner: an account that owned the loop before ADR-0075,
+	// linked to no user, which owner_dm keeps reaching until 1.1.
+	OwnerUserID string `json:"-"`
+	// OwnerReach is why the owner user can't be reached on the loop's
+	// surface, one of the OwnerReach constants, and "" when they can or
+	// the loop has no owner user (ADR-0075).
+	OwnerReach string `json:"-"`
 
 	Status           string `json:"status"`
 	CurrentSessionID string `json:"current_session_id"`
@@ -668,10 +679,10 @@ func (loopRecord *Loop) Surface() string {
 	return ""
 }
 
-// OwnerConfigured reports whether the loop has an owner on its own surface.
-// Every loop carries the hub's default Telegram owner once a Telegram sender
-// is allowed, whatever it is attached to, so a Slack loop's owner is only
-// ever its Slack one.
+// OwnerConfigured reports whether owner_dm has a person to reach on the
+// loop's own surface, resolved at the read (ADR-0075): the owner user's
+// reachable link there, or an unclaimed owner. A loop owned by a user it
+// cannot reach is false here; OwnerReach says why.
 func (loopRecord *Loop) OwnerConfigured() bool {
 	switch loopRecord.Surface() {
 	case SurfaceTelegram:
@@ -1213,28 +1224,32 @@ type LoopStore interface {
 	// the setters below: the actor writes it while other writers touch other
 	// columns of the same row.
 	SetPromptHash(ctx context.Context, id, hash string) error
-	// SetOwner records who the loop may message privately, and the chat its
-	// bot reaches them in. Changing the owner passes 0 for the chat: the
-	// captured one belonged to the previous owner. Narrow rather than a
-	// whole-row Update because a surface writes the loop's columns while the
-	// hub writes others of the same row: two read-modify-write cycles
-	// interleave and the later one silently reverts the earlier one's
-	// column (#161). ErrNotFound if the loop is gone.
-	SetOwner(ctx context.Context, id string, tgUserID, dmChatID, updatedAt int64) error
+	// SetOwnerUser makes userID the loop's owner, ending any unclaimed
+	// owner's claim (ADR-0075). The person owner_dm reaches follows from
+	// the user's link at each read, and a chat captured with anyone else
+	// reads as none. Narrow rather than a whole-row Update because a
+	// surface writes the loop's columns while the hub writes others of the
+	// same row: two read-modify-write cycles interleave and the later one
+	// silently reverts the earlier one's column (#161). ErrNotFound if the
+	// loop is gone.
+	SetOwnerUser(ctx context.Context, id, userID string, updatedAt int64) error
+	// DropClaims ends every unclaimed owner's claim person holds, as
+	// TGPerson or SlackPerson key them: their sender was blocked or
+	// deleted, and an unclaimed account has no user to come back through
+	// (ADR-0075). A user's ownership is left as it is.
+	DropClaims(ctx context.Context, person string, updatedAt int64) error
 	// AdoptOwner makes tgUserID the owner of every loop that has none and is
 	// not archived: the first person allowed, by an admin or by an owner's
 	// link, owns the fleet by default (#73, ADR-0051), and can be replaced
-	// per loop.
+	// per loop. A tgUserID linked to a user makes that user the owner.
 	AdoptOwner(ctx context.Context, tgUserID, updatedAt int64) error
-	// SetOwnerDMChat records the private chat the owner has written from,
-	// which is the only way a bot learns an address it cannot open itself.
-	SetOwnerDMChat(ctx context.Context, id string, chatID, updatedAt int64) error
-	// SetSlackOwner records the loop's Slack owner and the DM channel with
-	// them; changing the owner passes "" for the channel, which belonged to
-	// the previous owner. ErrNotFound if the loop is gone.
-	SetSlackOwner(ctx context.Context, id, userID, dmChannel string, updatedAt int64) error
-	// SetSlackOwnerDM records the DM channel the bot opened with its owner.
-	SetSlackOwnerDM(ctx context.Context, id, dmChannel string, updatedAt int64) error
+	// SetOwnerDMChat records the private chat tgUserID, the person owner_dm
+	// reaches, has written from, which is the only way a bot learns an
+	// address it cannot open itself.
+	SetOwnerDMChat(ctx context.Context, id string, tgUserID, chatID, updatedAt int64) error
+	// SetSlackOwnerDM records the DM channel the bot opened with
+	// slackUserID, the person owner_dm reaches.
+	SetSlackOwnerDM(ctx context.Context, id, slackUserID, dmChannel string, updatedAt int64) error
 	// Pause records the loop as paused by by: a user's name, "operator"
 	// for the operator token, or a management token's actor, and reports
 	// whether it did. A loop already paused is left as it is, its pauser
@@ -2160,8 +2175,8 @@ func ReactorLoop(reactorKey string) (string, bool) { return strings.CutPrefix(re
 // surface.
 func PersonReactor(surface, userID string) string { return surface + ":" + userID }
 
-// OwnerReactor is the reactor key of the loop's owner on its own surface, ""
-// when it has none.
+// OwnerReactor is the reactor key of the person owner_dm reaches on the
+// loop's own surface, "" when it reaches nobody.
 func (loopRecord *Loop) OwnerReactor() string {
 	switch {
 	case !loopRecord.OwnerConfigured():
@@ -2843,8 +2858,32 @@ type UserLinkStore interface {
 	Changes(ctx context.Context, limit int) ([]*LinkChange, error)
 }
 
-// OwnerPerson is the loop's owner on its own surface, as TGPerson or
-// SlackPerson key them, or "" when it has none.
+// The reasons an owner user can't be reached on a loop's surface
+// (ADR-0075).
+const (
+	// OwnerNoLink: the user has no link on the loop's surface.
+	OwnerNoLink = "no_link"
+	// OwnerBlocked: the sender they are linked as isn't allowed.
+	OwnerBlocked = "blocked"
+	// OwnerOtherWorkspace: their Slack link is in another workspace.
+	OwnerOtherWorkspace = "other_workspace"
+)
+
+// OwnerUnclaimed reports whether the loop holds an unclaimed owner, an
+// account linked to no user (ADR-0075): the one on its own
+// surface, or the Telegram one for a loop with no surface.
+func (loopRecord *Loop) OwnerUnclaimed() bool {
+	if loopRecord.OwnerUserID != "" {
+		return false
+	}
+	if loopRecord.Surface() == SurfaceSlack {
+		return loopRecord.OwnerSlackUserID != ""
+	}
+	return loopRecord.OwnerTGUserID != 0
+}
+
+// OwnerPerson is the person owner_dm reaches on the loop's own surface, as
+// TGPerson or SlackPerson key them, or "" when it reaches nobody.
 func (loopRecord *Loop) OwnerPerson() string {
 	switch {
 	case !loopRecord.OwnerConfigured():

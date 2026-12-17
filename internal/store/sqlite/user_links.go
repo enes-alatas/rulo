@@ -131,6 +131,10 @@ func (table userLinks) link(ctx context.Context, tx *sql.Tx, link *store.UserLin
 	if err := allow(ctx, tx, confirmation, link.CreatedAt); err != nil {
 		return err
 	}
+	// the loops the person owned unclaimed are the user's now (ADR-0075)
+	if err := claimLinked(ctx, tx); err != nil {
+		return err
+	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO link_changes (at, action, user_name, surface, person, loop_name)
 		VALUES (?, ?, COALESCE((SELECT name FROM users WHERE id=?), ''), ?, ?, COALESCE((SELECT name FROM loops WHERE id=?), ''))`,
 		link.CreatedAt, store.LinkChangeLink, link.UserID, link.Surface, link.Person, confirmation.LoopID)
@@ -172,25 +176,21 @@ func unlink(ctx context.Context, tx *sql.Tx, userID, surface string, now int64) 
 		return "", err
 	}
 	// The person's row goes, unless it is blocked: a block outlives the
-	// link, and deleting the row would lift it. An owner is an allowed
-	// sender, so the loops the person owns are theirs no longer, as when
-	// an admin deletes a sender.
+	// link, and deleting the row would lift it. The loops the user owns
+	// stay theirs, unreachable on this surface until they link again
+	// (ADR-0075); a linked person holds no unclaimed owner's
+	// claim, so there is none to end.
 	_, id := personID(person)
-	var disallow, disown string
+	var disallow string
 	switch surface {
 	case store.SurfaceTelegram:
 		disallow = `DELETE FROM tg_senders WHERE tg_user_id=? AND status<>?`
-		disown = `UPDATE loops SET owner_tg_user_id=0, owner_dm_chat_id=0, updated_at=? WHERE owner_tg_user_id=?`
 	case store.SurfaceSlack:
 		disallow = `DELETE FROM slack_senders WHERE slack_user_id=? AND status<>?`
-		disown = `UPDATE loops SET owner_slack_user_id='', owner_slack_dm_channel='', updated_at=? WHERE owner_slack_user_id=?`
 	default:
 		return "", errors.New("a link is to a person on a surface: " + person)
 	}
 	if _, err := tx.ExecContext(ctx, disallow, id, store.SenderBlocked); err != nil {
-		return "", err
-	}
-	if _, err := tx.ExecContext(ctx, disown, now, id); err != nil {
 		return "", err
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO link_changes (at, action, user_name, surface, person)

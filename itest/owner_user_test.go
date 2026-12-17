@@ -52,8 +52,9 @@ func (s *server) senderUsers() map[int64]string {
 // A loop's owner is named as a hub user, and is the person their link on
 // the loop's surface is (#731). A user with no link there cannot own it.
 // An allowed sender from before ADR-0051, whom no user is linked as, keeps
-// owning and reaching their loop, shown as not linked, and removing the
-// owner's link leaves the loop with no owner.
+// owning and reaching their loop as an unclaimed owner, shown as not
+// linked, and removing the owner's link leaves the loop theirs, unreachable
+// on Telegram until they link again (ADR-0075).
 func TestALoopsOwnerIsAUserByTheirLink(t *testing.T) {
 	t.Parallel()
 	tg := startFakeTelegram(t, "alpha", "beta")
@@ -100,8 +101,8 @@ func TestALoopsOwnerIsAUserByTheirLink(t *testing.T) {
 	if resp, body := srv.asCookie("DELETE", "/api/me/links/telegram", noa, nil); resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("remove noa's link = %d %s", resp.StatusCode, body)
 	}
-	if v := srv.loop("alpha"); v.OwnerTGUserID != 0 || v.OwnerUser != "" || v.OwnerDMReady {
-		t.Fatalf("after noa's link went: owner %d, user %q, ready %v; want none", v.OwnerTGUserID, v.OwnerUser, v.OwnerDMReady)
+	if v := srv.loop("alpha"); v.OwnerTGUserID != 0 || v.OwnerUser != "noa" || v.OwnerDMReady {
+		t.Fatalf("after noa's link went: owner %d, user %q, ready %v; want noa, unreachable", v.OwnerTGUserID, v.OwnerUser, v.OwnerDMReady)
 	}
 }
 

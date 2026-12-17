@@ -170,8 +170,8 @@ func (server *Server) handleSlackSenderStatus(status string) http.HandlerFunc {
 }
 
 // setSlackSenderStatus sets a Slack sender's status and tells the control
-// room. Only an allowed sender may own a loop, so one who is not allowed
-// any more owns none.
+// room. One no longer allowed holds no unclaimed owner's claim any more,
+// and isn't reached for the user they are linked to (ADR-0075).
 func (server *Server) setSlackSenderStatus(ctx context.Context, id, status string) (*store.SlackSender, error) {
 	if err := server.Store.SlackSenders().SetStatus(ctx, id, status, time.Now().UnixMilli()); err != nil {
 		return nil, err
@@ -198,18 +198,10 @@ func (server *Server) handleDeleteSlackSender(w http.ResponseWriter, r *http.Req
 	writeJSON(w, http.StatusOK, map[string]bool{"deleted": true})
 }
 
+// disownLoopsOfSlackUser is disownLoopsOf for a Slack sender.
 func (server *Server) disownLoopsOfSlackUser(ctx context.Context, slackUserID string) {
-	loops, err := server.Store.Loops().List(ctx)
-	if err != nil {
-		return
-	}
-	for _, loopRecord := range loops {
-		if loopRecord.OwnerSlackUserID != slackUserID {
-			continue
-		}
-		if err := server.Store.Loops().SetSlackOwner(ctx, loopRecord.ID, "", "", time.Now().UnixMilli()); err != nil {
-			server.Log.Error("disown loop", "loop", loopRecord.Name, "err", err)
-		}
+	if err := server.Store.Loops().DropClaims(ctx, store.SlackPerson(slackUserID), time.Now().UnixMilli()); err != nil {
+		server.Log.Error("disown loops", "err", err)
 	}
 }
 
@@ -223,10 +215,9 @@ func (server *Server) ownerInTeam(ctx context.Context, ownerSlackUserID, team st
 	return err == nil && sender.TeamID == team
 }
 
-// putSlackOwner sets a Slack loop's owner: an allowed Slack sender in the
-// loop's workspace. It answers the refusal, or nil once the owner is
-// stored.
-func (server *Server) putSlackOwner(ctx context.Context, loopRecord *store.Loop, slackUserID string) *requestError {
+// checkSlackOwner checks a Slack loop's owner's link: an allowed Slack
+// sender in the loop's workspace. It answers the refusal, or nil.
+func (server *Server) checkSlackOwner(ctx context.Context, loopRecord *store.Loop, slackUserID string) *requestError {
 	sender, err := server.Store.SlackSenders().Get(ctx, slackUserID)
 	if errors.Is(err, store.ErrNotFound) || (err == nil && sender.Status != store.SenderAllowed) {
 		return &requestError{status: http.StatusBadRequest, msg: "owner must be an allowed slack sender"}
@@ -235,17 +226,6 @@ func (server *Server) putSlackOwner(ctx context.Context, loopRecord *store.Loop,
 	}
 	if loopRecord.SlackTeamID != "" && sender.TeamID != loopRecord.SlackTeamID {
 		return &requestError{status: http.StatusBadRequest, msg: "owner must be in the loop's slack workspace"}
-	}
-	if loopRecord.OwnerSlackUserID == slackUserID {
-		return nil
-	}
-	loopRecord.OwnerSlackUserID, loopRecord.OwnerSlackDMChannel = slackUserID, ""
-	loopRecord.UpdatedAt = time.Now().UnixMilli()
-	if err := server.Store.Loops().SetSlackOwner(ctx, loopRecord.ID, slackUserID, "", loopRecord.UpdatedAt); err != nil {
-		if errors.Is(err, store.ErrNotFound) {
-			return &requestError{status: http.StatusNotFound, msg: "loop not found"}
-		}
-		return &requestError{status: http.StatusInternalServerError, msg: err.Error()}
 	}
 	return nil
 }

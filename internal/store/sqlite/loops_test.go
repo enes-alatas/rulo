@@ -581,7 +581,7 @@ func TestTelegramColumnsSurviveAConcurrentWriter(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := db.Loops().SetOwner(ctx, "l1", 5454, 0, now+1); err != nil {
+	if err := db.Loops().AdoptOwner(ctx, 5454, now+1); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Rooms().Bind(ctx, "l1", store.SurfaceTelegram, "-100123", store.RetiredChannel, now+2); err != nil {
@@ -617,13 +617,10 @@ func TestTelegramColumnsSurviveAConcurrentWriter(t *testing.T) {
 	}
 
 	// Capturing the owner's DM chat must not disturb the binding either.
-	if err := db.Loops().SetOwner(ctx, "l1", 5454, 0, now+4); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := db.Rooms().Bind(ctx, "l1", store.SurfaceTelegram, "-100123", store.RetiredChannel, now+4); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Loops().SetOwnerDMChat(ctx, "l1", 777, now+5); err != nil {
+	if err := db.Loops().SetOwnerDMChat(ctx, "l1", 5454, 777, now+5); err != nil {
 		t.Fatal(err)
 	}
 	// Pausing a loop and switching its workstation off are the other two
@@ -662,8 +659,8 @@ func TestWritesToAGoneLoopAreNotFound(t *testing.T) {
 	if _, err := db.Loops().Edit(ctx, "loop_gone", store.LoopEdit{Mission: &mission, UpdatedAt: now}); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("Edit: err = %v, want ErrNotFound", err)
 	}
-	if err := db.Loops().SetOwner(ctx, "loop_gone", 42, 0, now); !errors.Is(err, store.ErrNotFound) {
-		t.Errorf("SetOwner: err = %v, want ErrNotFound", err)
+	if err := db.Loops().SetOwnerUser(ctx, "loop_gone", "", now); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("SetOwnerUser: err = %v, want ErrNotFound", err)
 	}
 	if err := db.Connections().Create(ctx, &store.Connection{Name: "fixture", Kind: store.ConnectionEnvVar,
 		Config: store.ConnectionConfig{Env: "FIXTURE_NAME"}, Secret: "fixture-value", CreatedAt: now}); err != nil {

@@ -52,10 +52,12 @@ func TestLoopSlackIdentity(t *testing.T) {
 	if _, err := database.Rooms().Bind(ctx, "l1", store.SurfaceSlack, "C0FLEET", store.RetiredChannel, 3); err != nil {
 		t.Fatal(err)
 	}
-	if err := loops.SetSlackOwner(ctx, "l1", "U0OWNER", "", 4); err != nil {
+	createUsers(t, database, "owner")
+	linkAs(t, database, "u-owner", store.SlackPerson("U0OWNER"), "T0TEAM")
+	if err := loops.SetOwnerUser(ctx, "l1", "u-owner", 4); err != nil {
 		t.Fatal(err)
 	}
-	if err := loops.SetSlackOwnerDM(ctx, "l1", "D0OWNER", 5); err != nil {
+	if err := loops.SetSlackOwnerDM(ctx, "l1", "U0OWNER", "D0OWNER", 5); err != nil {
 		t.Fatal(err)
 	}
 
@@ -78,7 +80,7 @@ func TestLoopSlackIdentity(t *testing.T) {
 		detached.SlackTeamID != "" || boundRoom(t, database, "l1", store.SurfaceSlack, store.RetiredChannel) != (room{}) {
 		t.Fatalf("detach left part of the app behind: %+v", detached)
 	}
-	if detached.OwnerSlackUserID != "U0OWNER" {
+	if detached.OwnerUserID != "u-owner" {
 		t.Fatalf("detach dropped the owner: %+v", detached)
 	}
 	if detached.OwnerSlackDMChannel != "" {
@@ -86,8 +88,8 @@ func TestLoopSlackIdentity(t *testing.T) {
 			detached.OwnerSlackDMChannel)
 	}
 
-	if err := loops.SetSlackOwner(ctx, "gone", "U0OWNER", "", 8); !errors.Is(err, store.ErrNotFound) {
-		t.Fatalf("SetSlackOwner on a gone loop = %v, want ErrNotFound", err)
+	if err := loops.SetOwnerUser(ctx, "gone", "u-owner", 8); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("SetOwnerUser on a gone loop = %v, want ErrNotFound", err)
 	}
 }
 

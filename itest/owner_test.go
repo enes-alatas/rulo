@@ -71,11 +71,11 @@ func TestAnotherSenderCannotBecomeTheOwner(t *testing.T) {
 	}
 }
 
-// Losing access loses ownership: blocking or deleting the owner leaves the
-// loops they owned unable to message them, rather than quietly going on
-// doing it. An owner is an allowed sender — the check at set-time only
-// establishes that; the reverse transitions have to keep it true.
-func TestRevokingAccessDisownsTheLoop(t *testing.T) {
+// Losing access loses the reach, not the ownership (ADR-0075): blocking
+// or deleting the owner's sender leaves the loop theirs, and its owner_dm
+// is refused with the reason and the fix rather than quietly going on
+// reaching them. Allowing them again brings the reach back.
+func TestRevokingAccessEndsTheReachNotTheOwnership(t *testing.T) {
 	t.Parallel()
 	operator := user{ID: 6565, First: "Operator", Username: "operator"}
 	// line 1 answers the creation tick, line 2 the owner's DM, and only the
@@ -90,32 +90,37 @@ func TestRevokingAccessDisownsTheLoop(t *testing.T) {
 		return strings.Contains(tn.ResultText, "noted")
 	})
 
+	owner := srv.loop("alpha").OwnerUser
+	if owner == "" {
+		t.Fatal("alpha has no owner user to begin with")
+	}
 	srv.mustJSON("POST", "/api/telegram/senders/6565/block", nil, nil)
 	v := srv.loop("alpha")
-	if v.OwnerTGUserID != 0 || v.OwnerDMReady {
-		t.Fatalf("after blocking the owner: owner %d, ready %v; want neither", v.OwnerTGUserID, v.OwnerDMReady)
+	if v.OwnerUser != owner || v.OwnerTGUserID != 0 || v.OwnerDMReady {
+		t.Fatalf("after blocking the owner: user %q, owner %d, ready %v; want %s, unreachable", v.OwnerUser, v.OwnerTGUserID, v.OwnerDMReady, owner)
 	}
 
 	srv.message("alpha", "anything private?")
 	srv.waitTurn("alpha", 20*time.Second, func(tn turn) bool {
-		return strings.Contains(tn.ResultText, "owner_not_configured")
+		return strings.Contains(tn.ResultText, "owner_unreachable") && strings.Contains(tn.ResultText, "blocked")
 	})
 	for _, m := range tg.sentTo(operator.ID) {
 		if strings.Contains(m.Text, "something private") {
-			t.Fatalf("a disowned loop still messaged the blocked owner: %q", m.Text)
+			t.Fatalf("a loop still messaged its blocked owner: %q", m.Text)
 		}
 	}
 
-	// deleting the sender outright is the other exit from the allowlist
+	// allowed again, the owner is reached in the chat they wrote from
 	srv.mustJSON("POST", "/api/telegram/senders/6565/allow", nil, nil)
-	tg.dm("alpha", operator, "back again")
 	waitOwnerDMReady(t, srv, "alpha")
+
+	// deleting the sender outright is the other exit from the allowlist
 	resp, _ := srv.do("DELETE", "/api/telegram/senders/6565", nil)
 	if resp.StatusCode != 200 {
 		t.Fatalf("deleting the sender = %d", resp.StatusCode)
 	}
-	if v := srv.loop("alpha"); v.OwnerTGUserID != 0 || v.OwnerDMReady {
-		t.Fatalf("after deleting the owner: owner %d, ready %v; want neither", v.OwnerTGUserID, v.OwnerDMReady)
+	if v := srv.loop("alpha"); v.OwnerUser != owner || v.OwnerTGUserID != 0 || v.OwnerDMReady {
+		t.Fatalf("after deleting the owner's sender: user %q, owner %d, ready %v; want %s, unreachable", v.OwnerUser, v.OwnerTGUserID, v.OwnerDMReady, owner)
 	}
 }
 

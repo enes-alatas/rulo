@@ -48,8 +48,8 @@ func (router *Router) dmPerson(ctx context.Context, from *store.Loop, destinatio
 	return "", "", nil
 }
 
-// isOwner reports whether person is the loop's owner on its surface, whose
-// private conversation is owner_dm, not a dm:<name>.
+// isOwner reports whether person is the one owner_dm reaches on the loop's
+// surface, whose private conversation is owner_dm, not a dm:<name>.
 func isOwner(from *store.Loop, person string) bool {
 	switch from.Surface() {
 	case store.SurfaceTelegram:

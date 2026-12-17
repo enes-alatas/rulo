@@ -171,10 +171,11 @@ func TestUserLinksRoundTrip(t *testing.T) {
 	}
 }
 
-// TestUnlinkingDisownsTheLoopsAPersonOwns: an owner is an allowed sender,
-// so a link removed takes the loops its person owns from them, as an
-// admin deleting the sender does (ADR-0051).
-func TestUnlinkingDisownsTheLoopsAPersonOwns(t *testing.T) {
+// TestALinkClaimsAndUnlinkingKeepsTheOwner: a link to an account that
+// owns a loop unclaimed makes its user the owner, and removing the link
+// leaves the ownership, unreachable on that surface until they link again
+// (ADR-0075).
+func TestALinkClaimsAndUnlinkingKeepsTheOwner(t *testing.T) {
 	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -207,7 +208,8 @@ func TestUnlinkingDisownsTheLoopsAPersonOwns(t *testing.T) {
 		t.Fatal(err)
 	}
 	loopRecord, err := db.Loops().Get(ctx, "l1")
-	if err != nil || loopRecord.OwnerTGUserID != 0 || loopRecord.OwnerDMChatID != 0 {
+	if err != nil || loopRecord.OwnerUserID != "u-ola" || loopRecord.OwnerReach != store.OwnerNoLink ||
+		loopRecord.OwnerTGUserID != 0 || loopRecord.OwnerDMChatID != 0 {
 		t.Fatalf("scout after its owner's link went: %+v, %v", loopRecord, err)
 	}
 }
