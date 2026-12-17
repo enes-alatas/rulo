@@ -1,6 +1,6 @@
 # ADR-0026: Loops send through a hub-served MCP tool
 
-Date: 2026-09-15 · Status: accepted (operator interview; implementation pending); the 2026-09-16 refusal of a non-owner's DM superseded by ADR-0049 · Amended: 2026-09-16 (`owner_dm` routing, twice); 2026-09-18 (undelivered sends); 2026-09-20 (item 1 is a Surface rule); 2026-09-22 (a resend names the failure it replaces); 2026-09-23 (item 1: `group` is a hub conversation); 2026-09-29 (`owner_dm` on Slack is opened, not captured); 2026-09-30 (item 2: `attach` sends a file); 2026-09-30 (item 2: Slack carries files); 2026-10-01 (item 1: `group` holds named channels); 2026-10-03 (a loop dismisses a lost send, and is reminded until it does); 2026-10-14 (item 3: a `[doing]` trailer says what the loop is working on); 2026-10-30 (item 5: a crashed turn's batch is said again, three attempts at most); 2026-11-08 (item 3: a fresh session starts with no doing, #1284); 2026-11-14 (dismissing a failed resend dismisses the chain, #1586); 2026-12-11 (the next-wake trailer takes a time of day, #1897)
+Date: 2026-09-15 · Status: accepted (operator interview; implementation pending); the 2026-09-16 refusal of a non-owner's DM superseded by ADR-0049 · Amended: 2026-09-16 (`owner_dm` routing, twice); 2026-09-18 (undelivered sends); 2026-09-20 (item 1 is a Surface rule); 2026-09-22 (a resend names the failure it replaces); 2026-09-23 (item 1: `group` is a hub conversation); 2026-09-29 (`owner_dm` on Slack is opened, not captured); 2026-09-30 (item 2: `attach` sends a file); 2026-09-30 (item 2: Slack carries files); 2026-10-01 (item 1: `group` holds named channels); 2026-10-03 (a loop dismisses a lost send, and is reminded until it does); 2026-10-14 (item 3: a `[doing]` trailer says what the loop is working on); 2026-10-30 (item 5: a crashed turn's batch is said again, three attempts at most); 2026-11-08 (item 3: a fresh session starts with no doing, #1284); 2026-11-14 (dismissing a failed resend dismisses the chain, #1586); 2026-12-11 (the next-wake trailer takes a time of day, #1897); 2026-12-17 (`owner_dm` reaches a user's link, and its refusals, ADR-0075, #1926)
 
 ## Context
 
@@ -426,3 +426,16 @@ takes the first. The operator approved this form on 2026-12-11.
 The hub binary embeds Go's copy of the tz database (`time/tzdata`, from the
 standard library), which is used only when the host has no zone files, so
 a zone that loads on one host loads on every host.
+
+**Amendment (2026-12-17, #1926, ADR-0075): the owner is a user, reached
+through their link.** The owner of the 2026-09-16 amendment is no longer a
+sender. A loop's owner is a hub user, and `owner_dm` reaches the sender
+that user is linked as on the loop's surface, read at each send. The
+captured Telegram chat, and the Slack DM opened at the first send, are a
+cache of that person, dropped when the person changes. The refusals gain
+ADR-0075 decision 3's reasons: the owner has no link on the loop's
+surface, the linked sender is blocked, or the Slack link is in another
+workspace. Each names the reason and the fix, and nothing is delivered
+elsewhere. Until 1.1, a loop whose owning account was linked to no user
+keeps it as an unclaimed owner, which `owner_dm` reaches as before
+(ADR-0075 decision 6).
