@@ -1,6 +1,6 @@
 # ADR-0050: A user links their own surface identity, and reads the private conversations that are theirs
 
-Date: 2026-10-10 · Status: accepted (operator decisions of 2026-10-10, recorded on #100); decision 1 in part (who may link, and that a code links at once) superseded by ADR-0051 · Amends: ADR-0029 (item 8), ADR-0048 (item 1), ADR-0049 (decision 7)
+Date: 2026-10-10 · Status: accepted (operator decisions of 2026-10-10, recorded on #100); decision 1 in part (who may link, and that a code links at once) superseded by ADR-0051 · Amended: 2026-12-17 (decision 3: the loops a user owns are those whose owner is the user, ADR-0075, #1926) · Amends: ADR-0029 (item 8), ADR-0048 (item 1), ADR-0049 (decision 7)
 
 ## Context
 
@@ -54,6 +54,12 @@ once; nobody objected. The control room's side is #704's.
      `owner_dm` message records the owner it was with, as a `dm:<name>`
      message records its person. One older than #703 records nobody and
      stays an admin's. Owning a loop grants nothing else.
+
+     **Amendment (2026-12-17, #1926, ADR-0075):** a loop's owner is a
+     user. "The loops a user owns" are the loops whose owner is that
+     user, whatever they are linked as. Each `owner_dm` message still
+     records its person, and the rest of this decision holds, so what a
+     member reads doesn't change.
    - Every other private message is kept from a member as before: left
      out of every message list and stream, with any file it carried
      answering 404. A loop's events, turns and live agent stream stay

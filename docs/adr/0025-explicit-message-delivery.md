@@ -1,6 +1,6 @@
 # ADR-0025: Private DMs and shared groups with explicit delivery
 
-Date: 2026-09-14 · Status: accepted (operator agreement; implementation pending) · Amended: 2026-09-15 (sending contract); 2026-09-16 (native replies); 2026-09-17 (`@all` eligibility); 2026-09-20 (item 4 is a Surface rule); 2026-09-21 (inbound replies resolve by author); 2026-09-23 (item 2: the group is the hub's, and the mirror is asymmetric); 2026-10-01 (items 2 and 7 hold per channel, ADR-0038); 2026-11-13 (item 9: Activity is the figures page)
+Date: 2026-09-14 · Status: accepted (operator agreement; implementation pending) · Amended: 2026-09-15 (sending contract); 2026-09-16 (native replies); 2026-09-17 (`@all` eligibility); 2026-09-20 (item 4 is a Surface rule); 2026-09-21 (inbound replies resolve by author); 2026-09-23 (item 2: the group is the hub's, and the mirror is asymmetric); 2026-10-01 (items 2 and 7 hold per channel, ADR-0038); 2026-11-13 (item 9: Activity is the figures page); 2026-12-17 (an unreachable owner is a refusal, ADR-0075, #1926)
 
 ## Context
 
@@ -257,3 +257,10 @@ explicit addressing even in a fleet where it currently reaches nobody.
 named `group`. Recipients, `@all` and reply targets resolve inside the
 channel a message is said in, never across two. ADR-0038's item 4 amendment
 records the destination syntax and the envelope header.
+
+**Amendment (2026-12-17, #1926, ADR-0075): an unreachable owner is a
+refusal.** "Missing owner identity/chat" now includes an owner, a hub
+user, with no usable link on the loop's surface: none there, a blocked
+sender, or a Slack link in another workspace. The send is refused with
+the reason and the fix, and nothing is substituted, as this ADR
+requires. ADR-0026's amendment of the same date records the reasons.
