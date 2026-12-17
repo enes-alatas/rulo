@@ -124,7 +124,7 @@ func TestTheUpgradeMakesTheSignInTheDefaultLogin(t *testing.T) {
 // held for the redactor to mask.
 func TestAnUnreadableClaudeLoginReadsAsSignedOut(t *testing.T) {
 	ctx := context.Background()
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

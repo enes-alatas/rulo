@@ -3,7 +3,6 @@ package sqlite
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"testing"
 
 	"github.com/enes-alatas/rulo/internal/store"
@@ -14,7 +13,7 @@ import (
 // first, an unknown person is ErrNotFound, and the chats go with their
 // loop. A dm message keeps its person.
 func TestPrivateChatsRoundTrip(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -3,7 +3,6 @@ package sqlite
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"testing"
 
 	"github.com/enes-alatas/rulo/internal/store"
@@ -11,7 +10,7 @@ import (
 
 func openSlackTestDB(t *testing.T) (*DB, context.Context) {
 	t.Helper()
-	database, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	database, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

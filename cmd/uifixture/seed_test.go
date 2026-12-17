@@ -16,7 +16,7 @@ import (
 	"github.com/enes-alatas/rulo/internal/loop"
 	"github.com/enes-alatas/rulo/internal/operator"
 	"github.com/enes-alatas/rulo/internal/store"
-	"github.com/enes-alatas/rulo/internal/store/sqlite"
+	"github.com/enes-alatas/rulo/internal/store/sqlite/sqlitetest"
 	"github.com/enes-alatas/rulo/internal/users"
 )
 
@@ -27,7 +27,7 @@ import (
 // one telegram id — the failure was a constraint at seed time, which is
 // exactly what this test runs.
 func TestSeedWritesAFleetTheRoomCanRender(t *testing.T) {
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "spool.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
@@ -340,7 +340,7 @@ func TestTheFixtureNeverReplacesAnOperatorToken(t *testing.T) {
 // could be broken and look the same. The kept ones must be on disk, or the
 // hub answers the thumbnail with a 404.
 func TestSeedCarriesEveryAttachmentState(t *testing.T) {
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "spool.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
@@ -404,7 +404,7 @@ func TestSeedCarriesEveryAttachmentState(t *testing.T) {
 // only fleet shoots one card that looks the same whether the
 // list works or not.
 func TestSeedFillsTheChannelsPage(t *testing.T) {
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "spool.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
@@ -460,7 +460,7 @@ func TestSeedFillsTheChannelsPage(t *testing.T) {
 // whether the pick-list works or not, and one with no rooms shoots only the
 // empty state.
 func TestSeedFillsTheLoopsRooms(t *testing.T) {
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "spool.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
@@ -508,7 +508,7 @@ func TestSeedFillsTheLoopsRooms(t *testing.T) {
 // by two people, so the room's count and its list of who are both in a shot
 // (#535).
 func TestSeedPutsReactionsOnTheChannel(t *testing.T) {
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "spool.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
@@ -550,7 +550,7 @@ func TestSeedPutsReactionsOnTheChannel(t *testing.T) {
 // Activity's channel filter has a channel besides fleet to narrow
 // to, and the loop page a channel with no group to bind one to (#549).
 func TestSeedFillsAChannelBesidesFleet(t *testing.T) {
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "spool.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
@@ -602,7 +602,7 @@ func TestSeedFillsAChannelBesidesFleet(t *testing.T) {
 // The poll shots have an open poll in fleet and a closed one in
 // docs, the closed one with a voter who picked two options (#554).
 func TestSeedPutsAnOpenAndAClosedPoll(t *testing.T) {
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "spool.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
@@ -656,7 +656,7 @@ func TestSeedPutsAnOpenAndAClosedPoll(t *testing.T) {
 // reads them at start: a stored list it serves, not one the absent flag
 // replaces.
 func TestSeedStoresTheExtraEgressHosts(t *testing.T) {
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "spool.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
@@ -686,7 +686,7 @@ func TestSeedStoresTheExtraEgressHosts(t *testing.T) {
 // sign-in page; and with no user at all, the hub would create admin itself
 // with a random password no script can read.
 func TestSeedSignsInAdminAndHoldsRobinAtTheChange(t *testing.T) {
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "spool.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
@@ -750,7 +750,7 @@ func TestTheFixtureLeavesItsUserPassword(t *testing.T) {
 // reached a bot with no YES yet (#745): sam's for Slack, to the gardener's
 // app, still open when the shots run.
 func TestSeedLeavesSamWaitingForYESOnSlack(t *testing.T) {
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "spool.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
@@ -784,7 +784,7 @@ func TestSeedLeavesSamWaitingForYESOnSlack(t *testing.T) {
 // a channel that looks the same with linking broken, and one without a bare
 // domain cannot show that only http(s) becomes a link.
 func TestSeedPutsAddressesInTheChannel(t *testing.T) {
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "spool.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}

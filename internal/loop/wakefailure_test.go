@@ -2,13 +2,12 @@ package loop
 
 import (
 	"context"
-	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/enes-alatas/rulo/internal/bus"
 	"github.com/enes-alatas/rulo/internal/store"
-	"github.com/enes-alatas/rulo/internal/store/sqlite"
+	"github.com/enes-alatas/rulo/internal/store/sqlite/sqlitetest"
 )
 
 // A workstation down for a calm reason is not a failed wake (#1198): one
@@ -17,7 +16,7 @@ import (
 // over whatever the loop's last try recorded. Up again, the record shows
 // through.
 func TestOnlyAnAlarmingDownIsAFailedWake(t *testing.T) {
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -2,13 +2,12 @@ package httpapi
 
 import (
 	"context"
-	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/enes-alatas/rulo/internal/managementtoken"
 	"github.com/enes-alatas/rulo/internal/store"
-	"github.com/enes-alatas/rulo/internal/store/sqlite"
+	"github.com/enes-alatas/rulo/internal/store/sqlite/sqlitetest"
 )
 
 // A loop a management token creates is owned by the token's owner on each
@@ -18,7 +17,7 @@ import (
 // owner, the choice says so and why, naming no chat id (ADR-0067, #1912).
 func TestACreatedLoopsOwnerIsTheTokensOwnerWhereLinked(t *testing.T) {
 	ctx := context.Background()
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

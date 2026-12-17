@@ -16,7 +16,7 @@ import (
 // stamps it; Delete removes one, and an unknown name is ErrNotFound to Get,
 // SetSecret and Delete alike.
 func TestConnectionsRoundTrip(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +85,7 @@ func TestConnectionsRoundTrip(t *testing.T) {
 // deleted loop takes its attachments with it, and the connections only it
 // held.
 func TestConnectionAttachments(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -263,7 +263,7 @@ func TestLoopSecretDisplacesAnAttachedEnvVar(t *testing.T) {
 // for good by Share, deleted with its owner's attachment, and gone with its
 // owner loop even once detached from it.
 func TestPrivateConnections(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -426,7 +426,7 @@ func TestLoopSecretsBecomePrivate(t *testing.T) {
 // a loop's delete records each attachment ending and each connection it
 // takes; and the record outlives the connection and the loop.
 func TestConnectionEvents(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -582,7 +582,7 @@ func TestConnectionEventsStartFromWhatIsStored(t *testing.T) {
 // value held, or deleting a connection with no value, retires nothing.
 // RotatedAt is when the value was last replaced.
 func TestRetiredSecrets(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -637,7 +637,7 @@ func TestRetiredSecrets(t *testing.T) {
 }
 
 func TestRevokedConnections(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -741,7 +741,7 @@ func TestRevokedConnections(t *testing.T) {
 // it lands only on the value the check read, a new value or a revoke clears
 // it, and setting the value already held keeps it.
 func TestConnectionLastCheck(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

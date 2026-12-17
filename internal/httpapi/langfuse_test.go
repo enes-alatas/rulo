@@ -6,21 +6,20 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/enes-alatas/rulo/internal/loop"
 	"github.com/enes-alatas/rulo/internal/store"
-	"github.com/enes-alatas/rulo/internal/store/sqlite"
+	"github.com/enes-alatas/rulo/internal/store/sqlite/sqlitetest"
 )
 
 // A change hands the relay what was stored, and tells the redactor when a
 // key moved; a PUT that changes nothing does neither. A refused field
 // leaves the rest unwritten.
 func TestPutLangfuseHandsTheRelayItsSettings(t *testing.T) {
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +86,7 @@ func TestPutLangfuseHandsTheRelayItsSettings(t *testing.T) {
 // Settings the hub's Langfuse file set are the file's: a PUT is
 // refused, naming the file, and changes nothing (#1388).
 func TestPutLangfuseRefusesTheFilesSettings(t *testing.T) {
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

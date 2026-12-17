@@ -2,14 +2,13 @@ package loop
 
 import (
 	"context"
-	"path/filepath"
 	"strconv"
 	"testing"
 	"time"
 
 	"github.com/enes-alatas/rulo/internal/bus"
 	"github.com/enes-alatas/rulo/internal/store"
-	"github.com/enes-alatas/rulo/internal/store/sqlite"
+	"github.com/enes-alatas/rulo/internal/store/sqlite/sqlitetest"
 	"github.com/enes-alatas/rulo/internal/surface"
 )
 
@@ -40,7 +39,7 @@ func TestHealth(t *testing.T) {
 // refused login, leaves the problem open and tells the owner nothing:
 // they would read that the workstation is up again (#764).
 func TestOnlyAnUpWorkstationClearsItsProblem(t *testing.T) {
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +120,7 @@ func missedWakeHub(t *testing.T, st store.Store) (*Manager, *Actor, <-chan bus.I
 
 func openTestStore(t *testing.T) store.Store {
 	t.Helper()
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

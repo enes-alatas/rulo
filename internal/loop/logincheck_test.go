@@ -6,14 +6,13 @@ import (
 	"errors"
 	"io"
 	"log/slog"
-	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/enes-alatas/rulo/internal/claude"
 	"github.com/enes-alatas/rulo/internal/runtime"
 	"github.com/enes-alatas/rulo/internal/store"
-	"github.com/enes-alatas/rulo/internal/store/sqlite"
+	"github.com/enes-alatas/rulo/internal/store/sqlite/sqlitetest"
 )
 
 // checkingRuntime is a bare runtime whose login checks answer, in turn,
@@ -38,7 +37,7 @@ func (rt checkingRuntime) CheckLogin(ctx context.Context, _ string) (claude.Logi
 // at once, and a check started while another runs supersedes it, so the
 // older one's late answer is dropped whichever way it went (ADR-0044).
 func TestALoginCheckKeepsOnlyTheNewestOutcome(t *testing.T) {
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +162,7 @@ func waitSettled(t *testing.T, checker *LoginChecker) store.LoginCheckRecord {
 // leaves a pending record no run will finish, so once the check's bound has
 // passed it reads as one that did not finish, not as one still running.
 func TestALoginCheckLeftPendingReadsInconclusive(t *testing.T) {
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +192,7 @@ func TestALoginCheckLeftPendingReadsInconclusive(t *testing.T) {
 
 func openStore(t *testing.T) store.Store {
 	t.Helper()
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

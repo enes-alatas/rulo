@@ -3,7 +3,6 @@ package sqlite
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"reflect"
 	"slices"
 	"testing"
@@ -16,7 +15,7 @@ import (
 // a message's conversation kind and loop key survive Insert → List unchanged,
 // for both a per-loop kind and the group.
 func TestMessageConversationRoundTrip(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +62,7 @@ func TestMessageConversationRoundTrip(t *testing.T) {
 // and loop come back, newest first, with no bleed from the group or from
 // another loop's thread.
 func TestListConversation(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +97,7 @@ func TestListConversation(t *testing.T) {
 // TestListChannel pins a channel's timeline: its own messages newest first,
 // with no bleed from another channel or from a private thread (ADR-0038).
 func TestListChannel(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +140,7 @@ func TestListChannel(t *testing.T) {
 // resolvable (#79): a surface id belongs to one bot, and the bot that only
 // saw a message — never ingested it — still finds its own id for it.
 func TestMessageReferencesAreOwnedPerBot(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,7 +226,7 @@ func TestMessageReferencesAreOwnedPerBot(t *testing.T) {
 // answer at all — never wake a loop about a message it did not write — and
 // naming the author keeps it without losing the reply.
 func TestTextTargetIsScopedToItsAuthor(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -308,7 +307,7 @@ func TestTextTargetIsScopedToItsAuthor(t *testing.T) {
 // first, told and then reminded of while unresolved, SendFailureTellings
 // times in all, after which the loop has left them to the operator.
 func TestSendFailuresToTell(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -525,7 +524,7 @@ func TestSendFailuresToTell(t *testing.T) {
 // cannot leave a message reading as "told about a failure that is no longer
 // there" — the loop must not be told about a message that did arrive.
 func TestSendSuccessUnmarksItsFailure(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -564,7 +563,7 @@ func TestSendSuccessUnmarksItsFailure(t *testing.T) {
 // whose send_failed_at is zero, and by still counting a failure somebody has
 // dealt with.
 func TestUnresolvedSendFailures(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -656,7 +655,7 @@ func TestUnresolvedSendFailures(t *testing.T) {
 // them agree — tallying the list by loop and comparing it to the count for
 // each loop can.
 func TestUndeliveredAgreesWithTheCount(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -786,7 +785,7 @@ func TestUndeliveredAgreesWithTheCount(t *testing.T) {
 // nothing will ever name it to the loop again — a walk that stopped at the
 // nearest claim would leave it on the operator's list forever.
 func TestResolveResendsWalksTheChain(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -850,7 +849,7 @@ func TestResolveResendsWalksTheChain(t *testing.T) {
 // A dismissal walks the chain as a resend does, but names no resend:
 // nothing arrived (#1586).
 func TestResolveResendsDismissesTheChain(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -897,7 +896,7 @@ func TestResolveResendsDismissesTheChain(t *testing.T) {
 // A reply target learned after ingest is taken by the row once (#424). Two
 // pollers may both learn it, and only the first to adopt it delivers.
 func TestAdoptReplyTargetOnce(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -939,7 +938,7 @@ func TestAdoptReplyTargetOnce(t *testing.T) {
 // every app the same channel and ts for it, and the pair is unique. Other
 // messages carry no pair and are never caught by it.
 func TestSlackMessageIsKeyedByChannelAndTS(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -981,7 +980,7 @@ func TestSlackMessageIsKeyedByChannelAndTS(t *testing.T) {
 // an edit, and loses it on a deletion, as do the corrections that edited
 // it (ADR-0055).
 func TestACorrectionIsKeyedByItsEdit(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1037,7 +1036,7 @@ func TestACorrectionIsKeyedByItsEdit(t *testing.T) {
 // and the threads list each person once per kind, newest first, with the
 // owner_dm rows older than #703 as one thread that records nobody.
 func TestListPrivateThreads(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1100,7 +1099,7 @@ func TestListPrivateThreads(t *testing.T) {
 // A loop that drops a group message says nothing of the other loops it
 // reached, so each drop is recorded under its own loop, once (#1205).
 func TestAMessageIsDroppedPerLoopOnce(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -5,12 +5,11 @@ import (
 	"io"
 	"log/slog"
 	"net/http/httptest"
-	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/enes-alatas/rulo/internal/store"
-	"github.com/enes-alatas/rulo/internal/store/sqlite"
+	"github.com/enes-alatas/rulo/internal/store/sqlite/sqlitetest"
 )
 
 // deadlineChecker passes the check, and keeps the deadline it was given.
@@ -24,7 +23,7 @@ func (checker *deadlineChecker) CheckAccount(ctx context.Context) (string, strin
 // The account check has a deadline of its own, since boot's and a sign-in's
 // contexts have none: a CLI that stalls can't hold it open.
 func TestTheCloudAccountCheckHasATimeLimit(t *testing.T) {
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +53,7 @@ func (checker *heldChecker) CheckAccount(context.Context) (string, string) {
 // not finish over a sign-out's: once the sign-out returns, the last check
 // says there is no account (#970).
 func TestACheckBegunBeforeRemoveDoesNotOutliveIt(t *testing.T) {
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +85,7 @@ func TestACheckBegunBeforeRemoveDoesNotOutliveIt(t *testing.T) {
 // has no secret to paste again (#1230).
 func TestASignInAsAnotherAccountRevokesOnlyAKnownAccountsToken(t *testing.T) {
 	ctx := context.Background()
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

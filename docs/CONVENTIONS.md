@@ -382,6 +382,11 @@ the gate and the roles are the release plan the operator agreed on
   and stand-in Telegram or Slack (#182). Two kinds run in series and say why:
   a real-docker test is a row of `TestDockerRows`, since hubs on one image
   share the egress wall (ADR-0028), and a `t.Setenv` test.
+- A tier-1 test that needs a fresh store opens it with
+  `sqlitetest.Open(t.TempDir())`, a copy of a database migrated once per
+  test binary, not `sqlite.Open` on a new path, which runs every migration
+  again and is most of the race job's time (#1962). `sqlite.Open` stays for
+  a test about opening itself: the key, an upgrade, a reopen.
 - The web's tier 1 is pure logic (formatting, timeline entries, form gates,
   API type guards): logic worth testing moves into a module of its own, a DOM
   environment is opt-in per file only where a markup defect has bitten, and

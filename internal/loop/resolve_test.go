@@ -5,14 +5,13 @@ import (
 	"errors"
 	"io"
 	"log/slog"
-	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/enes-alatas/rulo/internal/bus"
 	"github.com/enes-alatas/rulo/internal/runtime"
 	"github.com/enes-alatas/rulo/internal/store"
-	"github.com/enes-alatas/rulo/internal/store/sqlite"
+	"github.com/enes-alatas/rulo/internal/store/sqlite/sqlitetest"
 )
 
 // resolvingRuntime answers ResolveModel from a table; nothing else of the
@@ -31,7 +30,7 @@ func (rt resolvingRuntime) ResolveModel(_ context.Context, model string) (string
 
 func newTestModels(t *testing.T, ids map[string]string) (*Models, store.Store) {
 	t.Helper()
-	db, err := sqlite.Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

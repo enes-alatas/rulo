@@ -16,7 +16,7 @@ import (
 // runtime/image/limits round-trip through Create, and Update cannot touch
 // them — immutability is enforced by omission from the UPDATE statement.
 func TestLoopWorkstationColumns(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func TestLoopWorkstationColumns(t *testing.T) {
 // workspace is the workstation's home, and leaves the host workspace behind
 // (#624). It is the one write that changes a loop's runtime.
 func TestLoopRehome(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func TestLoopRehome(t *testing.T) {
 // TestLoopRuntimeChecked pins the CHECK constraint: only bare|docker are
 // storable runtimes, so a caller bug cannot persist an unknown kind.
 func TestLoopRuntimeChecked(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func TestLoopRuntimeChecked(t *testing.T) {
 // token when the caller leaves it empty, the token resolves its loop, and an
 // unknown or empty bearer is ErrNotFound.
 func TestLoopHubMCPToken(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -268,7 +268,7 @@ func TestMigrateWithoutAllowlistedSender(t *testing.T) {
 // three, and Update — which the API calls with whatever a settings form
 // sent — cannot silently erase a rotation in progress.
 func TestLoopRotationState(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -318,7 +318,7 @@ func TestLoopRotationState(t *testing.T) {
 // rotation columns do: a settings form carries the row as it was read, which
 // may already be a wake behind the actor.
 func TestLoopPromptHash(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -358,7 +358,7 @@ func TestLoopPromptHash(t *testing.T) {
 // of the model clears it in the same statement, and a refusal of a model
 // already replaced is never written (#289).
 func TestLoopModelRefusal(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -410,7 +410,7 @@ func TestLoopModelRefusal(t *testing.T) {
 // pauser's prefix, a management token's, takes only a loop paused by one
 // (ADR-0067).
 func TestLoopPausedBy(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -491,7 +491,7 @@ func TestLoopPausedBy(t *testing.T) {
 // seen it whole, and the same doing again keeps the time it was first set
 // (#751).
 func TestLoopDoing(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -556,7 +556,7 @@ func TestLoopDoing(t *testing.T) {
 // and neither holds the other's value. Written as the interleaving that
 // actually happens: both read, then both write (#161).
 func TestTelegramColumnsSurviveAConcurrentWriter(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -650,7 +650,7 @@ func TestTelegramColumnsSurviveAConcurrentWriter(t *testing.T) {
 // A write to a loop that is gone says so, rather than succeeding at nothing
 // or failing as if the store broke: the API answers it 404 (#180).
 func TestWritesToAGoneLoopAreNotFound(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -678,7 +678,7 @@ func TestWritesToAGoneLoopAreNotFound(t *testing.T) {
 // still refuses a kind no Rulo runs: migration 0058 widened its CHECK in
 // place rather than dropping it.
 func TestLoopRuntimeCloud(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -713,7 +713,7 @@ func TestLoopRuntimeCloud(t *testing.T) {
 // A cloud loop's repos and environment round-trip, and an edit replaces
 // them whole (ADR-0061).
 func TestLoopCloudSetup(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -752,7 +752,7 @@ func TestLoopCloudSetup(t *testing.T) {
 // check stands only for the setup it ran on: an edit, a Rotate token or a
 // kill makes it stale (#1182).
 func TestLoopCloudCheck(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

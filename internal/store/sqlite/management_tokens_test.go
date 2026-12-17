@@ -133,7 +133,7 @@ func TestAManagementTokensUseIsWrittenOnceAMinute(t *testing.T) {
 // scopes reads back with none (ADR-0067).
 func TestAManagementTokenKeepsItsScopes(t *testing.T) {
 	ctx := context.Background()
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	db, err := openCopy(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
