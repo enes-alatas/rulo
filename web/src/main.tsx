@@ -14,6 +14,7 @@ import Channels from './pages/Channels'
 import Connections from './pages/Connections'
 import Settings from './pages/Settings'
 import Rules from './pages/Rules'
+import SignInApproval from './pages/SignInApproval'
 import './styles.css'
 
 const queryClient = new QueryClient({
@@ -30,6 +31,10 @@ const queryClient = new QueryClient({
 })
 
 const router = createBrowserRouter([
+  // An agent's sign-in lands here (#1947): a page of its own, outside the
+  // room's chrome, behind the same session gate, so a browser that isn't
+  // signed in signs in and comes back to the approval.
+  { path: '/oauth/authorize', element: <SignInApproval /> },
   {
     path: '/',
     element: <App />,
