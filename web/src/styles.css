@@ -7128,3 +7128,39 @@ button.orb:focus-visible:not([data-returned]) .orb-peek {
   background: var(--surface);
   font-family: inherit;
 }
+
+/* Settings' sign-in for agents (#1946): the switch as a cloud step line,
+   what it is for beneath, and the address to confirm before it goes on */
+.manage-signin {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+.manage-signin-what,
+.manage-signin-note {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+.manage-signin-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: var(--fs-body);
+  padding: 12px 14px;
+  background: var(--active-wash);
+  border: 1px solid var(--active-line);
+  border-radius: 10px;
+}
+.manage-signin-confirm p {
+  margin: 0;
+}
+.manage-signin-confirm code {
+  font-family: var(--mono);
+  overflow-wrap: anywhere;
+}
+.manage-signin-actions {
+  display: flex;
+  gap: 8px;
+}

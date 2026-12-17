@@ -14,6 +14,7 @@ import {
 } from '../managementTokens'
 import { Copyable } from './Copyable'
 import { useMinuteClock } from './PlanUsage'
+import { ManageSignInSwitch } from './ManageSignIn'
 
 const QUERY_KEY = ['management-tokens']
 
@@ -81,6 +82,8 @@ export function ManagementTokensSection() {
         operator token. What it can do is the scopes it is minted with, fixed for its life. Whatever its
         scopes, it can't manage users, read a message, or mint a token.
       </p>
+
+      <ManageSignInSwitch />
 
       {minted && (
         <MintedManagementToken name={minted.name} token={minted.token} onDone={() => setMinted(null)} />
