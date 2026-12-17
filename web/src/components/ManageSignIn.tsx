@@ -107,8 +107,10 @@ export function ManageSignInView({
                 Agents are sent to <code>{view.address}</code> for approval.{' '}
               </>
             )}
-            For an agent that connects only by signing in, with no place for a token. You approve each sign-in
-            here, choosing its scopes as you would at mint.
+            For an agent that connects only by signing in, with no place for a token.{' '}
+            {manage
+              ? 'You approve each sign-in here, choosing its scopes as you would at mint.'
+              : 'An admin approves each sign-in and chooses its scopes.'}
           </p>
         </div>
         {manage ? (
