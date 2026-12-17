@@ -109,6 +109,12 @@ func (server *Server) addCredentialsTools(mcpServer *mcp.Server, identity manage
 			"which bot is attached, by its public name, and never carries a token; no tool reads one back.",
 	}, server.setLoopBotTool(identity))
 	server.addSecretTools(mcpServer, identity)
+	mcp.AddTool(mcpServer, &mcp.Tool{
+		Name: "set_loop_team",
+		Description: "Move a docker loop into a team by the team's name, or out of its team with an empty " +
+			"team, as the control room does. In a team the loop is in the team's home channel and holds " +
+			"every connection the team holds; the answer names them. Refused for a bare or a cloud loop.",
+	}, server.setLoopTeamTool(identity))
 }
 
 func (server *Server) setLoopBotTool(identity managementtoken.Identity) func(context.Context, *mcp.CallToolRequest, setLoopBotIn) (*mcp.CallToolResult, setLoopBotOut, error) {

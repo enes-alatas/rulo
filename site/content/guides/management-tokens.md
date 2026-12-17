@@ -88,8 +88,13 @@ bearer. It offers a token only the tools its scopes open:
   `attach_connection` and `detach_connection` put any existing
   connection on a docker loop or a team, or take it off. A team that
   holds a bare or a cloud loop is refused, and so is a new value for a
-  secret one of them holds. None of them answers with a value. Mint `credentials` only for an agent you trust as
-  yourself.
+  secret one of them holds. None of them answers with a value.
+  `set_loop_team` moves a docker loop into a team by the team's name, or
+  out of its team. In a team the loop is in the team's home channel,
+  holds every connection the team holds, reaches its egress hosts and
+  runs on its Claude login if it has one, so this is a credentials tool;
+  it refuses a bare or a cloud loop too. Mint `credentials` only for an
+  agent you trust as yourself.
 
 A token minted before scopes keeps `list_loops`, `pause_loop` and
 `resume_loop`, and gains none that come later.

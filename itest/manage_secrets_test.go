@@ -13,7 +13,7 @@ import (
 )
 
 // credentialsTools are the tools a credentials token is offered.
-const credentialsTools = "attach_connection,create_secret,detach_connection,set_loop_bot,set_secret"
+const credentialsTools = "attach_connection,create_secret,detach_connection,set_loop_bot,set_loop_team,set_secret"
 
 // connectionActions is a connection's record as its actions, newest first,
 // and the record's raw JSON, which must carry no value.
