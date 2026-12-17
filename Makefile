@@ -213,9 +213,16 @@ test:
 	$(GO) test ./...
 
 # Tier 1 under the race detector, as CI's `race` job runs it (#1269). It
-# needs cgo, so a C compiler on the PATH; CI's runner has one.
+# needs cgo, so a C compiler on the PATH; CI's runner has one. Under -race
+# a package runs about 25 times slower, most of it in the pure-Go SQLite
+# every test database migrates through, so internal/httpapi and
+# internal/store/sqlite take 6 to 10 minutes on CI's runner and go test's
+# default 10m timeout failed a pull request on time alone (#1960). 30m
+# leaves three times the slowest run seen; a race or a failing test still
+# fails, and a hung test still ends.
+RACE_TIMEOUT ?= 30m
 race:
-	CGO_ENABLED=1 $(GO) test -race ./...
+	CGO_ENABLED=1 $(GO) test -race -timeout $(RACE_TIMEOUT) ./...
 
 vet:
 	$(GO) vet ./...

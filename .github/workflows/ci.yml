@@ -666,8 +666,8 @@ jobs:
 
   # Tier 1 under Go's race detector (#1269). The hub is goroutines around
   # shared state (actors, the scheduler, the router), and a data race there
-  # passes every other gate. Its own job, not a step of `checks`: it is
-  # about four minutes, and in parallel it adds no wall time.
+  # passes every other gate. Its own job, not a step of `checks`: it takes
+  # 7 to 10 minutes (#1960), and in parallel it adds little wall time.
   #
   # Pull requests only, for now. A push to main re-proves nothing (lever 4),
   # and it is kept out of the merge queue's call so it is informational
@@ -677,6 +677,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.unit == 'true' && github.event_name == 'pull_request' && !inputs.pr
     runs-on: ubuntu-26.04
+    # above make race's own 30m package timeout, so a hang ends there,
+    # with the stuck test named, before the runner's own limit
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
