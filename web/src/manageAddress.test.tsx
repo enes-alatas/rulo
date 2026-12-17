@@ -45,19 +45,19 @@ describe('ManageAddressView', () => {
   })
   it('says an agent that signs in needs only the address while sign-in is on, and a token otherwise', () => {
     expect(renderToStaticMarkup(<ManageAddressView addresses={both} signIn manage />)).toContain(
-      'An agent that signs in needs only this address. You approve it here when it does.',
+      'An agent that signs in needs only this address.<',
     )
     expect(renderToStaticMarkup(<ManageAddressView addresses={both} signIn={false} manage />)).toContain(
       'The agent also needs a token, minted below.',
     )
   })
-  it('tells a member who mints the token and approves a sign-in, and where the cloud listener is set up', () => {
+  it('tells a member who mints the token, and where the cloud listener is set up', () => {
     const html = renderToStaticMarkup(<ManageAddressView addresses={local} signIn={false} manage={false} />)
     expect(html).toContain('<code>http://127.0.0.1:8080/manage/mcp</code>')
     expect(html).toContain('An admin sets it up in Settings.')
     expect(html).toContain('The agent also needs a token, which an admin mints.')
     expect(renderToStaticMarkup(<ManageAddressView addresses={both} signIn manage={false} />)).toContain(
-      'An agent that signs in needs only this address, and an admin approves it.',
+      'An agent that signs in needs only this address.<',
     )
   })
 })

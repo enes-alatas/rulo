@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { api, type CloudSettings } from '../api'
 import { Copyable } from './Copyable'
+import { ManageSignInSwitch } from './ManageSignIn'
 import { useMay } from './Session'
 
 // Where the management MCP is served (ADR-0067).
@@ -35,13 +36,14 @@ export function ManageAddress() {
   )
 }
 
-// A member's Settings has no management tokens: the addresses alone, to
-// give an agent an admin then lets in.
+// A member's Settings has no management tokens: the addresses, to give an
+// agent an admin then lets in, and whether agents can sign in, to read.
 export function ManageAddressSection() {
   return (
     <section className="management-tokens">
       <h2 className="section-head">Management MCP</h2>
       <ManageAddress />
+      <ManageSignInSwitch />
     </section>
   )
 }
@@ -81,12 +83,11 @@ export function ManageAddressView({
         </p>
       )}
       <p className="manage-address-note">
-        {manage
-          ? signIn
-            ? 'An agent that signs in needs only this address. You approve it here when it does.'
-            : 'The agent also needs a token, minted below.'
-          : signIn
-            ? 'An agent that signs in needs only this address, and an admin approves it.'
+        {/* who approves a sign-in, the switch below says */}
+        {signIn
+          ? 'An agent that signs in needs only this address.'
+          : manage
+            ? 'The agent also needs a token, minted below.'
             : 'The agent also needs a token, which an admin mints.'}
       </p>
     </div>

@@ -57,6 +57,8 @@ describe('ManageSignInView', () => {
   it('gives a member where it stands and nothing to press', () => {
     const html = render({ view: on, manage: false })
     expect(html).toContain('>on<')
+    expect(html).toContain('An admin approves each sign-in and chooses its scopes.')
+    expect(html).not.toContain('You approve')
     expect(html).not.toContain('<button')
   })
 })
