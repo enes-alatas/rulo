@@ -171,6 +171,12 @@ control room's stream. At most four password hashes run at once,
 hub-wide, so sign-ins can't take every core, and one whose request is
 gone leaves the queue without hashing.
 
+No other site can frame the control room: every page and asset it serves
+carries `Content-Security-Policy: frame-ancestors 'none'` (ADR-0067,
+#1945), so a framed page can't lay one of its buttons, an agent's
+approval above all, under someone else's click. That is the whole
+policy; no other content-security directive is set.
+
 **Management tokens** (ADR-0067, #1402) are the tokens an operator's agent
 holds, at `/api/management-tokens`: an admin mints and lists them, and a
 token's owner or an admin revokes one.
