@@ -146,12 +146,12 @@ func TestSlackCatalog(t *testing.T) {
 	}
 }
 
-// A Slack loop's owner is its Slack owner only. On a hub with an allowed
-// Telegram sender every loop carries that sender as its Telegram owner,
-// and attaching a Slack app clears nothing, so a Slack loop with no Slack
-// owner must still read as having none: owner_dm refused as not configured,
-// and a prompt that says so rather than teaching Telegram's "message the
-// bot once".
+// A Slack loop reaches its owner on Slack only. The operator who links on
+// Telegram owns every loop with none, the Slack loop included, but has no
+// Slack link, so that loop can't reach them: owner_dm is refused with the
+// reason and the fix, nothing goes to their Telegram account instead
+// (ADR-0075), and the prompt doesn't teach Telegram's "message
+// the bot once".
 func TestSlackLoopIgnoresTheTelegramOwner(t *testing.T) {
 	t.Parallel()
 	slack := startFakeSlack(t)
@@ -167,14 +167,20 @@ func TestSlackLoopIgnoresTheTelegramOwner(t *testing.T) {
 
 	operator := user{ID: 5454, First: "Operator", Username: "operator"}
 	srv.allowOwner(tg, "tgbot", operator)
-	if got := srv.loop("terra").OwnerTGUserID; got != operator.ID {
-		t.Fatalf("the Slack loop's Telegram owner is %d, want the adopted %d: the row proves nothing", got, operator.ID)
+	if got := srv.loop("terra"); got.OwnerUser == "" || got.OwnerTGUserID != 0 {
+		t.Fatalf("the Slack loop's owner: user %q, Telegram %d; want the operator's user, reached on no Telegram account: the row proves nothing",
+			got.OwnerUser, got.OwnerTGUserID)
 	}
 
 	terra := mcpSession(t, srv, hubMCPToken(t, srv, "terra"))
 	res := callSend(t, terra, map[string]any{"destination": "owner_dm", "text": "anyone there?"})
-	if !res.IsError || !strings.Contains(resultText(res), "owner_not_configured") {
-		t.Fatalf("owner_dm from a Slack loop with no Slack owner: %s", resultText(res))
+	if !res.IsError || !strings.Contains(resultText(res), "owner_unreachable") || !strings.Contains(resultText(res), "no Slack account linked") {
+		t.Fatalf("owner_dm from a Slack loop whose owner has no Slack link: %s", resultText(res))
+	}
+	for _, sent := range tg.sentTo(operator.ID) {
+		if strings.Contains(sent.Text, "anyone there?") {
+			t.Fatalf("the Slack loop's owner_dm went to the owner's Telegram account: %q", sent.Text)
+		}
 	}
 
 	first := waitPrompt(t, srv, "terra", 0)

@@ -511,7 +511,7 @@ func (adapter *Adapter) turnedAway(loopRecord *store.Loop, event messageEvent, r
 // captureOwnerDM records the DM the owner wrote to the app in, which is
 // the one the app answers them in.
 func (adapter *Adapter) captureOwnerDM(ctx context.Context, loopRecord *store.Loop, channelID string) {
-	if err := adapter.store.Loops().SetSlackOwnerDM(ctx, loopRecord.ID, channelID, time.Now().UnixMilli()); err != nil {
+	if err := adapter.store.Loops().SetSlackOwnerDM(ctx, loopRecord.ID, loopRecord.OwnerSlackUserID, channelID, time.Now().UnixMilli()); err != nil {
 		adapter.log.Error("slack: owner dm capture", "loop", loopRecord.Name, "err", err)
 		return
 	}

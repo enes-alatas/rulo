@@ -13,6 +13,7 @@ import (
 	"math"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/enes-alatas/rulo/internal/store"
@@ -248,12 +249,38 @@ const loopReadCols = loopCols + `,
 	created_by, updated_by, doing, doing_at, hub_mcp_token_hash <> '', hub_mcp_token_hash,
 	cloud_allowlist_digest, cloud_allowlist_confirmed_at, cloud_check, cloud_script_digest, paused_by, COALESCE(team, ''),
 	background_running, background_ended, background_ended_by,
-	COALESCE((SELECT claude_login FROM teams WHERE teams.name=loops.team), '')`
+	COALESCE((SELECT claude_login FROM teams WHERE teams.name=loops.team), ''),
+	COALESCE(owner_user_id, ''), owner_dm_person,
+	` + ownerLinkCols
+
+// ownerLinkCols read the owner user's links, as they stand at this read
+// (ADR-0075): the Telegram one and its sender's status, then
+// the Slack one with its sender's status and workspace. resolveOwner
+// picks the loop's surface's.
+const ownerLinkCols = `COALESCE((SELECT person FROM user_links
+		WHERE user_id = loops.owner_user_id AND surface = 'telegram'), ''),
+	COALESCE((SELECT sender.status FROM user_links link JOIN tg_senders sender
+		ON sender.tg_user_id = CAST(substr(link.person, 4) AS INTEGER)
+		WHERE link.user_id = loops.owner_user_id AND link.surface = 'telegram'), ''),
+	COALESCE((SELECT person FROM user_links
+		WHERE user_id = loops.owner_user_id AND surface = 'slack'), ''),
+	COALESCE((SELECT sender.status FROM user_links link JOIN slack_senders sender
+		ON sender.slack_user_id = substr(link.person, 7)
+		WHERE link.user_id = loops.owner_user_id AND link.surface = 'slack'), ''),
+	COALESCE((SELECT sender.team_id FROM user_links link JOIN slack_senders sender
+		ON sender.slack_user_id = substr(link.person, 7)
+		WHERE link.user_id = loops.owner_user_id AND link.surface = 'slack'), '')`
+
+// ownerLinks is what ownerLinkCols read.
+type ownerLinks struct {
+	telegram, telegramStatus, slack, slackStatus, slackTeam string
+}
 
 // scanLoop reads a loops row, opening its sealed tokens.
 func (table loops) scanLoop(row interface{ Scan(...any) error }) (*store.Loop, error) {
 	var loopRecord store.Loop
-	var cloudRepos, cloudCheck string
+	var cloudRepos, cloudCheck, dmPerson string
+	var links ownerLinks
 	err := row.Scan(&loopRecord.ID, &loopRecord.Name, &loopRecord.Mission, &loopRecord.Model, &loopRecord.WorkspaceMode, &loopRecord.WorkspacePath,
 		&loopRecord.RepoPath, &loopRecord.WorktreePath, &loopRecord.Branch, &loopRecord.TickIntervalSec, &loopRecord.MinWakeSec,
 		&loopRecord.MaxWakeSec, &loopRecord.IdleTimeoutSec, &loopRecord.Pacing, &loopRecord.Effort, &loopRecord.Subagents, &loopRecord.DailyCapUSD, &loopRecord.ClaudeLogin,
@@ -268,7 +295,9 @@ func (table loops) scanLoop(row interface{ Scan(...any) error }) (*store.Loop, e
 		&loopRecord.OwnerSlackUserID, &loopRecord.OwnerSlackDMChannel,
 		&loopRecord.CreatedBy, &loopRecord.UpdatedBy, &loopRecord.Doing, &loopRecord.DoingAt, &loopRecord.HasHubToken, &loopRecord.HubTokenHash,
 		&loopRecord.CloudAllowlistDigest, &loopRecord.CloudAllowlistConfirmedAt, &cloudCheck, &loopRecord.CloudScriptDigest, &loopRecord.PausedBy, &loopRecord.Team,
-		&loopRecord.BackgroundRunning, &loopRecord.BackgroundEnded, &loopRecord.BackgroundEndedBy, &loopRecord.TeamClaudeLogin)
+		&loopRecord.BackgroundRunning, &loopRecord.BackgroundEnded, &loopRecord.BackgroundEndedBy, &loopRecord.TeamClaudeLogin,
+		&loopRecord.OwnerUserID, &dmPerson,
+		&links.telegram, &links.telegramStatus, &links.slack, &links.slackStatus, &links.slackTeam)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, store.ErrNotFound
 	}
@@ -289,7 +318,57 @@ func (table loops) scanLoop(row interface{ Scan(...any) error }) (*store.Loop, e
 			return nil, err
 		}
 	}
+	resolveOwner(&loopRecord, links, dmPerson)
 	return &loopRecord, nil
+}
+
+// resolveOwner fills in the person owner_dm reaches (ADR-0075). An owner
+// user is reached through their link on the loop's surface, Telegram for
+// a loop with none, while its sender is allowed and, on Slack, in the
+// loop's workspace; otherwise OwnerReach says why. A link whose sender an
+// admin deleted reads as no link, since linking again is what brings the
+// person back. An unclaimed owner is the account the row holds. A chat
+// cached with another person than the one this resolves to reads as none,
+// so a new owner, a relink or a move never sends to the last person's
+// chat.
+func resolveOwner(loopRecord *store.Loop, links ownerLinks, dmPerson string) {
+	if loopRecord.OwnerUserID != "" {
+		// the row holds no account while a user owns the loop
+		loopRecord.OwnerTGUserID, loopRecord.OwnerSlackUserID = 0, ""
+		if loopRecord.Surface() == store.SurfaceSlack {
+			slackUserID, linked := strings.CutPrefix(links.slack, "slack:")
+			switch {
+			case !linked || links.slackStatus == "":
+				loopRecord.OwnerReach = store.OwnerNoLink
+			case links.slackStatus != store.SenderAllowed:
+				loopRecord.OwnerReach = store.OwnerBlocked
+			case loopRecord.SlackTeamID != "" && links.slackTeam != loopRecord.SlackTeamID:
+				loopRecord.OwnerReach = store.OwnerOtherWorkspace
+			default:
+				loopRecord.OwnerSlackUserID = slackUserID
+			}
+		} else {
+			tgUserID, linked := strings.CutPrefix(links.telegram, "tg:")
+			switch {
+			case !linked || links.telegramStatus == "":
+				loopRecord.OwnerReach = store.OwnerNoLink
+			case links.telegramStatus != store.SenderAllowed:
+				loopRecord.OwnerReach = store.OwnerBlocked
+			default:
+				loopRecord.OwnerTGUserID, _ = strconv.ParseInt(tgUserID, 10, 64)
+			}
+		}
+	}
+	person := ""
+	switch {
+	case loopRecord.Surface() == store.SurfaceSlack && loopRecord.OwnerSlackUserID != "":
+		person = store.SlackPerson(loopRecord.OwnerSlackUserID)
+	case loopRecord.Surface() != store.SurfaceSlack && loopRecord.OwnerTGUserID != 0:
+		person = store.TGPerson(loopRecord.OwnerTGUserID)
+	}
+	if person == "" || person != dmPerson {
+		loopRecord.OwnerDMChatID, loopRecord.OwnerSlackDMChannel = 0, ""
+	}
 }
 
 func (table loops) Create(ctx context.Context, loopRecord *store.Loop) error {
@@ -345,7 +424,35 @@ func (table loops) Create(ctx context.Context, loopRecord *store.Loop) error {
 	if err := moveTeamChannels(ctx, tx, loopRecord.ID, "", loopRecord.Team, loopRecord.CreatedAt); err != nil {
 		return err
 	}
+	if err := createOwner(ctx, tx, loopRecord); err != nil {
+		return err
+	}
 	return tx.Commit()
+}
+
+// createOwner writes what the loop's columns don't: its owner user, the
+// person a chat it comes with was captured with, and, for an owning
+// account linked to a user, that user instead (claimLinked).
+func createOwner(ctx context.Context, tx *sql.Tx, loopRecord *store.Loop) error {
+	dmPerson := ""
+	switch {
+	case loopRecord.OwnerSlackDMChannel != "":
+		dmPerson = store.SlackPerson(loopRecord.OwnerSlackUserID)
+	case loopRecord.OwnerDMChatID != 0:
+		dmPerson = store.TGPerson(loopRecord.OwnerTGUserID)
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE loops SET owner_user_id=NULLIF(?, ''), owner_dm_person=? WHERE id=?`,
+		loopRecord.OwnerUserID, dmPerson, loopRecord.ID); err != nil {
+		if strings.Contains(err.Error(), "FOREIGN KEY") {
+			return store.ErrNotFound // no user by that id
+		}
+		return err
+	}
+	if loopRecord.OwnerUserID != "" {
+		_, err := tx.ExecContext(ctx, `UPDATE loops SET owner_tg_user_id=0, owner_slack_user_id='' WHERE id=?`, loopRecord.ID)
+		return err
+	}
+	return claimLinked(ctx, tx)
 }
 
 // Edit writes the named fields in one statement and reads the row back, so
@@ -626,10 +733,13 @@ func (table loops) SetPromptHash(ctx context.Context, id, hash string) error {
 	return err
 }
 
-func (table loops) SetOwner(ctx context.Context, id string, tgUserID, dmChatID, updatedAt int64) error {
+func (table loops) SetOwnerUser(ctx context.Context, id, userID string, updatedAt int64) error {
 	res, err := table.db.ExecContext(ctx,
-		`UPDATE loops SET owner_tg_user_id=?, owner_dm_chat_id=?, updated_at=? WHERE id=?`,
-		tgUserID, dmChatID, updatedAt, id)
+		`UPDATE loops SET owner_user_id=NULLIF(?, ''), owner_tg_user_id=0, owner_slack_user_id='', updated_at=? WHERE id=?`,
+		userID, updatedAt, id)
+	if err != nil && strings.Contains(err.Error(), "FOREIGN KEY") {
+		return store.ErrNotFound // no user by that id
+	}
 	if err != nil {
 		return err
 	}
@@ -637,36 +747,68 @@ func (table loops) SetOwner(ctx context.Context, id string, tgUserID, dmChatID, 
 		return store.ErrNotFound
 	}
 	return nil
+}
+
+func (table loops) DropClaims(ctx context.Context, person string, updatedAt int64) error {
+	var err error
+	if slackUserID, ok := strings.CutPrefix(person, "slack:"); ok {
+		_, err = table.db.ExecContext(ctx, `UPDATE loops SET owner_slack_user_id='', owner_slack_dm_channel='', updated_at=?
+			WHERE owner_slack_user_id=? AND owner_user_id IS NULL`, updatedAt, slackUserID)
+	} else if tgUserID, ok := strings.CutPrefix(person, "tg:"); ok {
+		_, err = table.db.ExecContext(ctx, `UPDATE loops SET owner_tg_user_id=0, owner_dm_chat_id=0, updated_at=?
+			WHERE owner_tg_user_id=? AND owner_user_id IS NULL`, updatedAt, tgUserID)
+	}
+	return err
 }
 
 func (table loops) AdoptOwner(ctx context.Context, tgUserID, updatedAt int64) error {
-	_, err := table.db.ExecContext(ctx, `UPDATE loops SET owner_tg_user_id=?, owner_dm_chat_id=0, updated_at=?
-		WHERE owner_tg_user_id=0 AND status<>?`, tgUserID, updatedAt, store.StatusArchived)
-	return err
-}
-
-func (table loops) SetOwnerDMChat(ctx context.Context, id string, chatID, updatedAt int64) error {
-	_, err := table.db.ExecContext(ctx,
-		`UPDATE loops SET owner_dm_chat_id=?, updated_at=? WHERE id=?`, chatID, updatedAt, id)
-	return err
-}
-
-func (table loops) SetSlackOwner(ctx context.Context, id, userID, dmChannel string, updatedAt int64) error {
-	res, err := table.db.ExecContext(ctx,
-		`UPDATE loops SET owner_slack_user_id=?, owner_slack_dm_channel=?, updated_at=? WHERE id=?`,
-		userID, dmChannel, updatedAt, id)
+	tx, err := table.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
-	if affected, _ := res.RowsAffected(); affected == 0 {
-		return store.ErrNotFound
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `UPDATE loops SET owner_tg_user_id=?, owner_dm_chat_id=0, updated_at=?
+		WHERE owner_tg_user_id=0 AND owner_user_id IS NULL AND status<>?`, tgUserID, updatedAt, store.StatusArchived); err != nil {
+		return err
 	}
-	return nil
+	if err := claimLinked(ctx, tx); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
-func (table loops) SetSlackOwnerDM(ctx context.Context, id, dmChannel string, updatedAt int64) error {
+// claimLinked hands every loop an account linked to a user owns unclaimed
+// to that user (ADR-0075): an unclaimed owner is an account
+// linked to nobody, so whatever writes an account, or links one, runs it
+// before it commits.
+func claimLinked(ctx context.Context, tx *sql.Tx) error {
+	_, err := tx.ExecContext(ctx, `UPDATE loops SET
+			owner_user_id = (SELECT user_id FROM user_links WHERE person = 'tg:' || loops.owner_tg_user_id),
+			owner_tg_user_id = 0
+		WHERE owner_tg_user_id <> 0
+			AND EXISTS (SELECT 1 FROM user_links WHERE person = 'tg:' || loops.owner_tg_user_id)`)
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE loops SET
+			owner_user_id = (SELECT user_id FROM user_links WHERE person = 'slack:' || loops.owner_slack_user_id),
+			owner_slack_user_id = ''
+		WHERE owner_slack_user_id <> ''
+			AND EXISTS (SELECT 1 FROM user_links WHERE person = 'slack:' || loops.owner_slack_user_id)`)
+	return err
+}
+
+func (table loops) SetOwnerDMChat(ctx context.Context, id string, tgUserID, chatID, updatedAt int64) error {
 	_, err := table.db.ExecContext(ctx,
-		`UPDATE loops SET owner_slack_dm_channel=?, updated_at=? WHERE id=?`, dmChannel, updatedAt, id)
+		`UPDATE loops SET owner_dm_chat_id=?, owner_dm_person=?, updated_at=? WHERE id=?`,
+		chatID, store.TGPerson(tgUserID), updatedAt, id)
+	return err
+}
+
+func (table loops) SetSlackOwnerDM(ctx context.Context, id, slackUserID, dmChannel string, updatedAt int64) error {
+	_, err := table.db.ExecContext(ctx,
+		`UPDATE loops SET owner_slack_dm_channel=?, owner_dm_person=?, updated_at=? WHERE id=?`,
+		dmChannel, store.SlackPerson(slackUserID), updatedAt, id)
 	return err
 }
 

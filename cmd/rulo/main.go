@@ -376,6 +376,7 @@ func main() {
 		log.Error("data dir", "err", err)
 		os.Exit(1)
 	}
+	logUnclaimedOwners(context.Background(), db, log)
 
 	// A hub with no users yet, a fresh one or the first start of one from
 	// before users existed, gets owner admin (ADR-0048). Its one-time
@@ -1510,5 +1511,27 @@ func relaySettings(langfuse store.Langfuse) docker.RelaySettings {
 		Upstream:      langfuse.RelayUpstream,
 		ReadAddress:   langfuse.ReadAddress,
 		Authorization: loop.LangfuseAuthorization(langfuse.IngestKey),
+	}
+}
+
+// logUnclaimedOwners says at each start how many loops hold an unclaimed
+// owner, an account linked to no user, until none does: each claim ends at
+// 1.1, leaving its loop with no owner (ADR-0075).
+func logUnclaimedOwners(ctx context.Context, db *sqlite.DB, log *slog.Logger) {
+	loops, err := db.Loops().List(ctx)
+	if err != nil {
+		log.Error("unclaimed owners", "err", err)
+		return
+	}
+	unclaimed := 0
+	for _, loopRecord := range loops {
+		if loopRecord.Status != store.StatusArchived && loopRecord.OwnerUnclaimed() {
+			unclaimed++
+		}
+	}
+	if unclaimed > 0 {
+		log.Warn("loops are owned by a chat account that belongs to no user; the claim ends at 1.1, leaving each with no owner: "+
+			"the account's person links it in Settings → Account, or an admin names an owner",
+			"loops", unclaimed)
 	}
 }

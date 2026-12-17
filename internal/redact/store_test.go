@@ -357,7 +357,7 @@ func TestEveryStoreWriteIsClassified(t *testing.T) {
 			"Create": false, "Edit": false,
 			"Delete": false, "Get": false, "GetByHubMCPToken": false,
 			"GetByName": false, "List": false,
-			"SetOwner": false, "AdoptOwner": false, "SetOwnerDMChat": false, "SetPromptHash": false,
+			"SetOwnerUser": false, "DropClaims": false, "AdoptOwner": false, "SetOwnerDMChat": false, "SetPromptHash": false,
 			"SetRuntime": false, "SetWorkstationOff": false,
 			// counts, and a store.BackgroundEnded* value, never text
 			"SetBackground": false,
@@ -372,7 +372,7 @@ func TestEveryStoreWriteIsClassified(t *testing.T) {
 			"Rehome": false,
 			// Slack ids and a timestamp, the counterparts of the two
 			// Telegram setters above.
-			"SetSlackOwner": false, "SetSlackOwnerDM": false,
+			"SetSlackOwnerDM": false,
 		},
 		"TurnStore": {
 			"Create": true, "Finish": true,

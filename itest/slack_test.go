@@ -671,9 +671,9 @@ type slackOwnerView struct {
 	OwnerUsername    string `json:"owner_username"`
 }
 
-// A Slack loop's owner is an allowed Slack sender in its workspace, named
-// as the user linked to them, and a sender who stops being allowed stops
-// owning it (#230, #775).
+// A Slack loop's owner is named as a user whose link is an allowed Slack
+// sender in its workspace, and a sender who stops being allowed stops
+// being reached for them (#230, #775, ADR-0075).
 func TestSlackSendersAndOwner(t *testing.T) {
 	t.Parallel()
 	slack := startFakeSlack(t)
@@ -724,10 +724,8 @@ func TestSlackSendersAndOwner(t *testing.T) {
 	}
 
 	srv.mustJSON("POST", "/api/slack/senders/U0ALICE/block", nil, nil)
-	var disowned slackOwnerView
-	srv.mustJSON("GET", "/api/loops/terra", nil, &disowned)
-	if disowned.OwnerSlackUserID != "" {
-		t.Errorf("a blocked sender still owns the loop: %+v", disowned)
+	if blocked := srv.loop("terra"); blocked.OwnerSlackUserID != "" || blocked.OwnerUser != "alice" {
+		t.Errorf("after alice's sender was blocked: reaching %q, user %q; want alice, unreachable", blocked.OwnerSlackUserID, blocked.OwnerUser)
 	}
 
 	srv.mustJSON("DELETE", "/api/slack/senders/U0ALICE", nil, nil)
@@ -741,9 +739,10 @@ func TestSlackSendersAndOwner(t *testing.T) {
 	}
 }
 
-// A detached loop keeps its Slack owner for a re-attach in the same
-// workspace, and loses them to an app from another: that app's bot could
-// never reach them, and the owner endpoint refuses the pairing outright.
+// A loop's owner is a user, so detaching and re-attaching keeps them, and
+// in the same workspace the loop reaches their Slack account again. An app
+// from another workspace leaves them the owner but unreachable there: that
+// app's bot could never reach them (ADR-0075).
 func TestSlackOwnerFollowsTheWorkspace(t *testing.T) {
 	t.Parallel()
 	slack := startFakeSlack(t)
@@ -759,22 +758,20 @@ func TestSlackOwnerFollowsTheWorkspace(t *testing.T) {
 	srv = startServerArgs(t, dataDir, "--runtime", "bare", "--slack-api-base", slack.srv.URL)
 	srv.mustJSON("PUT", "/api/loops/terra/owner", map[string]any{"user": "alice"}, nil)
 
-	ownerAfter := func(pair map[string]any) string {
+	ownerAfter := func(pair map[string]any) loopView {
 		t.Helper()
 		srv.mustJSON("PATCH", "/api/loops/terra", pair, nil)
-		var view slackOwnerView
-		srv.mustJSON("GET", "/api/loops/terra", nil, &view)
-		return view.OwnerSlackUserID
+		return srv.loop("terra")
 	}
-	if got := ownerAfter(slackPair("", "")); got != "U0ALICE" {
-		t.Fatalf("detaching dropped the owner: %q", got)
+	if got := ownerAfter(slackPair("", "")); got.OwnerUser != "alice" {
+		t.Fatalf("detaching dropped the owner: %q", got.OwnerUser)
 	}
-	if got := ownerAfter(slackPair(slackAppToken, slackBotToken)); got != "U0ALICE" {
-		t.Fatalf("re-attaching in the same workspace dropped the owner: %q", got)
+	if got := ownerAfter(slackPair(slackAppToken, slackBotToken)); got.OwnerUser != "alice" || got.OwnerSlackUserID != "U0ALICE" {
+		t.Fatalf("re-attaching in the same workspace: user %q, reaching %q; want alice at U0ALICE", got.OwnerUser, got.OwnerSlackUserID)
 	}
 	ownerAfter(slackPair("", ""))
-	if got := ownerAfter(slackPair(slackOtherAppToken, slackOtherBotToken)); got != "" {
-		t.Fatalf("an app from another workspace kept owner %q", got)
+	if got := ownerAfter(slackPair(slackOtherAppToken, slackOtherBotToken)); got.OwnerUser != "alice" || got.OwnerSlackUserID != "" || got.OwnerDMReady {
+		t.Fatalf("an app from another workspace: user %q, reaching %q, ready %v; want alice, unreachable", got.OwnerUser, got.OwnerSlackUserID, got.OwnerDMReady)
 	}
 }
 

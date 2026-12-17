@@ -1307,7 +1307,7 @@ func (br *Bridge) maybeCaptureOwnerDM(ctx context.Context, bot *poller, message 
 	if loopRecord.OwnerDMChatID == message.Chat.ID {
 		return
 	}
-	if err := br.store.Loops().SetOwnerDMChat(ctx, loopRecord.ID, message.Chat.ID, time.Now().UnixMilli()); err != nil {
+	if err := br.store.Loops().SetOwnerDMChat(ctx, loopRecord.ID, message.From.ID, message.Chat.ID, time.Now().UnixMilli()); err != nil {
 		br.log.Error("owner dm capture", "loop", loopRecord.Name, "err", err)
 		return
 	}
