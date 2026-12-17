@@ -109,14 +109,14 @@ func (server *Server) manageMCPHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		if !ok {
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			server.manageUnauthorized(w, r)
 			return
 		}
 		// per request, so the routes can be built before the store is set
 		checker := managementtoken.Checker{Tokens: server.Store.ManagementTokens()}
 		identity, err := checker.Verify(r.Context(), token)
 		if errors.Is(err, managementtoken.ErrRefused) {
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			server.manageUnauthorized(w, r)
 			return
 		}
 		if err != nil {
@@ -126,6 +126,16 @@ func (server *Server) manageMCPHandler() http.Handler {
 		}
 		inner.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), manageIdentityKey{}, identity)))
 	})
+}
+
+// manageUnauthorized answers a request the management MCP doesn't take:
+// 401, alike whatever it was, naming where to sign in while agent sign-in
+// is on (ADR-0067).
+func (server *Server) manageUnauthorized(w http.ResponseWriter, r *http.Request) {
+	if challenge := server.manageChallenge(r); challenge != "" {
+		w.Header().Set("WWW-Authenticate", challenge)
+	}
+	http.Error(w, "unauthorized", http.StatusUnauthorized)
 }
 
 // addFirstTools adds the three tools a token minted before scopes keeps,

@@ -16,10 +16,11 @@ import (
 // The cloud listener (ADR-0056) is how a loop in a Claude Code cloud
 // session reaches the hub: over the internet, through the tunnel or proxy
 // the operator puts in front of it. It serves /mcp for cloud loops' tokens,
-// the management MCP for management tokens (ADR-0067), the address check,
-// and the hooks' routes when the hub takes hook posts (ADR-0059,
-// ADR-0073), and nothing else. Any host on the internet can reach its parser, so every
-// bound below applies before a token is read.
+// the management MCP for management tokens (ADR-0067) and, while an admin
+// has agent sign-in on, its two sign-in documents, the address check, and
+// the hooks' routes when the hub takes hook posts (ADR-0059, ADR-0073),
+// and nothing else. Any host on the internet can reach its parser, so
+// every bound below applies before a token is read.
 
 // Bounds on a cloud listener request, all applied before authentication.
 const (
@@ -56,7 +57,8 @@ func CloudHTTPServer(handler http.Handler) *http.Server {
 
 // CloudHandler serves the cloud listener: the loop listener's /mcp for a
 // cloud loop's token alone, the management MCP for a management token
-// alone, the address check, and the hooks' routes while CloudHooks is set.
+// alone and its sign-in documents while agent sign-in is on, the address
+// check, and the hooks' routes while CloudHooks is set.
 // Every response goes through redacted, the hub's
 // response redactor, which rewrites JSON and event-stream bodies, but one:
 // the SessionStart answer, the connections and the prompt as text/plain,
@@ -131,6 +133,14 @@ var cloudRoutes = []cloudRoute{
 	}},
 	{path: manageMCPPath, method: http.MethodPost, serve: func(_ *Server, routed cloudRouted, exchange cloudExchange) {
 		routed.manage.ServeHTTP(exchange.w, exchange.r)
+	}},
+	// where an agent that signs in starts, while an admin has agent
+	// sign-in on (ADR-0067); 404 otherwise
+	{path: protectedResourcePath, method: http.MethodGet, serve: func(server *Server, _ cloudRouted, exchange cloudExchange) {
+		server.handleManageMetadata(exchange.w, exchange.r)
+	}},
+	{path: authServerMetadataPath, method: http.MethodGet, serve: func(server *Server, _ cloudRouted, exchange cloudExchange) {
+		server.handleManageMetadata(exchange.w, exchange.r)
 	}},
 	{path: cloudHooksPath, method: http.MethodPost, probed: true, serve: func(server *Server, _ cloudRouted, exchange cloudExchange) {
 		server.handleCloudHook(exchange.w, exchange.unredacted, exchange.r)
