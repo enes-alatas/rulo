@@ -2816,8 +2816,12 @@ func (server *Server) apiFallback(mux *http.ServeMux) http.HandlerFunc {
 	}
 }
 
-// handleUI serves the embedded SPA with an index.html fallback.
+// handleUI serves the embedded SPA with an index.html fallback. No other
+// site may frame any of it, so a framed page can't lay a control-room
+// button, an agent's approval above all, under someone else's click
+// (ADR-0067).
 func (server *Server) handleUI(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Security-Policy", "frame-ancestors 'none'")
 	path := strings.TrimPrefix(r.URL.Path, "/")
 	if path == "" {
 		path = "index.html"

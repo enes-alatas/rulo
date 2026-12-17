@@ -445,7 +445,10 @@ func TestSessionRoutesRefuseTheWrongMethod(t *testing.T) {
 func shipped(t *testing.T) http.Handler {
 	t.Helper()
 	server := &Server{OperatorToken: testToken, ListenAddr: "127.0.0.1:8080", Users: testUsers(t),
-		WebFS: fstest.MapFS{"index.html": {Data: []byte("<!doctype html>")}}}
+		WebFS: fstest.MapFS{
+			"index.html":    {Data: []byte("<!doctype html>")},
+			"assets/app.js": {Data: []byte("console.log(1)")},
+		}}
 	return server.Handler()
 }
 
@@ -487,6 +490,21 @@ func TestAPIRefusalsAreNeverTheUI(t *testing.T) {
 	shipped(t).ServeHTTP(rec, httptest.NewRequest("GET", "http://127.0.0.1:8080/loops/greeter", nil))
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "<!doctype html>") {
 		t.Errorf("GET /loops/greeter = %d %q, want the control room", rec.Code, rec.Body)
+	}
+}
+
+// No other site can frame the control room (ADR-0067): every page it
+// serves, a route the SPA owns, the root and an asset alike, says so.
+func TestNoSiteCanFrameTheControlRoom(t *testing.T) {
+	for _, path := range []string{"/", "/loops/greeter", "/settings", "/assets/app.js"} {
+		rec := httptest.NewRecorder()
+		shipped(t).ServeHTTP(rec, httptest.NewRequest("GET", "http://127.0.0.1:8080"+path, nil))
+		if rec.Code != http.StatusOK {
+			t.Errorf("GET %s = %d, want 200", path, rec.Code)
+		}
+		if policy := rec.Header().Get("Content-Security-Policy"); policy != "frame-ancestors 'none'" {
+			t.Errorf("GET %s: Content-Security-Policy %q, want frame-ancestors 'none'", path, policy)
+		}
 	}
 }
 
