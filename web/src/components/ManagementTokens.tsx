@@ -225,6 +225,11 @@ export function ManagementTokenList({
               {managementTokenEnd(token, now)}
             </span>
           </span>
+          {token.signin && (
+            <span className="management-token-signin">
+              given by sign-in to {token.signin.agent}, sent to <code>{token.signin.redirect_host}</code>
+            </span>
+          )}
           <button className="btn sm danger" disabled={busy} onClick={() => onRevoke(token)}>
             Revoke
           </button>
