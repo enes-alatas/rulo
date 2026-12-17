@@ -287,8 +287,8 @@ loop listener.
   and none of its connections clashes with one the loop holds. In the
   team the loop holds every connection the team holds, which the answer
   names, reaches the team's egress hosts, runs on the team's Claude login
-  when it has one, and is in the team's home channel; out of it, it loses
-  all four. It refuses a bare or a cloud loop, which the move would give
+  when the team names one and the loop names none, and is in the team's
+  home channel; out of it, it loses all four. It refuses a bare or a cloud loop, which the move would give
   them.
 - A pause, a resume, a created loop and an edit are on the loop's change
   record under the token's name and id, an edit naming the fields it

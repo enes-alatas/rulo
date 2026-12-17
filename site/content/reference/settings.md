@@ -106,8 +106,8 @@ The hub checks the address every five minutes and the login each time it starts.
 
 Tokens for an agent of your own to look after the hub through Rulo's management MCP, in place of the operator token, which is the hub's master key.
 
-- **What a token can do:** list the loops, pause one, and resume one an agent paused.
-- **What it can't:** edit a mission or any setting, read a message, or mint a token.
+- **What a token can do:** what its scopes open, fixed at mint. `read` lists the loops, teams and connections; `run` pauses a loop and resumes one an agent paused; `configure` makes and edits docker loops and makes teams; `credentials` gives docker loops bots, secrets, connections and teams.
+- **What it can't:** touch a bare or a cloud loop beyond reading, pausing and resuming it, read a message or a secret, change users or the hub's settings, or mint a token.
 - **Lifetime:** ends in 90 days, or never.
 
 [Management tokens](../../guides/management-tokens/) shows how to point an agent at the hub.

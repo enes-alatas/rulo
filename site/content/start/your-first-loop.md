@@ -24,7 +24,7 @@ weight: 3
   ![The Connections page, listing the env variables and MCP servers by kind](/shots/connections.png)
 
 - **Traces, if you want them.** With [Langfuse beside the hub](../../guides/langfuse/), contained and bare loops export each turn's spend, tokens, timings and tool mix, never its content. Langfuse is optional and off by default.
-- **Your own agent can look after the hub.** A *management token*, minted in **Settings**, lets an agent of yours, such as Claude Code in a terminal, list, pause and resume loops over the management MCP. It cannot do anything else. An agent resumes only a loop an agent paused. [Management tokens](../../guides/management-tokens/) has the setup.
+- **Your own agent can look after the hub.** A *management token*, minted in **Settings**, lets an agent of yours, such as Claude Code in a terminal, look after the hub over the management MCP, within the scopes you mint it with: from listing and pausing loops to making docker loops and giving them secrets. It never reads a secret back, and never touches users, tokens or bare loops beyond reading, pausing and resuming them. [Management tokens](../../guides/management-tokens/) has the setup.
 
 ## Where loops run
 
