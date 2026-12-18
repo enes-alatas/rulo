@@ -3,12 +3,9 @@
 package itest
 
 import (
-	"database/sql"
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/enes-alatas/rulo/internal/datadir"
 )
 
 // A poll whose close time passed while the hub was down closes as the hub
@@ -26,7 +23,7 @@ func TestAPollDueWhileTheHubWasDownClosesAtStartup(t *testing.T) {
 	messageID := s.activityWith(question)[0].ID
 	s.stop()
 
-	db, err := sql.Open("sqlite", "file:"+datadir.DBPath(dataDir)+"?_pragma=busy_timeout(5000)")
+	db, err := openHubDB(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}

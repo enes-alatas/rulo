@@ -5,7 +5,6 @@ package itest
 import (
 	"crypto/aes"
 	"crypto/cipher"
-	"database/sql"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -16,8 +15,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/enes-alatas/rulo/internal/datadir"
 )
 
 // signInSwitch is the agent sign-in switch as Settings reads it.
@@ -94,7 +91,7 @@ func manageChallengeOf(t *testing.T, listener string) string {
 // does, and fails on a row that isn't sealed.
 func signInKey(t *testing.T, dataDir string) string {
 	t.Helper()
-	db, err := sql.Open("sqlite", "file:"+datadir.DBPath(dataDir))
+	db, err := openHubDB(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}

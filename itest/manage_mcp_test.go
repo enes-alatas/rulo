@@ -5,7 +5,6 @@ package itest
 import (
 	"context"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -15,8 +14,6 @@ import (
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-
-	"github.com/enes-alatas/rulo/internal/datadir"
 )
 
 // managedLoop is one loop as list_loops gives it.
@@ -304,7 +301,7 @@ func TestAManagementTokenMintedBeforeTheRenameStillWorks(t *testing.T) {
 
 	legacy := "spool_manage_" + strings.TrimPrefix(minted, "rulo_manage_")
 	sum := sha256.Sum256([]byte(legacy))
-	raw, err := sql.Open("sqlite", "file:"+datadir.DBPath(dataDir))
+	raw, err := openHubDB(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -417,7 +414,7 @@ func TestATokenOpensOnlyItsScopesTools(t *testing.T) {
 
 	// older loses its scopes, as a token minted before them has none
 	hub.stop()
-	raw, err := sql.Open("sqlite", "file:"+datadir.DBPath(dataDir))
+	raw, err := openHubDB(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}

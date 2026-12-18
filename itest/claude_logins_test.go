@@ -4,7 +4,6 @@ package itest
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"net/http"
 	"os"
@@ -288,7 +287,7 @@ func TestEachContainedLoopRunsOnItsOwnClaudeLogin(t *testing.T) {
 		t.Fatal(err)
 	}
 	db.Close()
-	raw, err := sql.Open("sqlite", "file:"+datadir.DBPath(dataDir))
+	raw, err := openHubDB(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}

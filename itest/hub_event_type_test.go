@@ -3,12 +3,9 @@
 package itest
 
 import (
-	"database/sql"
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/enes-alatas/rulo/internal/datadir"
 )
 
 // A hub created by Rulo types its own events rulo, never spool. History a
@@ -34,7 +31,7 @@ func TestHubEventsAreTypedRuloBesideHistoryFromBeforeTheRename(t *testing.T) {
 	hub.stop()
 
 	// the history as a hub before the rename wrote it
-	raw, err := sql.Open("sqlite", "file:"+datadir.DBPath(dataDir))
+	raw, err := openHubDB(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}

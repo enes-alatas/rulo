@@ -3,15 +3,12 @@
 package itest
 
 import (
-	"database/sql"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/enes-alatas/rulo/internal/datadir"
 )
 
 // signedInAs adds a user with role through `rulo user`, signs them in and
@@ -161,7 +158,7 @@ func TestAMemberReadsNoPairingCode(t *testing.T) {
 	srv := startServer(t, dataDir)
 	srv.stop()
 	seedSlackSender(t, dataDir, "U0ALICE", "T0ACME", "Alice", "pending")
-	db, err := sql.Open("sqlite", "file:"+datadir.DBPath(dataDir))
+	db, err := openHubDB(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}

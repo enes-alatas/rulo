@@ -3,14 +3,11 @@
 package itest
 
 import (
-	"database/sql"
 	"strings"
 	"testing"
 	"time"
 
 	_ "modernc.org/sqlite"
-
-	"github.com/enes-alatas/rulo/internal/datadir"
 )
 
 // Ported from scripts/e2e/m2.sh (#3): the scheduler's contract, run against
@@ -143,7 +140,7 @@ func TestTickDueDuringSuspendStillFires(t *testing.T) {
 // would race this one.
 func setNextTick(t *testing.T, dataDir, name string, at int64) {
 	t.Helper()
-	db, err := sql.Open("sqlite", "file:"+datadir.DBPath(dataDir)+"?_pragma=busy_timeout(5000)")
+	db, err := openHubDB(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}

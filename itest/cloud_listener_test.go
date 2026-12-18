@@ -4,7 +4,6 @@ package itest
 
 import (
 	"crypto/sha256"
-	"database/sql"
 	"encoding/hex"
 	"io"
 	"net/http"
@@ -15,7 +14,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/enes-alatas/rulo/internal/datadir"
 	"github.com/enes-alatas/rulo/internal/runtime/cloud"
 )
 
@@ -162,7 +160,7 @@ func mcpAnswer(t *testing.T, baseURL, token, session, body string) (int, string)
 // environment's side once the hub's cloud listener is up.
 func makeCloudLoop(t *testing.T, dataDir, name string) {
 	t.Helper()
-	db, err := sql.Open("sqlite", "file:"+datadir.DBPath(dataDir))
+	db, err := openHubDB(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}

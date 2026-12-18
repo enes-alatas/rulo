@@ -4,7 +4,6 @@ package itest
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -18,8 +17,6 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
-
-	"github.com/enes-alatas/rulo/internal/datadir"
 )
 
 // fakeSlack stands in for Slack, in the spirit of fakeclaude (ADR-0009):
@@ -637,7 +634,7 @@ func TestSlackAttachRefusals(t *testing.T) {
 // slice lands. The server must be stopped.
 func seedSlackSender(t *testing.T, dataDir, userID, teamID, display, status string) {
 	t.Helper()
-	db, err := sql.Open("sqlite", "file:"+datadir.DBPath(dataDir))
+	db, err := openHubDB(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -655,7 +652,7 @@ func seedSlackSender(t *testing.T, dataDir, userID, teamID, display, status stri
 func seedSlackLink(t *testing.T, srv *server, name, userID string) {
 	t.Helper()
 	srv.ruloUser("add", name, "--role", "member")
-	db, err := sql.Open("sqlite", "file:"+datadir.DBPath(srv.dataDir))
+	db, err := openHubDB(srv.dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}

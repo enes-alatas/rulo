@@ -3,15 +3,12 @@
 package itest
 
 import (
-	"database/sql"
 	"fmt"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/enes-alatas/rulo/internal/datadir"
 )
 
 // react queues one bot's message_reaction update: from's reactions on the
@@ -47,7 +44,7 @@ func (tg *fakeTelegram) react(token string, chatID, messageID int64, from user, 
 // "reactor_key emoji", oldest first.
 func (s *server) reactionsOn(messageID int64) []string {
 	s.t.Helper()
-	db, err := sql.Open("sqlite", "file:"+datadir.DBPath(s.dataDir)+"?mode=ro")
+	db, err := openHubDB(s.dataDir, "mode=ro")
 	if err != nil {
 		s.t.Fatal(err)
 	}

@@ -3,11 +3,8 @@
 package itest
 
 import (
-	"database/sql"
 	"net/http"
 	"testing"
-
-	"github.com/enes-alatas/rulo/internal/datadir"
 )
 
 // A loop's view says whether its owner can be reached on the loop's
@@ -65,7 +62,7 @@ func TestALoopsViewSaysWhetherItsOwnerCanBeReached(t *testing.T) {
 
 	// a Slack account left on a Telegram loop's row, as a detached Slack
 	// app leaves one, is off the loop's surface and owns nothing
-	raw, err := sql.Open("sqlite", "file:"+datadir.DBPath(srv.dataDir)+"?_pragma=busy_timeout(5000)")
+	raw, err := openHubDB(srv.dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}

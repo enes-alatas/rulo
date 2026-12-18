@@ -3,12 +3,9 @@
 package itest
 
 import (
-	"database/sql"
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/enes-alatas/rulo/internal/datadir"
 )
 
 // An operator's agent holding a credentials token moves a docker loop into
@@ -25,7 +22,7 @@ func TestAnAgentMovesADockerLoopIntoATeam(t *testing.T) {
 		hub.createLoop(name, map[string]any{"fleet": false})
 	}
 	hub.stop()
-	raw, err := sql.Open("sqlite", "file:"+datadir.DBPath(dataDir))
+	raw, err := openHubDB(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}

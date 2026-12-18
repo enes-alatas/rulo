@@ -4,13 +4,11 @@ package itest
 
 import (
 	"context"
-	"database/sql"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/enes-alatas/rulo/internal/datadir"
 	"github.com/enes-alatas/rulo/internal/store"
 )
 
@@ -43,7 +41,7 @@ func TestATeamsContainedLoopsRunOnItsClaudeLogin(t *testing.T) {
 		}
 	}
 	db.Close()
-	raw, err := sql.Open("sqlite", "file:"+datadir.DBPath(dataDir))
+	raw, err := openHubDB(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}

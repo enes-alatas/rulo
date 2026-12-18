@@ -3,12 +3,9 @@
 package itest
 
 import (
-	"database/sql"
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/enes-alatas/rulo/internal/datadir"
 )
 
 // A session keeps the name the hub's MCP server was born with in it
@@ -47,7 +44,7 @@ func TestASessionKeepsTheHubServerNameItWasBornWith(t *testing.T) {
 
 	// the session as a hub before the rename left it: the migration gave
 	// every such session the old name
-	raw, err := sql.Open("sqlite", "file:"+datadir.DBPath(dataDir))
+	raw, err := openHubDB(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}
