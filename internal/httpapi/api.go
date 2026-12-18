@@ -269,6 +269,7 @@ func (server *Server) routes() *routeMux {
 	mux.HandleFunc("GET /api/loops/{name}/telegram/status", server.handleTelegramStatus)
 	mux.HandleFunc("GET /api/loops/{name}/slack/status", server.handleSlackStatus)
 	mux.HandleFunc("PUT /api/loops/{name}/owner", server.handlePutOwner)
+	mux.HandleFunc("GET /api/loops/{name}/owner/candidates", server.handleOwnerCandidates)
 	mux.HandleFunc("GET /api/loops/{name}/rooms", server.handleListRooms)
 	mux.HandleFunc("PUT /api/loops/{name}/rooms", server.handlePutRoom)
 	mux.HandleFunc("DELETE /api/loops/{name}/rooms/{surface}/{room}", server.handleDeleteRoom)
@@ -2592,6 +2593,25 @@ func (server *Server) handlePutOwner(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, 200, server.view(r.Context(), loopRecord))
+}
+
+// handleOwnerCandidates lists every user an admin may name as the loop's
+// owner, name-sorted, with whether owner_dm would reach them on its
+// surface: "" when it would, else no_link, blocked or other_workspace,
+// worked out as the loop's own view works out its owner's (ADR-0075). It
+// is the admin's list of users for the owner picker, since the users
+// route is an owner's, and it names no chat account.
+func (server *Server) handleOwnerCandidates(w http.ResponseWriter, r *http.Request) {
+	loopRecord := server.loopByName(w, r)
+	if loopRecord == nil {
+		return
+	}
+	candidates, err := server.Store.Loops().OwnerReaches(r.Context(), loopRecord.ID)
+	if err != nil {
+		server.storeErr(w, err, "loop")
+		return
+	}
+	writeJSON(w, http.StatusOK, candidates)
 }
 
 func (server *Server) handleDeleteSender(w http.ResponseWriter, r *http.Request) {
