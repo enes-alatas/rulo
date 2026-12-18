@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"strings"
 	"time"
@@ -213,21 +212,6 @@ func (server *Server) ownerInTeam(ctx context.Context, ownerSlackUserID, team st
 	}
 	sender, err := server.Store.SlackSenders().Get(ctx, ownerSlackUserID)
 	return err == nil && sender.TeamID == team
-}
-
-// checkSlackOwner checks a Slack loop's owner's link: an allowed Slack
-// sender in the loop's workspace. It answers the refusal, or nil.
-func (server *Server) checkSlackOwner(ctx context.Context, loopRecord *store.Loop, slackUserID string) *requestError {
-	sender, err := server.Store.SlackSenders().Get(ctx, slackUserID)
-	if errors.Is(err, store.ErrNotFound) || (err == nil && sender.Status != store.SenderAllowed) {
-		return &requestError{status: http.StatusBadRequest, msg: "owner must be an allowed slack sender"}
-	} else if err != nil {
-		return &requestError{status: http.StatusInternalServerError, msg: err.Error()}
-	}
-	if loopRecord.SlackTeamID != "" && sender.TeamID != loopRecord.SlackTeamID {
-		return &requestError{status: http.StatusBadRequest, msg: "owner must be in the loop's slack workspace"}
-	}
-	return nil
 }
 
 // refusalf is a refusal whose message fills in format as the room shows

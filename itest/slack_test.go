@@ -671,9 +671,10 @@ type slackOwnerView struct {
 	OwnerUsername    string `json:"owner_username"`
 }
 
-// A Slack loop's owner is named as a user whose link is an allowed Slack
-// sender in its workspace, and a sender who stops being allowed stops
-// being reached for them (#230, #775, ADR-0075).
+// A Slack loop's owner is named as a user, and is reached through their
+// link while it is an allowed Slack sender in the loop's workspace; a
+// sender who stops being allowed stops being reached for them (#230,
+// #775, ADR-0075).
 func TestSlackSendersAndOwner(t *testing.T) {
 	t.Parallel()
 	slack := startFakeSlack(t)
@@ -698,15 +699,22 @@ func TestSlackSendersAndOwner(t *testing.T) {
 		t.Fatalf("senders = %+v, want the two seeded", senders)
 	}
 
+	// Naming a user stores them, reachable or not: a pending sender, or one
+	// in another workspace, leaves the loop theirs and says why owner_dm
+	// can't reach them (ADR-0075).
 	owner := func(name string) (int, []byte) {
 		resp, body := srv.do("PUT", "/api/loops/terra/owner", map[string]any{"user": name})
 		return resp.StatusCode, body
 	}
-	if status, body := owner("alice"); status != http.StatusBadRequest {
-		t.Errorf("a pending sender became owner: %d %s", status, body)
-	}
-	if status, body := owner("mallory"); status != http.StatusBadRequest {
-		t.Errorf("a sender from another workspace became owner: %d %s", status, body)
+	for _, unreachable := range []struct{ name, why string }{{"alice", "blocked"}, {"mallory", "other_workspace"}} {
+		if status, body := owner(unreachable.name); status != http.StatusOK {
+			t.Fatalf("naming %s = %d %s, want stored", unreachable.name, status, body)
+		}
+		if view := srv.loop("terra"); view.OwnerUser != unreachable.name || view.OwnerReachable ||
+			view.OwnerUnreachableWhy != unreachable.why {
+			t.Errorf("owned by %s: user %q, reachable %v %q; want unreachable for %s", unreachable.name,
+				view.OwnerUser, view.OwnerReachable, view.OwnerUnreachableWhy, unreachable.why)
+		}
 	}
 
 	srv.mustJSON("POST", "/api/slack/senders/U0ALICE/allow", nil, nil)
@@ -733,9 +741,14 @@ func TestSlackSendersAndOwner(t *testing.T) {
 		t.Errorf("allowing a deleted sender = %d %s, want 404", resp.StatusCode, body)
 	}
 
-	// A user with no Slack link cannot own a Slack loop.
-	if resp, body := srv.do("PUT", "/api/loops/terra/owner", map[string]any{"user": "admin"}); resp.StatusCode != http.StatusBadRequest {
-		t.Errorf("a user with no slack link owning a slack loop = %d %s, want 400", resp.StatusCode, body)
+	// A user with no Slack link owns a Slack loop too, unreachable there
+	// until they link one.
+	if status, body := owner("admin"); status != http.StatusOK {
+		t.Fatalf("naming a user with no slack link = %d %s, want stored", status, body)
+	}
+	if view := srv.loop("terra"); view.OwnerUser != "admin" || view.OwnerReachable || view.OwnerUnreachableWhy != "no_link" {
+		t.Errorf("owned by admin: user %q, reachable %v %q; want unreachable for no_link",
+			view.OwnerUser, view.OwnerReachable, view.OwnerUnreachableWhy)
 	}
 }
 

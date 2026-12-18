@@ -67,7 +67,9 @@ func (s *server) senderUsers() map[int64]string {
 }
 
 // A loop's owner is named as a hub user, and is the person their link on
-// the loop's surface is (#731). A user with no link there cannot own it.
+// the loop's surface is (#731). A user with no link there owns it too,
+// unreachable until they link one, and naming them ends an unclaimed
+// owner's claim.
 // An allowed sender from before ADR-0051, whom no user is linked as, keeps
 // owning and reaching their loop as an unclaimed owner, shown as not
 // linked, and removing the owner's link leaves the loop theirs, unreachable
@@ -91,14 +93,28 @@ func TestALoopsOwnerIsAUserByTheirLink(t *testing.T) {
 	srv.waitForMessage("an unlinked owner still reaches alpha")
 
 	noa := srv.signedInAs("noa", "member")
-	for _, refused := range []struct{ user, code string }{{"noa", "no_link"}, {"nobody", "unknown_user"}} {
-		resp, body := srv.do("PUT", "/api/loops/alpha/owner", map[string]any{"user": refused.user})
-		var answer struct {
-			Code string `json:"code"`
-		}
-		if resp.StatusCode != http.StatusBadRequest || json.Unmarshal(body, &answer) != nil || answer.Code != refused.code {
-			t.Fatalf("owner %s = %d %s; want 400 %s", refused.user, resp.StatusCode, body, refused.code)
-		}
+	// a user with no link on the loop's surface owns it all the same, and
+	// naming them ends the unclaimed owner's claim (ADR-0075)
+	var unlinked loopView
+	srv.mustJSON("PUT", "/api/loops/beta/owner", map[string]any{"user": "noa"}, &unlinked)
+	if unlinked.OwnerUser != "noa" || unlinked.OwnerTGUserID != 0 || unlinked.OwnerUnclaimed != nil ||
+		unlinked.OwnerUnreachableWhy != "no_link" {
+		t.Fatalf("beta owned by unlinked noa: user %q, reaching %d, unclaimed %+v, why %q; want noa, unreachable for no_link",
+			unlinked.OwnerUser, unlinked.OwnerTGUserID, unlinked.OwnerUnclaimed, unlinked.OwnerUnreachableWhy)
+	}
+	var changes []struct {
+		Action string `json:"action"`
+	}
+	srv.mustJSON("GET", "/api/changes?loop=beta", nil, &changes)
+	if len(changes) == 0 || changes[0].Action != "owner" {
+		t.Fatalf("beta's change record = %+v, want the owner change newest", changes)
+	}
+	resp, body := srv.do("PUT", "/api/loops/alpha/owner", map[string]any{"user": "nobody"})
+	var answer struct {
+		Code string `json:"code"`
+	}
+	if resp.StatusCode != http.StatusBadRequest || json.Unmarshal(body, &answer) != nil || answer.Code != "unknown_user" {
+		t.Fatalf("owner nobody = %d %s; want 400 unknown_user", resp.StatusCode, body)
 	}
 
 	friend := user{ID: 6768, First: "Friend", Username: "friend"}
@@ -120,6 +136,16 @@ func TestALoopsOwnerIsAUserByTheirLink(t *testing.T) {
 	}
 	if v := srv.loop("alpha"); v.OwnerTGUserID != 0 || v.OwnerUser != "noa" || v.OwnerDMReady {
 		t.Fatalf("after noa's link went: owner %d, user %q, ready %v; want noa, unreachable", v.OwnerTGUserID, v.OwnerUser, v.OwnerDMReady)
+	}
+
+	// only removing the user leaves their loops with no owner
+	if resp, body := srv.do("DELETE", "/api/users/noa", nil); resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("remove noa = %d %s", resp.StatusCode, body)
+	}
+	for _, name := range []string{"alpha", "beta"} {
+		if after := srv.loop(name); after.OwnerUser != "" || after.OwnerUnreachableWhy != "no_owner" {
+			t.Fatalf("%s once noa was removed: user %q, why %q; want no_owner", name, after.OwnerUser, after.OwnerUnreachableWhy)
+		}
 	}
 }
 
