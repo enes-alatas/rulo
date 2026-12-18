@@ -617,6 +617,15 @@ type loopView struct {
 	// has none or an unclaimed owner, a sender no user is linked as (#731,
 	// ADR-0075).
 	OwnerUser string `json:"owner_user"`
+	// OwnerReachable reports that owner_dm has a person to reach on the
+	// loop's surface: the owner user's allowed link there, or an unclaimed
+	// owner. OwnerUnreachableWhy says why not: one of the store's
+	// OwnerReach values, ownerNone or ownerNoSurface (ADR-0075).
+	OwnerReachable      bool   `json:"owner_reachable"`
+	OwnerUnreachableWhy string `json:"owner_unreachable_why,omitempty"`
+	// OwnerUnclaimed is the account that owns the loop without belonging
+	// to any user, while one does (ADR-0075).
+	OwnerUnclaimed *unclaimedOwnerView `json:"owner_unclaimed,omitempty"`
 	// Connections are the connections attached to the loop, name-sorted,
 	// by name and kind only: never a value (ADR-0043).
 	Connections []loopConnectionView `json:"connections"`
@@ -653,6 +662,13 @@ type loopView struct {
 	// team, hub, or host (ADR-0066).
 	EffectiveClaudeLogin string `json:"effective_claude_login"`
 	ClaudeLoginFrom      string `json:"claude_login_from"`
+}
+
+// unclaimedOwnerView names an unclaimed owner by its surface and its
+// public name, never by a chat account id alone.
+type unclaimedOwnerView struct {
+	Surface string `json:"surface"`
+	Name    string `json:"name"`
 }
 
 // loopConnectionView is one connection a loop holds.
@@ -720,6 +736,10 @@ func (server *Server) view(ctx context.Context, loopRecord *store.Loop) *loopVie
 		if user, err := server.Store.Users().Get(ctx, loopRecord.OwnerUserID); err == nil {
 			out.OwnerUser = user.Name
 		}
+	}
+	out.OwnerReachable, out.OwnerUnreachableWhy = ownerReach(loopRecord)
+	if loopRecord.OwnerUnclaimed() {
+		out.OwnerUnclaimed = server.unclaimedOwner(ctx, loopRecord)
 	}
 	if actor, ok := server.Manager.Get(loopRecord.ID); ok {
 		out.State = actor.State()
@@ -2788,4 +2808,52 @@ func ruleID() string { return mintID("rule_") }
 
 func mintID(prefix string) string {
 	return prefix + strconv.FormatInt(time.Now().UnixNano(), 36)
+}
+
+// Why a loop's owner can't be reached, beside the store's OwnerReach
+// values: the loop has no owner at all, or no surface to reach one on.
+const (
+	ownerNone      = "no_owner"
+	ownerNoSurface = "no_surface"
+)
+
+// ownerReach reports whether owner_dm has a person to reach on the loop's
+// surface and, when it hasn't, why (ADR-0075).
+func ownerReach(loopRecord *store.Loop) (bool, string) {
+	switch {
+	case loopRecord.OwnerConfigured():
+		return true, ""
+	case loopRecord.OwnerReach != "":
+		return false, loopRecord.OwnerReach
+	case loopRecord.OwnerUserID == "" && !loopRecord.OwnerUnclaimed():
+		return false, ownerNone
+	}
+	return false, ownerNoSurface
+}
+
+// unclaimedOwner names the account that owns the loop without belonging
+// to any user, the one OwnerUnclaimed counts: on the loop's own surface,
+// or Telegram for a loop with none. It names it by its public name: the
+// Telegram handle or the Slack display name, else the other name the hub
+// knows, and the account id only beside the surface's name when it knows
+// neither (ADR-0075).
+func (server *Server) unclaimedOwner(ctx context.Context, loopRecord *store.Loop) *unclaimedOwnerView {
+	if loopRecord.Surface() == store.SurfaceSlack {
+		out := &unclaimedOwnerView{Surface: store.SurfaceSlack, Name: "Slack user " + loopRecord.OwnerSlackUserID}
+		if sender, err := server.Store.SlackSenders().Get(ctx, loopRecord.OwnerSlackUserID); err == nil {
+			out.Name = defaultStr(sender.Display, defaultStr(sender.Username, out.Name))
+		}
+		return out
+	}
+	out := &unclaimedOwnerView{Surface: store.SurfaceTelegram,
+		Name: "Telegram user " + strconv.FormatInt(loopRecord.OwnerTGUserID, 10)}
+	if sender, err := server.Store.TGSenders().Get(ctx, loopRecord.OwnerTGUserID); err == nil {
+		switch {
+		case strings.TrimSpace(sender.Username) != "":
+			out.Name = "@" + sender.Username
+		case strings.TrimSpace(sender.Display) != "":
+			out.Name = sender.Display
+		}
+	}
+	return out
 }
