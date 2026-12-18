@@ -4,7 +4,6 @@ package itest
 
 import (
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -98,10 +97,10 @@ func TestALinkedMemberReadsTheirOwnPrivateConversations(t *testing.T) {
 	tg.waitSent(t, other.ID, "unknown, already used or expired")
 
 	// The owner's account, unlinked from its own user and so a stranger
-	// again, confirms a code from mia: her Telegram link moves to it. She
-	// owns alpha now, as the first person a link allows does, and is no
-	// longer friend.
-	ownerSession, _ := srv.signIn(fmt.Sprintf("tg%d", operator.ID), fmt.Sprintf("tg%d's own password", operator.ID))
+	// again, confirms a code from mia: her Telegram link moves to it, so
+	// she reads alpha's owner_dm with that account, and is no longer
+	// friend. alpha stays admin's: a link makes nobody an owner (ADR-0075).
+	ownerSession, _ := srv.signIn("admin", "admin's own password")
 	if resp, body := srv.asCookie("DELETE", "/api/me/links/telegram", ownerSession, nil); resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("the owner's user removing its link = %d %s", resp.StatusCode, body)
 	}

@@ -22,7 +22,6 @@ type memLinks struct {
 	confirmations map[string]*store.LinkConfirmation
 	linked        map[string]string // person → user ID
 	claims        int
-	adopted       []int64
 }
 
 type memCode struct{ userID, surface string }
@@ -72,26 +71,18 @@ type noSenders struct{ store.TGSenderStore }
 
 func (noSenders) Get(context.Context, int64) (*store.TGSender, error) { return nil, store.ErrNotFound }
 
-// memLoops records who was made the owner of the ownerless loops.
-type memLoops struct {
-	store.LoopStore
-	adopted *[]int64
-}
-
-func (loops memLoops) AdoptOwner(_ context.Context, tgUserID, _ int64) error {
-	*loops.adopted = append(*loops.adopted, tgUserID)
-	return nil
-}
+// noLoops has no loop methods: a link touches no loop, so any call to one
+// panics the test (ADR-0075).
+type noLoops struct{ store.LoopStore }
 
 type linksOnly struct {
 	store.Store
-	links   *memLinks
-	adopted *[]int64
+	links *memLinks
 }
 
 func (fake linksOnly) UserLinks() store.UserLinkStore { return fake.links }
 func (linksOnly) Users() store.UserStore              { return memUsers{} }
-func (fake linksOnly) Loops() store.LoopStore         { return memLoops{adopted: fake.adopted} }
+func (linksOnly) Loops() store.LoopStore              { return noLoops{} }
 func (linksOnly) TGSenders() store.TGSenderStore      { return noSenders{} }
 
 // linkRouter is a router over memory links, with a clock the test turns
@@ -103,7 +94,7 @@ func linkRouter(t *testing.T) (*Router, *memLinks, *time.Time, *bytes.Buffer, <-
 	frames, cancel := publisher.SubscribeLossless(func(item bus.Item) bool { return item.Kind == bus.KindLink })
 	t.Cleanup(cancel)
 	var logged bytes.Buffer
-	router := New(linksOnly{links: links, adopted: &links.adopted}, publisher, nil, slog.New(slog.NewTextHandler(&logged, nil)))
+	router := New(linksOnly{links: links}, publisher, nil, slog.New(slog.NewTextHandler(&logged, nil)))
 	now := time.Unix(1_800_000_000, 0)
 	router.gate.now = func() time.Time { return now }
 	return router, links, &now, &logged, frames
@@ -155,9 +146,6 @@ func TestAStrangerLinksByCodeAndYes(t *testing.T) {
 	}
 	if links.linked[stranger.Person] != "u-alice" {
 		t.Fatal("the YES linked nobody")
-	}
-	if len(links.adopted) != 1 || links.adopted[0] != 5 {
-		t.Fatalf("the ownerless loops went to %v, want the person just allowed", links.adopted)
 	}
 	if frame := (<-frames).Payload.(*LinkPayload); frame.UserID != "u-alice" || frame.State != LinkLinked {
 		t.Fatalf("the room heard %+v, want alice linked", frame)
@@ -357,9 +345,8 @@ func TestIgnoredStrangersAreTalliedForADay(t *testing.T) {
 	}
 }
 
-// A member's link allows them but makes them owner of nothing: a link is
-// self-service, and only the hub's owner takes the ownerless loops by one
-// (ADR-0051).
+// A member's link allows them but makes them owner of nothing: a link
+// touches no loop, which noLoops would panic on (ADR-0075).
 func TestAMembersLinkAdoptsNoLoop(t *testing.T) {
 	router, links, _, _, _ := linkRouter(t)
 	ctx := context.Background()
@@ -370,8 +357,5 @@ func TestAMembersLinkAdoptsNoLoop(t *testing.T) {
 	attempt.Text = "yes"
 	if notice, _ := router.LinkCode(ctx, attempt); !strings.Contains(notice, "now linked to bob") {
 		t.Fatalf("the YES = %q, want the link", notice)
-	}
-	if len(links.adopted) != 0 {
-		t.Fatalf("a member's link made %v the owner of the ownerless loops", links.adopted)
 	}
 }

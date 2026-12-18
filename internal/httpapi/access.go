@@ -78,8 +78,7 @@ func (server *Server) handleRemoveUserLink(w http.ResponseWriter, r *http.Reques
 // they are linked on: each sender a link of theirs holds takes status, as
 // the per-sender routes set it, and answers with the user as GET
 // /api/users lists them. The block is the sender row's, so it outlives the
-// link (ADR-0051). A user allowed again whose role is owner may become the
-// default owner again, as a link of theirs made them.
+// link (ADR-0051).
 func (server *Server) handleUserSenders(status string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		user, err := server.Store.Users().GetByName(r.Context(), r.PathValue("name"))
@@ -98,7 +97,7 @@ func (server *Server) handleUserSenders(status string) http.HandlerFunc {
 		}
 		for _, link := range links {
 			// A link whose sender row an admin deleted has none to set.
-			err := server.setPersonStatus(r.Context(), link.Person, status, user.Role == store.RoleOwner)
+			err := server.setPersonStatus(r.Context(), link.Person, status)
 			if err != nil && !errors.Is(err, store.ErrNotFound) {
 				server.storeErr(w, err, "sender")
 				return
@@ -114,9 +113,8 @@ func (server *Server) handleUserSenders(status string) http.HandlerFunc {
 }
 
 // setPersonStatus sets the status of person's sender row, on whichever
-// surface they are; adopt lets a Telegram sender allowed again become the
-// default owner.
-func (server *Server) setPersonStatus(ctx context.Context, person, status string, adopt bool) error {
+// surface they are.
+func (server *Server) setPersonStatus(ctx context.Context, person, status string) error {
 	_, id, _ := strings.Cut(person, ":")
 	switch store.PersonSurface(person) {
 	case store.SurfaceTelegram:
@@ -126,9 +124,6 @@ func (server *Server) setPersonStatus(ctx context.Context, person, status string
 		}
 		if _, err := server.setTGSenderStatus(ctx, tgUserID, status); err != nil {
 			return err
-		}
-		if adopt && status == store.SenderAllowed {
-			server.adoptDefaultOwner(ctx, tgUserID)
 		}
 	case store.SurfaceSlack:
 		if _, err := server.setSlackSenderStatus(ctx, id, status); err != nil {

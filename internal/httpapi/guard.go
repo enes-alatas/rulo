@@ -155,9 +155,9 @@ type caller struct {
 	// manager is the management token a tool of the management MCP calls a
 	// handler as, nil for every request from outside (ADR-0067).
 	manager *managementtoken.Identity
-	// owner is where a loop the management token creates took its owner
-	// from, written by the create and read back by the tool and the
-	// change record.
+	// owner is where a loop the token creates took its owner from, written
+	// by the create and read back by the tool and the change record; nil
+	// for a signed-in user's create and one that names the owner.
 	owner *ownerChoice
 }
 

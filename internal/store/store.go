@@ -1238,11 +1238,6 @@ type LoopStore interface {
 	// deleted, and an unclaimed account has no user to come back through
 	// (ADR-0075). A user's ownership is left as it is.
 	DropClaims(ctx context.Context, person string, updatedAt int64) error
-	// AdoptOwner makes tgUserID the owner of every loop that has none and is
-	// not archived: the first person allowed, by an admin or by an owner's
-	// link, owns the fleet by default (#73, ADR-0051), and can be replaced
-	// per loop. A tgUserID linked to a user makes that user the owner.
-	AdoptOwner(ctx context.Context, tgUserID, updatedAt int64) error
 	// SetOwnerDMChat records the private chat tgUserID, the person owner_dm
 	// reaches, has written from, which is the only way a bot learns an
 	// address it cannot open itself.

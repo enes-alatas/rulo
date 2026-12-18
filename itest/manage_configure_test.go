@@ -117,8 +117,9 @@ func TestAConfigureTokenTouchesDockerLoopsAlone(t *testing.T) {
 
 // anAgentCreatesAndEditsADockerLoop: a token with configure creates a
 // docker loop with a name and a mission, which takes its first turn, and
-// whose change record names the token; with no owner to give it, the
-// answer and the record say why. It reads the mission back, and an
+// whose change record names the token; minted by the operator token, it
+// gives the loop the hub's earliest owner, "admin", and the answer and the
+// record say why (ADR-0075). It reads the mission back, and an
 // edit of the model reaches the loop's next turn, as an edit from the
 // control room does; the record names the fields it changed and never a
 // value (ADR-0067, #1912). A row of TestDockerRows.
@@ -134,9 +135,9 @@ func anAgentCreatesAndEditsADockerLoop(t *testing.T) {
 			Runtime string `json:"runtime"`
 		} `json:"loop"`
 		Owner struct {
-			Telegram string `json:"telegram"`
-			Slack    string `json:"slack"`
-			Note     string `json:"note"`
+			User string `json:"user"`
+			From string `json:"from"`
+			Note string `json:"note"`
 		} `json:"owner"`
 	}
 	manageOK(t, agent, "create_loop", map[string]any{"name": "wsmanaged", "mission": "the managed mission",
@@ -150,10 +151,12 @@ func anAgentCreatesAndEditsADockerLoop(t *testing.T) {
 	if got := changeFields(hub, "wsmanaged"); len(got) == 0 || got[len(got)-1] != actor+" create" {
 		t.Fatalf("wsmanaged's change record = %q, want its creation by %s", got, actor)
 	}
-	// the operator token minted the token, and the hub allows no sender, so
-	// the loop has no owner, and the answer and the record say why
-	if created.Owner.Telegram != "none" || created.Owner.Slack != "none" || !strings.Contains(created.Owner.Note, "operator token") {
-		t.Fatalf("create_loop's owner = %+v, want none on both surfaces, saying the operator token minted the token", created.Owner)
+	// the operator token minted the token, which belongs to no user, so the
+	// hub's earliest owner owns the loop, and the answer and the record say why
+	if created.Owner.User != "admin" || created.Owner.From != "hub_owner" || !strings.Contains(created.Owner.Note, "operator token") ||
+		view.OwnerUser != "admin" {
+		t.Fatalf("create_loop's owner = %+v and the loop's %q, want admin from hub_owner, saying the operator token minted the token",
+			created.Owner, view.OwnerUser)
 	}
 	var changes []struct {
 		Action string `json:"action"`

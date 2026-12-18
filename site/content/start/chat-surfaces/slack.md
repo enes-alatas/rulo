@@ -15,7 +15,7 @@ Slack is a surface like Telegram: a loop holds its owner DM and its channels in 
 4. Under **Basic Information → App-Level Tokens**, generate an app-level token, `xapp-…`, with the `connections:write` scope. A manifest cannot create this one.
 
 5. Paste both tokens into the loop's **Attach Slack** step. The app connects, and the loop's **Surfaces** panel says whether its socket is up.
-6. Under **Settings**, choose **Link Slack**, send the code it shows to the app in a DM, and reply **YES**. Your Slack account is now allowed, as on Telegram (see [Who can talk to your loops](../../../guides/who-can-talk/)). A Slack link makes nobody an owner, so then, on the loop's page, choose yourself as its **owner**: until you do, the loop cannot message you first.
+6. Under **Settings**, choose **Link Slack**, send the code it shows to the app in a DM, and reply **YES**. Your Slack account is now allowed, as on Telegram (see [Who can talk to your loops](../../../guides/who-can-talk/)). A loop you created is already yours, so it can now message you first. For a loop someone else owns, choose yourself as its **owner** on the loop's page.
 
 ## Channels
 

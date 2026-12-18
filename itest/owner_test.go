@@ -13,8 +13,9 @@ import (
 // reach the loop, and owner_dm always addresses them — which is what lets a
 // loop open a private conversation on a tick rather than only in reply.
 
-// The first allowlisted sender owns the fleet by default, and a proactive
-// owner_dm on a turn with no inbound DM reaches their chat.
+// A loop the operator token creates is owned by admin, the hub's earliest
+// owner, reached through the operator's Telegram link to admin, and a
+// proactive owner_dm on a turn with no inbound DM reaches their chat.
 func TestProactiveOwnerDMWithoutAnInboundDM(t *testing.T) {
 	t.Parallel()
 	operator := user{ID: 6161, First: "Operator", Username: "operator"}

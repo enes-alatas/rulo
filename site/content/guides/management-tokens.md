@@ -157,9 +157,9 @@ Each tool acts as the control room's own create or edit does.
 - `create_loop`, with a name and a mission and, if you like, the settings
   `update_loop` takes. It makes a docker loop on the hub's default image
   and limits, in no team, which takes its first turn at once. On a hub
-  with no docker it is refused. Its owner is you, wherever you have
-  linked yourself to a sender the hub allows, and otherwise who a loop
-  made in the control room gets; the answer says which.
+  with no docker it is refused. Its owner is you, the user who minted
+  the token; for a token minted with the operator token, which belongs
+  to no user, it is the hub's earliest owner. The answer says which.
 - `update_loop`, by the loop's name: its mission, model, effort, pacing,
   wake range, idle timeout, daily cap or Claude login, never its
   runtime, image, limits or team. A new mission starts the loop on a

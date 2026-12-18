@@ -798,9 +798,21 @@ func (s *server) allowSender(tg *fakeTelegram, bot string, person user) string {
 
 // allowOwner is allowSender for the operator: their user is an owner, so
 // the link also makes person the owner of every loop with none (ADR-0051).
+// allowOwner links person's Telegram account to the hub's first user,
+// "admin", whom the first start creates with the owner role: a loop the
+// operator token creates is theirs (ADR-0075), so through this link
+// owner_dm reaches person. It returns admin's session.
 func (s *server) allowOwner(tg *fakeTelegram, bot string, person user) string {
 	s.t.Helper()
-	return s.allowSenderAs(tg, bot, person, "owner")
+	const name = "admin"
+	oneTime := oneTimePassword(s.t, s.ruloUser("reset", name))
+	session, _ := s.signIn(name, oneTime)
+	if resp, body := s.asCookie("POST", "/api/me/password", session,
+		map[string]string{"new_password": name + "'s own password"}); resp.StatusCode != http.StatusOK {
+		s.t.Fatalf("%s's change = %d %s", name, resp.StatusCode, body)
+	}
+	s.confirmLink(tg, bot, person, session, name)
+	return session
 }
 
 func (s *server) allowSenderAs(tg *fakeTelegram, bot string, person user, role string) string {

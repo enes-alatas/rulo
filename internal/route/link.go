@@ -88,9 +88,6 @@ func (router *Router) LinkCode(ctx context.Context, attempt LinkAttempt) (notice
 			router.log.Error("link a sender to a user", "err", err)
 			return router.toAllowed(attempt, linkFailedNotice), true
 		}
-		if user.Role == store.RoleOwner {
-			router.adoptOwnerless(ctx, attempt.Person)
-		}
 		PublishSender(ctx, router.store, router.bus, attempt.Person)
 		router.publishLink(user.ID, attempt.Person, LinkLinked)
 		return "Rulo: this account is now linked to " + user.Name + " in the control room, " +
@@ -167,24 +164,6 @@ func (router *Router) toAllowed(attempt LinkAttempt, notice string) string {
 		return ""
 	}
 	return notice
-}
-
-// adoptOwnerless makes a Telegram person a link has just allowed the owner
-// of every loop with none, as an admin allowing a sender does (#73). Only
-// an owner's link does: the admin's choice of sender was the safeguard, a
-// link is self-service, and a member who linked first would take every
-// ownerless loop's owner DM (ADR-0051).
-func (router *Router) adoptOwnerless(ctx context.Context, person string) {
-	if store.PersonSurface(person) != store.SurfaceTelegram {
-		return
-	}
-	tgUserID, err := strconv.ParseInt(strings.TrimPrefix(person, "tg:"), 10, 64)
-	if err != nil {
-		return
-	}
-	if err := router.store.Loops().AdoptOwner(ctx, tgUserID, time.Now().UnixMilli()); err != nil {
-		router.log.Error("default owner", "err", err)
-	}
 }
 
 // PublishSender tells Settings → Users and access what became of the

@@ -29,7 +29,7 @@ You need Linux, macOS or Windows with [WSL2](https://learn.microsoft.com/windows
    - **Telegram:** send **@BotFather** `/newbot` in Telegram, and paste the token it gives you.
    - **Slack:** follow the dialog's **Create app from manifest**, then paste the app's two tokens. [Slack](../../start/chat-surfaces/slack/) has the steps.
 
-   Then choose **Get a link code**, send the code to your bot in a direct message, and reply **YES** when it asks. That links your account. On Telegram it also makes you the owner of every loop that has none; a Slack link makes nobody an owner, so choose yourself as the loop's **owner** on its page ([Slack](../../start/chat-surfaces/slack/) step 6). Message the bot once more: the card is done when the loop answers you there.
+   Then choose **Get a link code**, send the code to your bot in a direct message, and reply **YES** when it asks. That links your account. A loop is owned by the user who created it, so the loops you made are yours, and from now on they reach you through this link. Message the bot once more: the card is done when the loop answers you there.
 
    No chat app? You can talk to a loop on its page in the control room instead. Once the Harness and Loops cards are done, choose **Skip for now** on the Chat surface card to finish the setup page without one, and attach a bot later on the loop's page.
 

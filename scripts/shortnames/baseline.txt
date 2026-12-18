@@ -92,7 +92,6 @@
 19 itest/models_test.go
 17 itest/onboarding_test.go
 8 itest/operator_token_test.go
-1 itest/owner_race_test.go
 8 itest/owner_test.go
 5 itest/owner_user_test.go
 5 itest/pacing_test.go
