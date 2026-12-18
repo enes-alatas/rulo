@@ -19,6 +19,18 @@ export type Health = 'ok' | 'warning' | 'failing'
 
 export type Subagents = 'allowed' | 'off'
 
+// Why owner_dm has nobody to reach (ADR-0075, #1938): the owner user has no
+// link on the loop's surface, their account there is blocked or in another
+// Slack workspace, the loop has no owner, or it has no surface.
+export type OwnerUnreachableWhy = 'no_link' | 'blocked' | 'other_workspace' | 'no_owner' | 'no_surface'
+
+// An owner no user has claimed: its surface, and its handle or display name,
+// else "Telegram user <id>" / "Slack user <id>", never an id alone.
+export interface UnclaimedOwner {
+  surface: 'telegram' | 'slack'
+  name: string
+}
+
 export interface LoopView {
   id: string
   name: string
@@ -183,6 +195,14 @@ export interface LoopView {
   // The user linked as the owner, and "" when the owner is a sender allowed
   // before links, who keeps working but is not linked (#731).
   owner_user: string
+  // Whether owner_dm has a person to reach on the loop's surface: the owner
+  // user's allowed link there, or an unclaimed owner. When it hasn't,
+  // owner_unreachable_why says why (ADR-0075).
+  owner_reachable: boolean
+  owner_unreachable_why?: OwnerUnreachableWhy
+  // The account that owns the loop without belonging to any user, while one
+  // does. Its claim ends at Rulo 1.1 (ADR-0075).
+  owner_unclaimed?: UnclaimedOwner
   // Whether the loop can actually DM its owner: a bot cannot open a private
   // chat, so it can only reach an owner who has written to this loop's own
   // bot first (#73).

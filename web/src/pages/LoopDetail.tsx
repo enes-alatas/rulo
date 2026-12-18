@@ -48,7 +48,7 @@ import { LoopConnections } from '../components/LoopConnections'
 import { LoopChangesPanel, LoopProvenance } from '../components/LoopChanges'
 import { needsLogin } from '../session'
 import { loopSurface, SLACK_POLLS_HINT, SLACK_REACTIONS_HINT, slackReadiness } from '../slack'
-import { ownerChoices, type OwnerPerson } from '../owner'
+import { ownerChoices, ownerWarning, type OwnerPerson } from '../owner'
 import { missionDraft, missionSaveResult, missionSaveWarning } from '../mission'
 import { EFFORT_OPTIONS, PACING_OPTIONS, SUBAGENT_LABELS, noSubagentsHint } from '../options'
 import { useModelOptions } from '../models'
@@ -764,6 +764,13 @@ function CloudTurnNote({ loop }: { loop: LoopView }) {
       to interrupt it.
     </div>
   )
+}
+
+// The owner warning under the loop's name (ADR-0075, #1939): what is wrong
+// with who owns the loop, and the fixes.
+function OwnerWarningNote({ loop }: { loop: LoopView }) {
+  const owner = ownerWarning(loop)
+  return owner ? <div className="ws-warn-note">{owner.line}</div> : null
 }
 
 // The line under the loop's name when its workstation is not up: what the
@@ -1922,6 +1929,7 @@ export default function LoopDetail() {
           <LoopProvenance loop={loop} />
           <WorkstationNote loop={loop} />
           <CloudTurnNote loop={loop} />
+          <OwnerWarningNote loop={loop} />
           <Problems loop={loop} openUndelivered={() => showPane('undelivered')} />
           {/* On the refusal rather than the state: a dead workstation outranks
               model_unrecognized, and the model still needs changing (#289). */}
