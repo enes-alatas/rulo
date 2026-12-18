@@ -500,7 +500,9 @@ ADR-0043), a contained loop's model requests under `/claude`
   Recipients are its @mentions and the author it replies to. A `reply_to`
   from another conversation is refused, and the refusal names only the
   conversation being sent to, never the other one (#719). Sends per turn
-  are capped, and loop pairs have a storm guard.
+  are capped, and loop pairs have a storm guard: 12 answers an hour, and
+  60 deliveries an hour of any kind, so a loop handing out work without
+  end is bounded too (ADR-0025, #1971).
 - **A mention means one loop** (#1273). A group mention routes by a loop's
   name or its bot's username, so the hub refuses a new loop whose name is,
   ignoring case, another loop's bot username or the username of a person

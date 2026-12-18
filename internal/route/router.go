@@ -69,11 +69,21 @@ func (router *Router) memberOf(ctx context.Context, name string) (func(*store.Lo
 	return inChannel(channel), nil
 }
 
-// stormLimit caps deliveries per ordered loop pair per hour so two loops
-// can't ping-pong forever.
+// The storm guard's limits per ordered loop pair per hour (ADR-0025,
+// trial of #1971). stormLimit caps the deliveries sent by a turn that
+// answers a loop, which is what stops loops answering each other forever,
+// in a pair or around a ring. stormHardCap caps every delivery, so a loop
+// that hands out work without end is bounded too.
 const (
-	stormLimit  = 12
-	stormWindow = time.Hour
+	stormLimit   = 12
+	stormHardCap = 60
+	stormWindow  = time.Hour
+)
+
+// The limit a storm drop hit, as its event and the send's answer name it.
+const (
+	stormByAnswers = "answers"
+	stormByHardCap = "hard_cap"
 )
 
 // InboundMessage is anything entering the router: human input (web/telegram)
@@ -164,8 +174,14 @@ type Router struct {
 	cloudMu      sync.Mutex
 	cloudUploads map[cloudUploadKey]int64
 
-	mu    sync.Mutex
-	storm map[string][]time.Time // "fromID→toID" → delivery timestamps
+	mu sync.Mutex
+	// storm is each ordered pair's delivery times, "fromID→toID", and
+	// stormAnswers the ones a turn answering a loop sent (stormAllow).
+	storm        map[string][]time.Time
+	stormAnswers map[string][]time.Time
+	// answering is the loops whose turn in flight answers a loop, set by
+	// StartTurn; what they send counts toward stormLimit.
+	answering map[string]bool
 	// sendBudget counts a loop's explicit sends this turn (ADR-0026);
 	// StartTurn clears it at every turn start.
 	sendBudget map[string]int
@@ -185,7 +201,8 @@ func New(st store.Store, publisher *bus.Bus, deliverer Deliverer, log *slog.Logg
 	if log == nil {
 		log = slog.Default()
 	}
-	return &Router{store: st, bus: publisher, deliver: deliverer, log: log, storm: map[string][]time.Time{}}
+	return &Router{store: st, bus: publisher, deliver: deliverer, log: log,
+		storm: map[string][]time.Time{}, stormAnswers: map[string][]time.Time{}, answering: map[string]bool{}}
 }
 
 // Mentions extracts unique lowercase mention tokens from a text.
@@ -355,9 +372,13 @@ func (router *Router) Ingest(ctx context.Context, in InboundMessage) error {
 	// loop-origin ingest path ever appears, that stops being so (#143).
 	nowT := time.Now()
 	for _, target := range targets {
-		if in.FromLoopID != "" && !router.stormAllow(in.FromLoopID, target.ID, nowT) {
-			router.recordStormDrop(ctx, in.FromLoopID, fromLoopName, target)
-			continue
+		// counted as an answer: a guard that cannot fire today errs to the
+		// tighter limit should it ever fire
+		if in.FromLoopID != "" {
+			if limit := router.stormAllow(in.FromLoopID, target.ID, true, nowT); limit != "" {
+				router.recordStormDrop(ctx, in.FromLoopID, fromLoopName, target, limit)
+				continue
+			}
 		}
 		shown, copies := router.present(target, attachments)
 		env := loop.MessageEnvelope(nowT, loop.Inbound{
@@ -507,11 +528,32 @@ func dmChatFor(in InboundMessage) int64 {
 	return 0
 }
 
-func (router *Router) stormAllow(fromID, toID string, now time.Time) bool {
+// stormAllow spends a delivery from one loop to another against the storm
+// guard, and says which limit refused it, "" for none: the hard cap, which
+// every delivery counts toward, or, for one sent by a turn answering a
+// loop, the limit on answers.
+func (router *Router) stormAllow(fromID, toID string, answering bool, now time.Time) string {
 	key := fromID + "→" + toID
 	router.mu.Lock()
 	defer router.mu.Unlock()
-	times := router.storm[key]
+	all := inWindow(router.storm[key], now)
+	answers := inWindow(router.stormAnswers[key], now)
+	router.storm[key], router.stormAnswers[key] = all, answers
+	switch {
+	case len(all) >= stormHardCap:
+		return stormByHardCap
+	case answering && len(answers) >= stormLimit:
+		return stormByAnswers
+	}
+	router.storm[key] = append(all, now)
+	if answering {
+		router.stormAnswers[key] = append(answers, now)
+	}
+	return ""
+}
+
+// inWindow is the times still inside the storm guard's hour.
+func inWindow(times []time.Time, now time.Time) []time.Time {
 	cutoff := now.Add(-stormWindow)
 	kept := times[:0]
 	for _, sentAt := range times {
@@ -519,22 +561,25 @@ func (router *Router) stormAllow(fromID, toID string, now time.Time) bool {
 			kept = append(kept, sentAt)
 		}
 	}
-	if len(kept) >= stormLimit {
-		router.storm[key] = kept
-		return false
-	}
-	router.storm[key] = append(kept, now)
-	return true
+	return kept
 }
 
-func (router *Router) recordStormDrop(ctx context.Context, fromID, fromName string, target *store.Loop) {
-	router.log.Warn("storm guard dropped delivery", "from", fromName, "to", target.Name)
+// stormLimitOf is the number a storm drop's limit allows an hour.
+func stormLimitOf(limit string) int {
+	if limit == stormByHardCap {
+		return stormHardCap
+	}
+	return stormLimit
+}
+
+func (router *Router) recordStormDrop(ctx context.Context, fromID, fromName string, target *store.Loop, limit string) {
+	router.log.Warn("storm guard dropped delivery", "from", fromName, "to", target.Name, "limit", limit)
 	event := &store.Event{
 		LoopID:  fromID,
 		TS:      time.Now().UnixMilli(),
 		Type:    store.EventTypeHub,
 		Subtype: "storm_drop",
-		Payload: fmt.Sprintf(`{"from":%q,"to":%q,"limit_per_hour":%d}`, fromName, target.Name, stormLimit),
+		Payload: fmt.Sprintf(`{"from":%q,"to":%q,"limit":%q,"limit_per_hour":%d}`, fromName, target.Name, limit, stormLimitOf(limit)),
 	}
 	if _, err := router.store.Events().Insert(ctx, event); err == nil {
 		router.bus.Publish(bus.Item{Kind: bus.KindAgentEvent, LoopID: fromID, Payload: event})

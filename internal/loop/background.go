@@ -50,11 +50,36 @@ func (actor *Actor) backgroundChanged(count int) {
 	if count == actor.background {
 		return
 	}
+	actor.followAnsweringCommands(count)
 	actor.background = count
 	actor.setBackground(context.Background())
 	if actor.state == StateIdle && actor.turn == nil {
 		actor.armIdleTimer()
 	}
+}
+
+// followAnsweringCommands keeps count of the commands a turn answering a
+// loop started, as the CLI's count of running ones moves from
+// actor.background to count. A command that exits is not named, so while
+// one of those may be among the exited, the next turn of the CLI's own
+// answers a loop (ADR-0025, #1971).
+func (actor *Actor) followAnsweringCommands(count int) {
+	switch {
+	case count > actor.background && actor.turn != nil && actor.turnAnswering:
+		actor.answeringCommands += count - actor.background
+	case count < actor.background:
+		actor.answeredExit = actor.answeredExit || actor.answeringCommands > 0
+		actor.answeringCommands = min(actor.answeringCommands, count)
+	}
+}
+
+// backgroundTurnAnswers says whether the turn of the CLI's own opening now
+// answers a loop, as the turn that started the command whose exit woke it
+// did, and spends the exit it was told of.
+func (actor *Actor) backgroundTurnAnswers() bool {
+	answering := actor.answeredExit || actor.answeringCommands > 0
+	actor.answeredExit = false
+	return answering
 }
 
 // endHeldCommands closes an idle process whose commands may no longer
@@ -84,6 +109,7 @@ func (actor *Actor) stopHoldingWhy() string {
 func (actor *Actor) commandsEnded(killedFor string) {
 	ended, by := actor.background, actor.endingBy
 	actor.background, actor.endingBy = 0, ""
+	actor.answeringCommands, actor.answeredExit = 0, false
 	actor.notified, actor.turnTaken, actor.replays = false, false, false
 	if ended == 0 {
 		return
@@ -173,8 +199,10 @@ func (actor *Actor) openBackgroundTurn() {
 	if err := actor.deps.Store.Turns().Create(context.Background(), turn); err != nil {
 		actor.log().Error("turn create", "err", err)
 	}
+	answering := actor.backgroundTurnAnswers()
+	actor.turnAnswering = answering
 	if actor.deps.OnTurnStart != nil {
-		actor.deps.OnTurnStart(&actor.loop)
+		actor.deps.OnTurnStart(&actor.loop, answering)
 	}
 	actor.turn = turn
 	actor.turnTaken = true // no message of the hub's waits on it

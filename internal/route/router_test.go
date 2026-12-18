@@ -66,7 +66,7 @@ func TestSendBudget(t *testing.T) {
 	if !router.sendAllow("l2") {
 		t.Fatal("another loop's budget affected")
 	}
-	router.StartTurn("l1")
+	router.StartTurn("l1", false)
 	if !router.sendAllow("l1") {
 		t.Fatal("send refused after a fresh turn")
 	}

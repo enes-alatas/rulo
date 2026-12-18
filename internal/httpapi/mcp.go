@@ -54,6 +54,11 @@ type sendMessageOut struct {
 	// Dismissed is the reference of the lost message a dismissal resolved,
 	// in their place too.
 	Dismissed string `json:"dismissed,omitempty"`
+	// Dropped names the loops a channel message addressed that the storm
+	// guard kept it from, beside its ref, and DroppedWhy says why: the
+	// message is stored, but reached none of them (#1969).
+	Dropped    []string `json:"dropped,omitempty"`
+	DroppedWhy string   `json:"dropped_why,omitempty"`
 }
 
 // mcpHandler serves /mcp to a caller whose loop admits lets onto this
@@ -187,11 +192,20 @@ func (server *Server) sendMessageTool(caller *store.Loop, held error) func(conte
 		if in.Vote != nil {
 			req.Vote = *in.Vote
 		}
+		var dropped []string
+		var droppedWhy string
 		kind, serr := req.Kind()
 		if serr != nil {
 			return nil, sendMessageOut{}, serr
 		}
-		send := server.Router.Send
+		send := func(ctx context.Context, req route.SendRequest) (*store.Message, *route.SendError, error) {
+			sent, serr, err := server.Router.Send(ctx, req)
+			if sent == nil {
+				return nil, serr, err
+			}
+			dropped, droppedWhy = sent.Dropped, sent.Why
+			return sent.Message, serr, err
+		}
 		switch kind {
 		case "react":
 			send = server.Router.SendReaction
@@ -222,7 +236,7 @@ func (server *Server) sendMessageTool(caller *store.Loop, held error) func(conte
 		case "dismiss":
 			return nil, sendMessageOut{Dismissed: loop.MessageRef(msg.ID)}, nil
 		}
-		return nil, sendMessageOut{MessageID: msg.ID, Ref: loop.MessageRef(msg.ID)}, nil
+		return nil, sendMessageOut{MessageID: msg.ID, Ref: loop.MessageRef(msg.ID), Dropped: dropped, DroppedWhy: droppedWhy}, nil
 	}
 }
 
