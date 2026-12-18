@@ -82,11 +82,14 @@ func TestNativeReplyToLoopReachesThatLoopOnly(t *testing.T) {
 func TestLoopReplyToPeerAddressesItAndQuotes(t *testing.T) {
 	t.Parallel()
 	operator := user{ID: 5252, First: "Operator", Username: "operator"}
+	// Each script speaks once and then only echoes: two loops that keep
+	// addressing each other would run into the storm guard, and the newest
+	// "I do" read below would be the one it dropped.
 	wsAlpha := workspaceWithScript(t, "!ctx 0\n"+
-		`!send {"destination":"channel:fleet","text":"@beta who owns the migration?"}`+"\n")
+		`!send {"destination":"channel:fleet","text":"@beta who owns the migration?"}`+"\n!echo\n")
 	// beta answers its own creation tick, then replies to alpha's question
 	wsBeta := workspaceWithScript(t, "!ctx 0\n"+
-		`!send {"destination":"channel:fleet","text":"I do","reply_to":"$ref"}`+"\n")
+		`!send {"destination":"channel:fleet","text":"I do","reply_to":"$ref"}`+"\n!echo\n")
 	srv, tg := startTelegramFleet(t, operator,
 		map[string]any{"workspace_path": wsAlpha}, map[string]any{"workspace_path": wsBeta})
 
