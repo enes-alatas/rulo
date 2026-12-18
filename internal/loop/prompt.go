@@ -107,6 +107,12 @@ type Catalog struct {
 	// Owner is the person this loop may message privately, when one is
 	// configured (#73).
 	Owner *Person
+	// OwnerUser is the hub user who owns the loop, by name, and "" for
+	// nobody or an unclaimed owner. OwnerUnreachable is why owner_dm can't
+	// reach them on the loop's surface, and "" when it can. When it is set,
+	// Owner is nil although the loop has an owner (ADR-0075).
+	OwnerUser        string
+	OwnerUnreachable string
 	// OwnerDMReady reports that the private chat with the owner exists, or
 	// can be opened. A Telegram bot cannot open one, so until the owner
 	// writes first an owner_dm send is refused — the loop should ask in
@@ -311,6 +317,27 @@ func FleetRulesSection(rules []*store.FleetRule) string {
 	return text.String()
 }
 
+// OwnerUnreachable says why the loop's owner user can't be reached on its
+// surface, and the fix: the owner_dm refusal's text, and the catalog's
+// reason beside the owner's name, so the two never disagree (ADR-0075).
+func OwnerUnreachable(from *store.Loop) string {
+	surface := "Telegram"
+	if from.Surface() == store.SurfaceSlack {
+		surface = "Slack"
+	}
+	switch from.OwnerReach {
+	case store.OwnerBlocked:
+		return "your owner's " + surface + " account is blocked on this hub, so nothing reaches them here; " +
+			"an admin unblocks it in the control room"
+	case store.OwnerOtherWorkspace:
+		return "your owner's Slack account is in another workspace than this loop's app, so nothing reaches them here; " +
+			"they link their account in this workspace in the control room, Settings → Account"
+	default:
+		return "your owner has no " + surface + " account linked, so nothing reaches them here; " +
+			"they link one in the control room, Settings → Account"
+	}
+}
+
 // section renders WHO YOU CAN ADDRESS: the identities this loop can name,
 // and what is missing when it cannot reach someone. Addressing is the one
 // thing a loop cannot work out for itself — a name it guesses reaches
@@ -330,9 +357,14 @@ func (cat Catalog) section(loopRecord *store.Loop) string {
 	case conv.Surface == "":
 		if cat.Owner != nil {
 			fmt.Fprintf(&text, "- Your owner is %s.\n", cat.Owner.Label())
+		} else if cat.OwnerUser != "" {
+			fmt.Fprintf(&text, "- Your owner is %s, a user of this hub.\n", cat.OwnerUser)
 		}
 		text.WriteString("- You have no surface attached, so there is no owner_dm: control_room,\n" +
 			"  which every user of this hub reads, is your line to the operator.\n")
+	case cat.Owner == nil && cat.OwnerUnreachable != "":
+		fmt.Fprintf(&text, "- Your owner is %s, a user of this hub, but owner_dm can't reach them:\n"+
+			"  %s.\n  Until it can, ask %s.\n", cat.OwnerUser, cat.OwnerUnreachable, askIn)
 	case cat.Owner == nil:
 		fmt.Fprintf(&text, "- You have no owner configured, so owner_dm has nobody to reach.\n"+
 			"  Ask %s for the operator to set one.\n", askIn)

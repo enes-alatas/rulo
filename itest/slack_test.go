@@ -761,7 +761,9 @@ func TestSlackOwnerFollowsTheWorkspace(t *testing.T) {
 		slackBot{UserID: "U0ELSE", Name: "else", TeamID: "T0OTHER", TeamName: "Other"})
 	dataDir := t.TempDir()
 	srv := startServerArgs(t, dataDir, "--runtime", "bare", "--slack-api-base", slack.srv.URL)
-	srv.createLoop("terra", slackPair(slackAppToken, slackBotToken))
+	terraReq := slackPair(slackAppToken, slackBotToken)
+	terraReq["workspace_path"], terraReq["workspace_mode"] = workspaceWithScript(t, "!sysprompt\n"), "dir"
+	srv.createLoop("terra", terraReq)
 	srv.stop()
 	seedSlackSender(t, dataDir, "U0ALICE", "T0ACME", "Alice", "allowed")
 	seedSlackLink(t, srv, "alice", "U0ALICE")
@@ -782,6 +784,14 @@ func TestSlackOwnerFollowsTheWorkspace(t *testing.T) {
 	ownerAfter(slackPair("", ""))
 	if got := ownerAfter(slackPair(slackOtherAppToken, slackOtherBotToken)); got.OwnerUser != "alice" || got.OwnerSlackUserID != "" || got.OwnerDMReady {
 		t.Fatalf("an app from another workspace: user %q, reaching %q, ready %v; want alice, unreachable", got.OwnerUser, got.OwnerSlackUserID, got.OwnerDMReady)
+	}
+	// the catalog names alice with the reason, never "no owner configured"
+	// (#1959). The restart above can cut the creation turn short, so this
+	// rotates whatever session the loop holds.
+	prompt := waitPromptAfterRotation(t, srv, "terra", srv.loop("terra").CurrentSessionID)
+	if !strings.Contains(prompt, "Your owner is alice, a user of this hub, but owner_dm can't reach them:") ||
+		!strings.Contains(prompt, "is in another workspace than this loop's app") {
+		t.Fatalf("a loop whose owner's Slack link is in another workspace reads its owner as:\n%s", prompt)
 	}
 }
 

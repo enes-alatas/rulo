@@ -1205,6 +1205,16 @@ func catalogOf(db store.Store, self *store.Loop) loop.Catalog {
 	}
 	cat := loop.Catalog{Conversations: loop.ConversationsOf(self, channels, loops, rooms), OwnerDMReady: self.OwnerDMReady()}
 	cat.BotUsername, _ = botOf(self)
+	// an owner user the loop can't reach is named with why, never read as
+	// no owner at all (ADR-0075)
+	if self.OwnerUserID != "" {
+		if user, err := db.Users().Get(ctx, self.OwnerUserID); err == nil {
+			cat.OwnerUser = user.Name
+			if self.OwnerReach != "" {
+				cat.OwnerUnreachable = loop.OwnerUnreachable(self)
+			}
+		}
+	}
 	// a team that cannot be read goes unnamed, as its channels still list
 	if self.Team != "" {
 		if team, err := db.Teams().Get(ctx, self.Team); err == nil {

@@ -471,6 +471,37 @@ func TestCatalogSection(t *testing.T) {
 			notWant: []string{"owner_dm reaches them privately"},
 		},
 		{
+			name: "an owner user with no link on the surface",
+			cat: Catalog{OwnerUser: "noa", Conversations: telegramInFleet,
+				OwnerUnreachable: OwnerUnreachable(&store.Loop{TGBotToken: "synthetic", OwnerReach: store.OwnerNoLink})},
+			want: []string{
+				"Your owner is noa, a user of this hub, but owner_dm can't reach them:\n" +
+					"  your owner has no Telegram account linked, so nothing reaches them here; they link one in the control room, Settings → Account.\n  Until it can, ask in control_room.\n",
+			},
+			notWant: []string{"no owner configured", "message your bot once"},
+		},
+		{
+			name: "an owner user whose sender is blocked",
+			cat: Catalog{OwnerUser: "noa", Conversations: telegramInFleet,
+				OwnerUnreachable: OwnerUnreachable(&store.Loop{TGBotToken: "synthetic", OwnerReach: store.OwnerBlocked})},
+			want:    []string{"your owner's Telegram account is blocked on this hub"},
+			notWant: []string{"no owner configured"},
+		},
+		{
+			name: "an owner user linked in another Slack workspace",
+			cat: Catalog{OwnerUser: "noa", Conversations: telegramInFleet,
+				OwnerUnreachable: OwnerUnreachable(&store.Loop{SlackBotToken: "synthetic", OwnerReach: store.OwnerOtherWorkspace})},
+			want:    []string{"your owner's Slack account is in another workspace than this loop's app"},
+			notWant: []string{"no owner configured"},
+		},
+		{
+			name: "no surface, an owner user it can't reach",
+			cat: Catalog{OwnerUser: "noa", Conversations: Conversations{Channels: []Channel{fleetChannel}},
+				OwnerUnreachable: "unused"},
+			want:    []string{"Your owner is noa, a user of this hub.\n", "You have no surface attached"},
+			notWant: []string{"unused", "no owner configured"},
+		},
+		{
 			name:    "no owner at all",
 			cat:     Catalog{Conversations: telegramInFleet},
 			want:    []string{"no owner configured, so owner_dm has nobody to reach.\n  Ask in control_room"},
