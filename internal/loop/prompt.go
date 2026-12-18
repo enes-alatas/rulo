@@ -774,6 +774,9 @@ type Envelope struct {
 	Ref string `json:"ref,omitempty"`
 	// Corrects is set on a correction's envelope, nil on any other.
 	Corrects *Correction `json:"corrects,omitempty"`
+	// FromLoop is set on a message another loop sent: a turn it wakes
+	// answers a loop, which the storm guard counts (ADR-0025, #1971).
+	FromLoop bool `json:"from_loop,omitempty"`
 	// crashes counts the claude processes that died running this envelope,
 	// so a message that joins a batch already being retried is counted from
 	// its own first attempt (#1189). The hub's memory only: never stored.
@@ -985,6 +988,7 @@ func MessageEnvelope(now time.Time, in Inbound) Envelope {
 		Channel:      in.Channel,
 		TGChatID:     in.TGChatID,
 		Ref:          in.Ref,
+		FromLoop:     in.FromLoop,
 	}
 	if in.EditOf != "" {
 		env.Corrects = &Correction{Ref: in.EditOf, Kind: in.EditKind}

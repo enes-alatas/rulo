@@ -3,6 +3,7 @@
 package itest
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -132,7 +133,9 @@ func TestAllIsAReservedLoopName(t *testing.T) {
 
 // A pair the storm guard has already limited stays limited inside a
 // broadcast: @all is deliberate addressing, not a way around the per-pair
-// hourly cap. The loops it has not exhausted still receive it.
+// hourly cap. The loops it has not exhausted still receive it. No loop
+// woke the turns these sends are made in, so the hard cap is what they
+// exhaust (ADR-0025, #1971).
 func TestBroadcastDoesNotBypassTheStormGuard(t *testing.T) {
 	t.Parallel()
 	s := startServer(t, t.TempDir())
@@ -141,14 +144,15 @@ func TestBroadcastDoesNotBypassTheStormGuard(t *testing.T) {
 	}
 	sess := mcpSession(t, s, hubMCPToken(t, s, "aster"))
 
-	// exhaust aster→briar: the guard allows 12 deliveries an hour. The
-	// per-turn send cap is 10, so a turn boundary in the middle reopens
-	// aster's budget without touching the guard.
-	for i := 0; i < stormLimitPerHour; i++ {
-		if i == 10 {
-			s.message("aster", "a turn of its own")
+	// exhaust aster→briar: the guard's hard cap allows 60 deliveries an
+	// hour. The per-turn send cap is 10, so a turn boundary every ten
+	// reopens aster's budget without touching the guard.
+	for i := 0; i < stormHardCap; i++ {
+		if i > 0 && i%10 == 0 {
+			turnText := fmt.Sprintf("a turn of its own, %d", i/10)
+			s.message("aster", turnText)
 			s.waitTurn("aster", 30*time.Second, func(tn turn) bool {
-				return strings.Contains(tn.ResultText, "a turn of its own")
+				return strings.Contains(tn.ResultText, turnText)
 			})
 		}
 		res := callSend(t, sess, map[string]any{
@@ -159,6 +163,11 @@ func TestBroadcastDoesNotBypassTheStormGuard(t *testing.T) {
 		}
 	}
 
+	// and a turn of its own for the broadcast, the last one's ten spent
+	s.message("aster", "a turn for the broadcast")
+	s.waitTurn("aster", 30*time.Second, func(tn turn) bool {
+		return strings.Contains(tn.ResultText, "a turn for the broadcast")
+	})
 	res := callSend(t, sess, map[string]any{
 		"destination": "channel:fleet", "text": "@all one past the limit",
 	})
@@ -179,7 +188,3 @@ func TestBroadcastDoesNotBypassTheStormGuard(t *testing.T) {
 		}
 	}
 }
-
-// stormLimitPerHour mirrors internal/route's per-pair cap; the test drives
-// the guard through the public surface, so it has to know the number.
-const stormLimitPerHour = 12

@@ -158,8 +158,10 @@ type Deps struct {
 	// runtime ("" = don't connect the tool). Wired in cmd, which knows the
 	// listen address and each runtime's network path to it (ADR-0026).
 	MCPEndpoint func(loopRecord *store.Loop) string
-	// OnTurnStart opens the loop's per-turn send budget (ADR-0026).
-	OnTurnStart func(loopRecord *store.Loop)
+	// OnTurnStart opens the loop's per-turn send budget (ADR-0026), and
+	// says whether the turn answers another loop: a message from one woke
+	// it, which the storm guard counts what it sends by (ADR-0025, #1971).
+	OnTurnStart func(loopRecord *store.Loop, answering bool)
 	// SendsThisTurn summarizes the messages the loop has sent since its
 	// budget last opened — what a redelivered batch's fresh session is told,
 	// so it can identify the lost turn's sends and not repeat them
@@ -323,6 +325,17 @@ type Actor struct {
 	replays    bool // the live process replays the hub's messages, so turnTaken can be read
 	endedTold  int  // ended background commands the turn in flight was told of
 	backoff    time.Duration
+
+	// turnAnswering is whether the turn in flight answers a loop, which
+	// the storm guard counts what it sends by (ADR-0025, #1971).
+	// answeringCommands is how many of the background commands a turn
+	// answering a loop started, and answeredExit that one may have exited
+	// since a turn of the CLI's own last opened: a command's exit wakes a
+	// turn that answers as the one that started it did. The CLI reports a
+	// count, not which command exited, so a doubt counts as answering.
+	turnAnswering     bool
+	answeringCommands int
+	answeredExit      bool
 	// unwritten is the session id mintSession chose, while nothing says the
 	// CLI has written it: a process killed at its init leaves no session
 	// (FIDELITY.md). So a wake whose spawn failed, or whose process died
@@ -1678,10 +1691,12 @@ func (actor *Actor) sendBatch(batch []Envelope) {
 
 	texts := make([]string, 0, len(batch))
 	trigger := store.TriggerTick
+	answering := false
 	for _, env := range batch {
 		if env.Trigger != store.TriggerTick {
 			trigger = env.Trigger
 		}
+		answering = answering || env.FromLoop
 		if env.wakeOnly() {
 			// it woke the loop for a reaction or vote, which the notes above tell
 			continue
@@ -1708,8 +1723,9 @@ func (actor *Actor) sendBatch(batch []Envelope) {
 			text = note.String() + "\n\n---\n\n" + text
 		}
 	}
+	actor.turnAnswering = answering
 	if actor.deps.OnTurnStart != nil {
-		actor.deps.OnTurnStart(&actor.loop)
+		actor.deps.OnTurnStart(&actor.loop, answering)
 	}
 	if !actor.handoffTurn {
 		if note := actor.takeEndedNote(); note != "" {

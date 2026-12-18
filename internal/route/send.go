@@ -91,13 +91,24 @@ func (req SendRequest) Kind() (string, *SendError) {
 type Sent struct {
 	Message *store.Message
 	Dropped []string
+	// Why says which of the guard's limits kept it from them, and what
+	// the sender can do about it, "" when nothing was dropped.
+	Why string
 }
 
-// DroppedWhy is why the loops a Sent names did not get it, and what the
-// sender can do about it, for the answer to the send.
-var DroppedWhy = fmt.Sprintf("the storm guard delivers at most %d messages an hour from one loop to another, "+
-	"and these loops have had that many from you; they did not get this message. "+
-	"Put what is left for them into fewer messages, or send it later", stormLimit)
+// droppedWhy is a Sent's Why for the limits its drops hit.
+func droppedWhy(limits map[string]bool) string {
+	var why []string
+	if limits[stormByAnswers] {
+		why = append(why, fmt.Sprintf("at most %d messages an hour from one loop to another when they answer a loop's message", stormLimit))
+	}
+	if limits[stormByHardCap] {
+		why = append(why, fmt.Sprintf("at most %d messages an hour from one loop to another, of any kind", stormHardCap))
+	}
+	return "the storm guard delivers " + strings.Join(why, ", and ") +
+		", and these loops have had that many from you; they did not get this message. " +
+		"Put what is left for them into fewer messages, or send it later"
+}
 
 // SendError is a typed refusal the model sees in-turn and can correct.
 // Code is stable and machine-readable; Detail says what to change.
@@ -319,15 +330,21 @@ func (router *Router) Send(ctx context.Context, req SendRequest) (*Sent, *SendEr
 	// addressed (#143). Delivery itself still has to wait for the insert:
 	// an envelope carries the message's reference, which is its row id.
 	now := time.Now()
+	router.mu.Lock()
+	answering := router.answering[req.From.ID]
+	router.mu.Unlock()
 	var delivering []*store.Loop
 	var dropped []*store.Loop
+	dropLimit := map[string]string{}
 	for _, target := range targets {
-		if router.stormAllow(req.From.ID, target.ID, now) {
+		limit := router.stormAllow(req.From.ID, target.ID, answering, now)
+		if limit == "" {
 			delivering = append(delivering, target)
 			msg.DeliveredTo = append(msg.DeliveredTo, target.ID)
 			continue
 		}
 		dropped = append(dropped, target)
+		dropLimit[target.ID] = limit
 	}
 
 	if err := router.store.Messages().Insert(ctx, msg); err != nil {
@@ -372,7 +389,7 @@ func (router *Router) Send(ctx context.Context, req SendRequest) (*Sent, *SendEr
 	// After the insert, so a relay's tail reads in the order it happened:
 	// the message, then the drops it caused.
 	for _, target := range dropped {
-		router.recordStormDrop(ctx, req.From.ID, req.From.Name, target)
+		router.recordStormDrop(ctx, req.From.ID, req.From.Name, target, dropLimit[target.ID])
 	}
 	router.recordSend(req.From.ID, msg.Destination(), text)
 	router.bus.Publish(bus.Item{Kind: bus.KindMessage, LoopID: req.From.ID, Payload: &MessagePayload{
@@ -413,10 +430,15 @@ func (router *Router) Send(ctx context.Context, req SendRequest) (*Sent, *SendEr
 		}
 	}
 	answer := &Sent{Message: msg}
+	limits := map[string]bool{}
 	for _, target := range dropped {
 		answer.Dropped = append(answer.Dropped, target.Name)
+		limits[dropLimit[target.ID]] = true
 	}
-	slices.Sort(answer.Dropped)
+	if len(dropped) > 0 {
+		slices.Sort(answer.Dropped)
+		answer.Why = droppedWhy(limits)
+	}
 	return answer, nil, nil
 }
 
@@ -652,13 +674,18 @@ func (router *Router) sendAllow(loopID string) bool {
 	return true
 }
 
-// StartTurn opens a fresh per-turn send budget for a loop. The runner calls
-// it at every turn start.
-func (router *Router) StartTurn(loopID string) {
+// StartTurn opens a fresh per-turn send budget for a loop, and says
+// whether the turn answers a loop, which the storm guard counts what it
+// sends by. The runner calls it at every turn start.
+func (router *Router) StartTurn(loopID string, answering bool) {
 	router.mu.Lock()
 	defer router.mu.Unlock()
 	delete(router.sendBudget, loopID)
 	delete(router.turnSends, loopID)
+	if router.answering == nil {
+		router.answering = map[string]bool{}
+	}
+	router.answering[loopID] = answering
 }
 
 // TurnSends reports what the loop has sent since its budget last opened,

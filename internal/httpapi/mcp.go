@@ -193,6 +193,7 @@ func (server *Server) sendMessageTool(caller *store.Loop, held error) func(conte
 			req.Vote = *in.Vote
 		}
 		var dropped []string
+		var droppedWhy string
 		kind, serr := req.Kind()
 		if serr != nil {
 			return nil, sendMessageOut{}, serr
@@ -202,7 +203,7 @@ func (server *Server) sendMessageTool(caller *store.Loop, held error) func(conte
 			if sent == nil {
 				return nil, serr, err
 			}
-			dropped = sent.Dropped
+			dropped, droppedWhy = sent.Dropped, sent.Why
 			return sent.Message, serr, err
 		}
 		switch kind {
@@ -235,11 +236,7 @@ func (server *Server) sendMessageTool(caller *store.Loop, held error) func(conte
 		case "dismiss":
 			return nil, sendMessageOut{Dismissed: loop.MessageRef(msg.ID)}, nil
 		}
-		out := sendMessageOut{MessageID: msg.ID, Ref: loop.MessageRef(msg.ID), Dropped: dropped}
-		if len(dropped) > 0 {
-			out.DroppedWhy = route.DroppedWhy
-		}
-		return nil, out, nil
+		return nil, sendMessageOut{MessageID: msg.ID, Ref: loop.MessageRef(msg.ID), Dropped: dropped, DroppedWhy: droppedWhy}, nil
 	}
 }
 

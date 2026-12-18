@@ -585,8 +585,8 @@ func main() {
 			}
 			return "http://" + net.JoinHostPort(host, port) + "/mcp"
 		},
-		OnTurnStart: func(loopRecord *store.Loop) {
-			router.StartTurn(loopRecord.ID)
+		OnTurnStart: func(loopRecord *store.Loop, answering bool) {
+			router.StartTurn(loopRecord.ID, answering)
 		},
 		SendsThisTurn: func(loopID string) []string {
 			return router.TurnSends(loopID)
