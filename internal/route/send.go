@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -84,6 +85,20 @@ func (req SendRequest) Kind() (string, *SendError) {
 		"a send is one of a message, a react, a vote, a close_poll or a dismiss; this one is " + strings.Join(kinds, " and ")}
 }
 
+// Sent is a message Send stored, and the loops it addressed that the storm
+// guard kept it from, by name: the sender is told in the same turn, since
+// the message reached nobody there (#1969).
+type Sent struct {
+	Message *store.Message
+	Dropped []string
+}
+
+// DroppedWhy is why the loops a Sent names did not get it, and what the
+// sender can do about it, for the answer to the send.
+var DroppedWhy = fmt.Sprintf("the storm guard delivers at most %d messages an hour from one loop to another, "+
+	"and these loops have had that many from you; they did not get this message. "+
+	"Put what is left for them into fewer messages, or send it later", stormLimit)
+
 // SendError is a typed refusal the model sees in-turn and can correct.
 // Code is stable and machine-readable; Detail says what to change.
 type SendError struct {
@@ -149,10 +164,11 @@ const retiredGroup = "there is no fleet channel any more, and no group: send to 
 // Send validates, persists, and delivers one explicit loop message
 // (ADR-0026). A *SendError is a refusal for the model to correct in-turn;
 // error is an internal failure. Group recipients come from @mentions in the
-// text — resolved loops are delivered to (behind the storm guard), and a
-// known human counts as a recipient that wakes nothing. Private destinations
-// never deliver to loops, whatever the text mentions.
-func (router *Router) Send(ctx context.Context, req SendRequest) (*store.Message, *SendError, error) {
+// text — resolved loops are delivered to, behind the storm guard, whose drops
+// the answer names — and a known human counts as a recipient that wakes
+// nothing. Private destinations never deliver to loops, whatever the text
+// mentions.
+func (router *Router) Send(ctx context.Context, req SendRequest) (*Sent, *SendError, error) {
 	text := strings.TrimSpace(req.Text)
 	if text == "" {
 		if req.Poll != nil {
@@ -396,7 +412,12 @@ func (router *Router) Send(ctx context.Context, req SendRequest) (*store.Message
 			router.log.Warn("deliver to unknown runtime", "loop", target.Name)
 		}
 	}
-	return msg, nil, nil
+	answer := &Sent{Message: msg}
+	for _, target := range dropped {
+		answer.Dropped = append(answer.Dropped, target.Name)
+	}
+	slices.Sort(answer.Dropped)
+	return answer, nil, nil
 }
 
 // resendTarget resolves an explicit resend reference to the failure it

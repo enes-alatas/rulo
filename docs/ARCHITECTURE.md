@@ -85,7 +85,7 @@ Use these words exactly — in code, UI, docs, and prompts. Don't introduce syno
 | **trace relay** | The egress proxy's second listener, on OTLP's port: a docker loop's claude exports its traces there, and the relay forwards them to the operator's Langfuse with the ingest key the loop never holds, stamped with the loop whose network they came in on. It takes trace uploads alone and answers with a status alone, so a loop writes spans through it and reads nothing back (ADR-0064). |
 | **connection** | An org-level tool credential/config attachable to loops, of a kind: an `env-var`, an `mcp-server`, or a `github-app`, whose key the hub keeps and whose installation tokens a loop fetches from the hub (ADR-0043). |
 | **control room** | The web UI. |
-| **storm guard** | The rate limit on loop→loop delivery. A recipient it refuses is not listed in the message's `delivered_to` — that field names the loops a message reached, not the ones it addressed — and the refusal is recorded as a `storm_drop` event on the sender. |
+| **storm guard** | The rate limit on loop→loop delivery. A recipient it refuses is not listed in the message's `delivered_to` — that field names the loops a message reached, not the ones it addressed — and the refusal is recorded as a `storm_drop` event on the sender, and named in the answer to its `send_message` (`dropped`). |
 
 ## Shape
 
