@@ -1238,6 +1238,11 @@ type LoopStore interface {
 	// deleted, and an unclaimed account has no user to come back through
 	// (ADR-0075). A user's ownership is left as it is.
 	DropClaims(ctx context.Context, person string, updatedAt int64) error
+	// OwnerReaches is every user, name-sorted, with whether owner_dm
+	// would reach them were they the loop's owner: the OwnerReach a read
+	// of the loop would give them (ADR-0075). ErrNotFound if the loop is
+	// gone.
+	OwnerReaches(ctx context.Context, id string) ([]OwnerCandidate, error)
 	// SetOwnerDMChat records the private chat tgUserID, the person owner_dm
 	// reaches, has written from, which is the only way a bot learns an
 	// address it cannot open itself.
@@ -2863,6 +2868,14 @@ const (
 	// OwnerOtherWorkspace: their Slack link is in another workspace.
 	OwnerOtherWorkspace = "other_workspace"
 )
+
+// OwnerCandidate is a user who could own a loop, by name, and why owner_dm
+// wouldn't reach them on its surface: one of the OwnerReach values, ""
+// when it would. It holds no chat account id.
+type OwnerCandidate struct {
+	User  string `json:"user"`
+	Reach string `json:"reach"`
+}
 
 // OwnerUnclaimed reports whether the loop holds an unclaimed owner, an
 // account linked to no user (ADR-0075): the one on its own

@@ -357,7 +357,7 @@ func TestEveryStoreWriteIsClassified(t *testing.T) {
 			"Create": false, "Edit": false,
 			"Delete": false, "Get": false, "GetByHubMCPToken": false,
 			"GetByName": false, "List": false,
-			"SetOwnerUser": false, "DropClaims": false, "SetOwnerDMChat": false, "SetPromptHash": false,
+			"SetOwnerUser": false, "DropClaims": false, "OwnerReaches": false, "SetOwnerDMChat": false, "SetPromptHash": false,
 			"SetRuntime": false, "SetWorkstationOff": false,
 			// counts, and a store.BackgroundEnded* value, never text
 			"SetBackground": false,

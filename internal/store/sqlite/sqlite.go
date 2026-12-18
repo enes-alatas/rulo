@@ -245,33 +245,37 @@ const loopCols = `id, name, mission, model, workspace_mode, workspace_path, repo
 	slack_app_token, slack_bot_token, slack_bot_user_id, slack_bot_name, slack_team_id, slack_team_name,
 	owner_slack_user_id, owner_slack_dm_channel`
 
-const loopReadCols = loopCols + `,
+var loopReadCols = loopCols + `,
 	created_by, updated_by, doing, doing_at, hub_mcp_token_hash <> '', hub_mcp_token_hash,
 	cloud_allowlist_digest, cloud_allowlist_confirmed_at, cloud_check, cloud_script_digest, paused_by, COALESCE(team, ''),
 	background_running, background_ended, background_ended_by,
 	COALESCE((SELECT claude_login FROM teams WHERE teams.name=loops.team), ''),
 	COALESCE(owner_user_id, ''), owner_dm_person,
-	` + ownerLinkCols
+	` + ownerLinkCols("loops.owner_user_id")
 
-// ownerLinkCols read the owner user's links, as they stand at this read
-// (ADR-0075): the Telegram one and its sender's status, then
-// the Slack one with its sender's status and workspace. resolveOwner
-// picks the loop's surface's.
-const ownerLinkCols = `COALESCE((SELECT person FROM user_links
-		WHERE user_id = loops.owner_user_id AND surface = 'telegram'), ''),
+// ownerLinkCols reads a user's links as they stand at this read
+// (ADR-0075): the Telegram one and its sender's status, then the Slack
+// one with its sender's status and workspace. userID is the column the
+// query correlates on, the loop's owner_user_id or a user's id; it is
+// always a constant of this package, never input. resolveOwner picks the
+// loop's surface's.
+func ownerLinkCols(userID string) string {
+	return `COALESCE((SELECT person FROM user_links
+		WHERE user_id = ` + userID + ` AND surface = 'telegram'), ''),
 	COALESCE((SELECT sender.status FROM user_links link JOIN tg_senders sender
 		ON sender.tg_user_id = CAST(substr(link.person, 4) AS INTEGER)
-		WHERE link.user_id = loops.owner_user_id AND link.surface = 'telegram'), ''),
+		WHERE link.user_id = ` + userID + ` AND link.surface = 'telegram'), ''),
 	COALESCE((SELECT person FROM user_links
-		WHERE user_id = loops.owner_user_id AND surface = 'slack'), ''),
+		WHERE user_id = ` + userID + ` AND surface = 'slack'), ''),
 	COALESCE((SELECT sender.status FROM user_links link JOIN slack_senders sender
 		ON sender.slack_user_id = substr(link.person, 7)
-		WHERE link.user_id = loops.owner_user_id AND link.surface = 'slack'), ''),
+		WHERE link.user_id = ` + userID + ` AND link.surface = 'slack'), ''),
 	COALESCE((SELECT sender.team_id FROM user_links link JOIN slack_senders sender
 		ON sender.slack_user_id = substr(link.person, 7)
-		WHERE link.user_id = loops.owner_user_id AND link.surface = 'slack'), '')`
+		WHERE link.user_id = ` + userID + ` AND link.surface = 'slack'), '')`
+}
 
-// ownerLinks is what ownerLinkCols read.
+// ownerLinks is what ownerLinkCols reads.
 type ownerLinks struct {
 	telegram, telegramStatus, slack, slackStatus, slackTeam string
 }
@@ -759,6 +763,37 @@ func (table loops) DropClaims(ctx context.Context, person string, updatedAt int6
 			WHERE owner_tg_user_id=? AND owner_user_id IS NULL`, updatedAt, tgUserID)
 	}
 	return err
+}
+
+// OwnerReaches answers, for every user by name, whether owner_dm would
+// reach them were they the loop's owner, as a read of the loop resolves
+// its own owner: the same columns, read for each user, and the same rule
+// (ADR-0075).
+func (table loops) OwnerReaches(ctx context.Context, id string) ([]store.OwnerCandidate, error) {
+	loopRecord, err := table.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := table.db.QueryContext(ctx, `SELECT users.id, users.name, `+
+		ownerLinkCols("users.id")+` FROM users ORDER BY users.name`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []store.OwnerCandidate{}
+	for rows.Next() {
+		var userID, name string
+		var links ownerLinks
+		if err := rows.Scan(&userID, &name, &links.telegram, &links.telegramStatus,
+			&links.slack, &links.slackStatus, &links.slackTeam); err != nil {
+			return nil, err
+		}
+		candidate := *loopRecord
+		candidate.OwnerUserID, candidate.OwnerReach = userID, ""
+		resolveOwner(&candidate, links, "")
+		out = append(out, store.OwnerCandidate{User: name, Reach: candidate.OwnerReach})
+	}
+	return out, rows.Err()
 }
 
 // claimLinked hands every loop an account linked to a user owns unclaimed
