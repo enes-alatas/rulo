@@ -1,6 +1,6 @@
 # ADR-0025: Private DMs and shared groups with explicit delivery
 
-Date: 2026-09-14 · Status: accepted (operator agreement; implementation pending) · Amended: 2026-09-15 (sending contract); 2026-09-16 (native replies); 2026-09-17 (`@all` eligibility); 2026-09-20 (item 4 is a Surface rule); 2026-09-21 (inbound replies resolve by author); 2026-09-23 (item 2: the group is the hub's, and the mirror is asymmetric); 2026-10-01 (items 2 and 7 hold per channel, ADR-0038); 2026-11-13 (item 9: Activity is the figures page); 2026-12-17 (an unreachable owner is a refusal, ADR-0075, #1926)
+Date: 2026-09-14 · Status: accepted (operator agreement; implementation pending) · Amended: 2026-09-15 (sending contract); 2026-09-16 (native replies); 2026-09-17 (`@all` eligibility); 2026-09-20 (item 4 is a Surface rule); 2026-09-21 (inbound replies resolve by author); 2026-09-23 (item 2: the group is the hub's, and the mirror is asymmetric); 2026-10-01 (items 2 and 7 hold per channel, ADR-0038); 2026-11-13 (item 9: Activity is the figures page); 2026-12-17 (an unreachable owner is a refusal, ADR-0075, #1926); 2026-12-18 (the storm guard counts answers to loops, as a trial, #1971)
 
 ## Context
 
@@ -264,3 +264,51 @@ user, with no usable link on the loop's surface: none there, a blocked
 sender, or a Slack link in another workspace. The send is refused with
 the reason and the fix, and nothing is substituted, as this ADR
 requires. ADR-0026's amendment of the same date records the reasons.
+
+**Amendment (2026-12-18, #1971): the storm guard counts answers, as a
+trial.** Item 7 keeps storm protection on loop-origin deliveries without
+saying what it counts. As built, the guard allows 12 deliveries per
+ordered loop pair per hour and counts every one, whatever caused it. That
+stops loops answering each other without end, which is what it is for. It
+also stops a loop handing out work to its team, which is not a storm: on
+2026-12-17 a coordinating loop had 18 deliveries dropped in 25 minutes
+across four teammates (#1969). The operator chose to try counting only
+the deliveries that answer another loop:
+
+- **A delivery sent by a turn a loop woke counts toward the 12.** A
+  delivery from A to B counts when the turn of A that sent it was woken
+  by a message from another loop, any loop, B or not. A batch with a
+  loop's message in it counts as woken by one, whatever else is in it.
+  Every delivery in a relay, and around a ring of any length (A to B to
+  C to A), is sent by such a turn, so each pair is stopped where it is
+  now, at 12 an hour, whatever the number of messages a turn sends.
+- **A delivery sent by any other turn does not.** A turn woken by a
+  tick, a person or the control room is the loop acting on its own or
+  for a person: a lead handing out work. A lead woken by a teammate's
+  report is answering a loop, and what that turn sends counts, as now. A
+  turn a background command's exit wakes counts as the turn that started
+  the command did, so a loop cannot step out of the count by waiting on
+  a command. A tick does not inherit: a loop woken by another loop can
+  end its turn with a short next-wake and answer from the tick,
+  uncounted, because a tick that inherited a teammate's wake would count
+  a lead's own hand-outs after every report. That answer is bounded all the same: the turns it
+  wakes on the other side are woken by a loop, so their answers count,
+  and a pair that answers each other only from ticks is held to the
+  tick pacing below and the hard cap.
+- **A hard cap stays behind it.** Every delivery from A to B, counted or
+  not, counts toward a cap per pair per hour, which the operator set at
+  60. Uncounted deliveries come only from turns no loop woke, so they
+  are already paced by ticks and by people: a
+  loop's ticks come at most one per its shortest wake interval, and a
+  turn sends at most 10 messages (`SendCapPerTurn`). Beyond the guard,
+  each recipient's daily cap and the plan cap bound what any of it
+  spends.
+- **A drop is told as now** (ADR-0026's amendment of 2026-12-18). The
+  answer names the loops, and `dropped_why` and the `storm_drop` event
+  also say which limit it was: the answer limit or the hard cap.
+
+**It is a trial.** What is watched is the `storm_drop` events by limit
+on the operator's hub: whether answer-limit drops ever stop real work,
+and whether uncounted sends ever reach the hard cap. Either can send the
+rule back to counting every delivery, or on to another option from
+#1971, by a later amendment; nothing else about delivery depends on it.
