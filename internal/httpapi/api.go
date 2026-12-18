@@ -2541,9 +2541,8 @@ func (server *Server) disownLoopsOf(ctx context.Context, tgUserID int64) {
 }
 
 type putOwnerReq struct {
-	// User names the owner as a hub user, resolved to their link on the
-	// loop's surface (#731). It is the only way to name one: the sender
-	// ids the route took before are retired (#775).
+	// User names the owner as a hub user (#731). It is the only way to
+	// name one: the sender ids the route took before are retired (#775).
 	User string `json:"user"`
 }
 
@@ -2553,51 +2552,13 @@ const (
 	codeNoLink      = "no_link"
 )
 
-// ownerByUser is the person the user named owns the loop as: their link on
-// the loop's surface, Slack for a Slack loop and Telegram for any other.
-// Exactly one of the two ids is set. A user with no
-// link there cannot own the loop, since the owner is someone the loop can
-// write to.
-func (server *Server) ownerByUser(ctx context.Context, loopRecord *store.Loop, name string) (int64, string, *requestError) {
-	user, err := server.Store.Users().GetByName(ctx, name)
-	if errors.Is(err, store.ErrNotFound) {
-		return 0, "", &requestError{status: http.StatusBadRequest, code: codeUnknownUser, msg: "no user is named " + name}
-	} else if err != nil {
-		return 0, "", &requestError{status: http.StatusInternalServerError, msg: err.Error()}
-	}
-	surface := store.SurfaceTelegram
-	if loopRecord.Surface() == store.SurfaceSlack {
-		surface = store.SurfaceSlack
-	}
-	links, err := server.Store.UserLinks().List(ctx, user.ID)
-	if err != nil {
-		return 0, "", &requestError{status: http.StatusInternalServerError, msg: err.Error()}
-	}
-	for _, link := range links {
-		if link.Surface != surface {
-			continue
-		}
-		_, id, _ := strings.Cut(link.Person, ":")
-		if surface == store.SurfaceSlack {
-			return 0, id, nil
-		}
-		tgUserID, err := strconv.ParseInt(id, 10, 64)
-		if err != nil {
-			return 0, "", &requestError{status: http.StatusInternalServerError, msg: "bad link " + link.Person}
-		}
-		return tgUserID, "", nil
-	}
-	return 0, "", &requestError{status: http.StatusBadRequest, code: codeNoLink,
-		msg: user.Name + " has no " + surface + " link: they link it in Settings → Account"}
-}
-
 // handlePutOwner sets a loop's owner, named as a hub user and stored as
 // the user (#731, #775, ADR-0075), ending any unclaimed owner's claim.
-// Until #1937 the user still needs a link on the loop's surface that holds
-// an allowed sender: being able to reach a bot is not the same as owning
-// the loop it belongs to (#73). The captured chat belonged to the previous
-// person, so it is no longer used, and on Telegram the new owner's first
-// DM to this bot captures theirs.
+// The user needs no link on the loop's surface: owner_dm reaches them
+// through one once they link, and is refused with the reason until then
+// (decision 3). The captured chat belonged to the previous person, so it
+// is no longer used, and on Telegram the new owner's first DM to this bot
+// captures theirs.
 func (server *Server) handlePutOwner(w http.ResponseWriter, r *http.Request) {
 	loopRecord := server.loopByName(w, r)
 	if loopRecord == nil {
@@ -2612,24 +2573,11 @@ func (server *Server) handlePutOwner(w http.ResponseWriter, r *http.Request) {
 		server.jsonErr(w, 400, `name the owner as a user: {"user": "<name>"}`)
 		return
 	}
-	tgUserID, slackUserID, refusal := server.ownerByUser(r.Context(), loopRecord, req.User)
-	if refusal == nil && slackUserID != "" {
-		refusal = server.checkSlackOwner(r.Context(), loopRecord, slackUserID)
-	}
-	if refusal == nil && slackUserID == "" {
-		sender, err := server.Store.TGSenders().Get(r.Context(), tgUserID)
-		if errors.Is(err, store.ErrNotFound) || (err == nil && sender.Status != store.SenderAllowed) {
-			refusal = &requestError{status: http.StatusBadRequest, msg: "owner must be an allowed telegram sender"}
-		} else if err != nil {
-			refusal = &requestError{status: http.StatusInternalServerError, msg: err.Error()}
-		}
-	}
-	if refusal != nil {
-		server.refuse(w, refusal)
-		return
-	}
 	user, err := server.Store.Users().GetByName(r.Context(), req.User)
-	if err != nil {
+	if errors.Is(err, store.ErrNotFound) {
+		server.refuse(w, &requestError{status: http.StatusBadRequest, code: codeUnknownUser, msg: "no user is named " + req.User})
+		return
+	} else if err != nil {
 		server.storeErr(w, err, "user")
 		return
 	}
