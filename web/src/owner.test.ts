@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { NOT_LINKED, ownerChoices, selfOwner, type OwnerPerson } from './owner'
+import { NOT_LINKED, ownerChoices, ownerWarning, selfOwner, type OwnerPerson } from './owner'
 
 const rana: OwnerPerson = { user: 'rana', status: 'allowed', handle: '@rana_example' }
 const sam: OwnerPerson = { user: 'sam', status: 'allowed', handle: '@sam_example' }
@@ -84,5 +84,65 @@ describe('selfOwner', () => {
   it('names nobody for a token session, which is no user', () => {
     expect(selfOwner({ name: '', role: 'owner' }, choices)).toBe('')
     expect(selfOwner(undefined, choices)).toBe('')
+  })
+})
+
+describe('ownerWarning', () => {
+  const owned = { owner_user: 'rana', owner_reachable: true, surface: 'telegram' as const }
+
+  it('warns about an unclaimed owner by its public name, its end at 1.1 and both fixes', () => {
+    const warning = ownerWarning({
+      owner_user: '',
+      owner_reachable: true,
+      owner_unclaimed: { surface: 'slack', name: 'Ada L' },
+      surface: 'slack',
+    })
+    expect(warning?.chip).toBe('owner Ada L unclaimed until Rulo 1.1')
+    expect(warning?.line).toMatch(/^Ada L owns this loop through a Slack account that belongs to no user\./)
+    expect(warning?.line).toContain(
+      'when this hub is upgraded to Rulo 1.1, and the loop is then left with no owner',
+    )
+    expect(warning?.line).toContain('links the account in Settings → Account')
+    expect(warning?.line).toContain('an admin names an owner under Owner')
+  })
+
+  it('says a loop with no owner needs one', () => {
+    const warning = ownerWarning({
+      owner_user: '',
+      owner_reachable: false,
+      owner_unreachable_why: 'no_owner',
+    })
+    expect(warning?.chip).toBe('needs an owner')
+  })
+
+  it('says an owner with no link on the surface is not reachable there, and how to link', () => {
+    const warning = ownerWarning({ ...owned, owner_reachable: false, owner_unreachable_why: 'no_link' })
+    expect(warning?.chip).toBe('owner not reachable on Telegram')
+    expect(warning?.line).toBe(
+      "rana owns this loop but can't be reached on Telegram, so its private messages to them are refused. " +
+        'They link their Telegram account in Settings → Account.',
+    )
+  })
+
+  it('gives a blocked owner and one in another workspace their own fix', () => {
+    const blocked = ownerWarning({ ...owned, owner_reachable: false, owner_unreachable_why: 'blocked' })
+    expect(blocked?.chip).toBe('owner not reachable on Telegram')
+    expect(blocked?.line).toContain('their Telegram account is blocked')
+    expect(blocked?.line).not.toContain('Settings → Account')
+    const elsewhere = ownerWarning({
+      ...owned,
+      surface: 'slack',
+      owner_reachable: false,
+      owner_unreachable_why: 'other_workspace',
+    })
+    expect(elsewhere?.chip).toBe('owner not reachable on Slack')
+    expect(elsewhere?.line).toContain('their Slack account is in another workspace')
+  })
+
+  it('warns about nothing for a reachable owner or a loop with no surface', () => {
+    expect(ownerWarning(owned)).toBeUndefined()
+    expect(
+      ownerWarning({ ...owned, surface: '', owner_reachable: false, owner_unreachable_why: 'no_surface' }),
+    ).toBeUndefined()
   })
 })

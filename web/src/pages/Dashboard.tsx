@@ -12,6 +12,7 @@ import { FleetTeams, NewTeamDialog, OrbKey } from '../components/FleetTeams'
 import { RowOrb } from '../components/LoopOrb'
 import { FleetColumns } from '../components/FleetColumns'
 import { undeliveredNote } from '../messages'
+import { ownerWarning } from '../owner'
 import { workstationNote } from '../workstation'
 import { loopScriptOutdated, unnamedCloudHold, useCloudSettings } from '../cloudLoop'
 import { useEffect, useState } from 'react'
@@ -63,6 +64,7 @@ function FleetRow({
         ? { text: 'allowlist not confirmed', bad: false, warn: true }
         : undefined))
   const undelivered = undeliveredNote(loop.undelivered)
+  const owner = ownerWarning(loop)
   // Its own daily cap takes a loop at its turn's end the same way (#652).
   const cappedNext = planCapped || !!loop.daily_cap_reached
   return (
@@ -83,6 +85,7 @@ function FleetRow({
           loop.runtime === 'cloud' ||
           station ||
           undelivered ||
+          owner ||
           loop.branch ||
           loop.tg_bot_username ||
           loop.doing ||
@@ -91,6 +94,11 @@ function FleetRow({
             {/* First: a loop the health check has a problem with is the
                 row's news (ADR-0053). */}
             <HealthNote loop={loop} />
+            {owner && (
+              <span className="note warn" title={owner.line}>
+                {owner.chip}
+              </span>
+            )}
             <RuntimeBadge runtime={loop.runtime} />
             {station && (
               <span className={station.bad ? 'note bad' : station.warn ? 'note warn' : 'note'}>
