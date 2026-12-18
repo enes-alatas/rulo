@@ -4,14 +4,12 @@ package itest
 
 import (
 	"context"
-	"database/sql"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/enes-alatas/rulo/internal/datadir"
 	"github.com/enes-alatas/rulo/internal/store"
 )
 
@@ -121,7 +119,7 @@ func TestALoopMovedOffALimitedLoginWakes(t *testing.T) {
 		t.Fatal(err)
 	}
 	db.Close()
-	raw, err := sql.Open("sqlite", "file:"+datadir.DBPath(dataDir))
+	raw, err := openHubDB(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -3,21 +3,18 @@
 package itest
 
 import (
-	"database/sql"
 	"fmt"
 	"slices"
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/enes-alatas/rulo/internal/datadir"
 )
 
 // pollChoices reads the votes the hub holds in a poll, as
 // "voter_key choice", oldest first.
 func (s *server) pollChoices(pollID int64) []string {
 	s.t.Helper()
-	db, err := sql.Open("sqlite", "file:"+datadir.DBPath(s.dataDir)+"?mode=ro")
+	db, err := openHubDB(s.dataDir, "mode=ro")
 	if err != nil {
 		s.t.Fatal(err)
 	}

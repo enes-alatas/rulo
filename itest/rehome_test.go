@@ -3,7 +3,6 @@
 package itest
 
 import (
-	"database/sql"
 	"net/http"
 	"os"
 	"os/exec"
@@ -11,8 +10,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/enes-alatas/rulo/internal/datadir"
 )
 
 // remembered is the note a rehomed loop's auto-memory holds on the host.
@@ -213,7 +210,7 @@ func aPendingRehomeShowsOnTheLoop(t *testing.T) {
 // setLoopColumns writes columns of a stopped hub's loop row directly.
 func setLoopColumns(t *testing.T, dataDir, loopID, assignments string) {
 	t.Helper()
-	db, err := sql.Open("sqlite", "file:"+datadir.DBPath(dataDir))
+	db, err := openHubDB(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}

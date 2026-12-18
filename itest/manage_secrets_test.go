@@ -3,13 +3,10 @@
 package itest
 
 import (
-	"database/sql"
 	"encoding/json"
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/enes-alatas/rulo/internal/datadir"
 )
 
 // credentialsTools are the tools a credentials token is offered.
@@ -58,7 +55,7 @@ func TestAnAgentSetsSecretsAndAttachesConnections(t *testing.T) {
 	}
 	hub.createLoop("hostside", map[string]any{"fleet": false, "team": "hostcrew"})
 	hub.stop()
-	raw, err := sql.Open("sqlite", "file:"+datadir.DBPath(dataDir))
+	raw, err := openHubDB(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}

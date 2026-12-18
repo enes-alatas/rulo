@@ -3,13 +3,10 @@
 package itest
 
 import (
-	"database/sql"
 	"fmt"
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/enes-alatas/rulo/internal/datadir"
 )
 
 // groupMessage is fleet's message with exactly this text.
@@ -166,7 +163,7 @@ func TestSendInterruptedByAShutdownIsAFailure(t *testing.T) {
 // timeline holds.
 func storedSendFailure(t *testing.T, dataDir, text string) (failedAt int64, sendErr string, events int) {
 	t.Helper()
-	db, err := sql.Open("sqlite", "file:"+datadir.DBPath(dataDir)+"?_pragma=busy_timeout(5000)")
+	db, err := openHubDB(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}

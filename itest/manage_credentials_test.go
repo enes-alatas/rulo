@@ -3,13 +3,10 @@
 package itest
 
 import (
-	"database/sql"
 	"encoding/json"
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/enes-alatas/rulo/internal/datadir"
 )
 
 // storeCallerEvent stands for the turn that made a management call: the
@@ -18,7 +15,7 @@ import (
 // loop named caller, and returns how to read that loop's stored payloads.
 func storeCallerEvent(t *testing.T, dataDir, caller, value string) func() string {
 	t.Helper()
-	raw, err := sql.Open("sqlite", "file:"+datadir.DBPath(dataDir))
+	raw, err := openHubDB(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +68,7 @@ func TestAnAgentGivesADockerLoopItsTelegramBot(t *testing.T) {
 		hub.createLoop(name, map[string]any{"fleet": false})
 	}
 	hub.stop()
-	raw, err := sql.Open("sqlite", "file:"+datadir.DBPath(dataDir))
+	raw, err := openHubDB(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}

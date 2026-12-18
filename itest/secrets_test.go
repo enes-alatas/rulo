@@ -3,14 +3,11 @@
 package itest
 
 import (
-	"database/sql"
 	"reflect"
 	"strings"
 	"sync"
 	"testing"
 	"time"
-
-	"github.com/enes-alatas/rulo/internal/datadir"
 )
 
 // A deleted loop takes its private env-vars with it, as the per-loop
@@ -123,7 +120,7 @@ func TestLoopSecretsUpgradeIntoConnections(t *testing.T) {
 // so the next start runs the shipped migration over them.
 func unmigrateLoopSecrets(t *testing.T, dataDir string, secrets map[string]map[string]string) {
 	t.Helper()
-	db, err := sql.Open("sqlite", "file:"+datadir.DBPath(dataDir))
+	db, err := openHubDB(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}

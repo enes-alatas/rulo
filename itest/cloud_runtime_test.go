@@ -5,7 +5,6 @@ package itest
 import (
 	"context"
 	"crypto/sha256"
-	"database/sql"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -91,7 +90,7 @@ func startCloudHubAt(t *testing.T, name, address string, args ...string) *server
 // elsewhere, and the bare turn's cost would count in the cloud loop's day.
 func forgetTurns(t *testing.T, dataDir, name string) {
 	t.Helper()
-	db, err := sql.Open("sqlite", "file:"+datadir.DBPath(dataDir))
+	db, err := openHubDB(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -310,7 +309,7 @@ func TestACloudLoopsStopSaysWhenItsTokenWasNotRevoked(t *testing.T) {
 	hub.waitTurn("cirrus", 30*time.Second, func(turn turn) bool { return strings.Contains(turn.ResultText, "hello") })
 	token := cloudTokenOf("cirrus")
 
-	db, err := sql.Open("sqlite", "file:"+datadir.DBPath(hub.dataDir)+"?_pragma=busy_timeout(5000)")
+	db, err := openHubDB(hub.dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}

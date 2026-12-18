@@ -3,13 +3,11 @@
 package itest
 
 import (
-	"database/sql"
 	"slices"
 	"strconv"
 	"testing"
 	"time"
 
-	"github.com/enes-alatas/rulo/internal/datadir"
 	"github.com/enes-alatas/rulo/internal/route"
 )
 
@@ -83,7 +81,7 @@ func TestATelegramPollCarriesVotesToTheHub(t *testing.T) {
 		t.Fatalf("poll refused: %s", resultText(res))
 	}
 	asked := srv.waitGroupMessage(question, func(activityMessage) bool { return true })
-	db, err := sql.Open("sqlite", "file:"+datadir.DBPath(srv.dataDir)+"?_pragma=busy_timeout(5000)")
+	db, err := openHubDB(srv.dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}

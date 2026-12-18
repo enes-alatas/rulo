@@ -4,7 +4,6 @@ package itest
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"net/http"
 	"strconv"
@@ -35,7 +34,7 @@ func (s *server) allowLegacySender(person user, loops ...string) {
 		s.t.Fatalf("legacy sender: %v", err)
 	}
 	if len(loops) > 0 {
-		raw, err := sql.Open("sqlite", "file:"+datadir.DBPath(s.dataDir)+"?_pragma=busy_timeout(5000)")
+		raw, err := openHubDB(s.dataDir)
 		if err != nil {
 			s.t.Fatal(err)
 		}

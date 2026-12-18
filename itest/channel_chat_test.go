@@ -3,13 +3,10 @@
 package itest
 
 import (
-	"database/sql"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/enes-alatas/rulo/internal/datadir"
 )
 
 type chatMemberJSON struct {
@@ -193,7 +190,7 @@ func TestTheChannelChatUpgradeKeepsTheEarliestChat(t *testing.T) {
 	srv.stop()
 
 	const earlier = "-1007770001"
-	db, err := sql.Open("sqlite", "file:"+datadir.DBPath(dataDir))
+	db, err := openHubDB(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}

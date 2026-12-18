@@ -3,7 +3,6 @@
 package itest
 
 import (
-	"database/sql"
 	"fmt"
 	"os"
 	"slices"
@@ -13,8 +12,6 @@ import (
 	"time"
 
 	_ "modernc.org/sqlite"
-
-	"github.com/enes-alatas/rulo/internal/datadir"
 )
 
 // The scale envelope and the four baselines QUALITY.md holds the
@@ -280,7 +277,7 @@ func hubRSSKB(t *testing.T, s *server) int64 {
 // must be stopped.
 func overdueEveryTick(t *testing.T, dataDir string, at int64) {
 	t.Helper()
-	db, err := sql.Open("sqlite", "file:"+datadir.DBPath(dataDir)+"?_pragma=busy_timeout(5000)")
+	db, err := openHubDB(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}
