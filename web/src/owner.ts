@@ -1,4 +1,4 @@
-import type { LoopView } from './api'
+import type { LoopView, OwnerCandidate } from './api'
 
 // The loop page's owner picker (#732): an owner is a user, picked by the
 // link they hold on the loop's surface (ADR-0051, #731). The surface's
@@ -124,4 +124,58 @@ export function ownerWarning(
         line: `${head}${tail} They link their ${surface} account in Settings → Account.`,
       }
   }
+}
+
+// The value the loop page's picker holds for an unclaimed owner: shown, so
+// the picker never reads "no owner" while one holds the loop, but not
+// pickable, since only a user can be named (ADR-0075).
+export const UNCLAIMED = ':unclaimed'
+
+// What the picker says about a user owner_dm wouldn't reach, by why. Short,
+// as the closed picker is narrow and sits in the surface's own section.
+const REACH_LABEL = {
+  no_link: 'not reachable',
+  blocked: 'blocked',
+  other_workspace: 'in another workspace',
+} as const
+
+// What the loop page's owner picker offers (ADR-0075, #1940): every user,
+// as the candidates route lists them, each a user owner_dm would reach
+// labelled with how the loop writes to them, and each it wouldn't with
+// why. An unclaimed owner heads the list as a choice that can't be picked;
+// picking any user ends its claim.
+export function candidateChoices(
+  candidates: OwnerCandidate[],
+  // The handle the loop writes to each user by, on the loop's surface.
+  handles: ReadonlyMap<string, string>,
+  loop: Pick<LoopView, 'owner_user' | 'owner_unclaimed'>,
+): { value: string; choices: OwnerChoice[] } {
+  const choices: OwnerChoice[] = candidates.map(({ user, reach }) => {
+    const handle = handles.get(user)
+    const detail = reach ? REACH_LABEL[reach] : handle
+    return { value: user, label: detail ? `${user} · ${detail}` : user }
+  })
+  if (loop.owner_unclaimed) {
+    // Short, as the closed picker is narrow: the warning under the loop's
+    // name says when the claim ends.
+    const label = `${loop.owner_unclaimed.name} · unclaimed`
+    return { value: UNCLAIMED, choices: [{ value: UNCLAIMED, label, disabled: true }, ...choices] }
+  }
+  if (!loop.owner_user)
+    return { value: '', choices: [{ value: '', label: 'No owner set', disabled: true }, ...choices] }
+  if (!candidates.some((c) => c.user === loop.owner_user)) {
+    choices.push({ value: loop.owner_user, label: loop.owner_user })
+  }
+  return { value: loop.owner_user, choices }
+}
+
+// The handle the loop writes to each user by: the first allowed sender
+// linked as them on the loop's surface. A user with none is absent.
+export function ownerHandles(people: OwnerPerson[]): Map<string, string> {
+  const handles = new Map<string, string>()
+  for (const person of people) {
+    if (person.user && person.status === 'allowed' && !handles.has(person.user))
+      handles.set(person.user, person.handle)
+  }
+  return handles
 }
