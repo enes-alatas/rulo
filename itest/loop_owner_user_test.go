@@ -24,7 +24,7 @@ func TestAnUnclaimedOwnerKeepsReachingAndPassesToTheirLink(t *testing.T) {
 	srv.createLoop("alpha", map[string]any{"tg_bot_token": "alpha"})
 
 	legacy := user{ID: 7171, First: "Legacy", Username: "legacy"}
-	srv.allowLegacySender(legacy)
+	srv.allowLegacySender(legacy, "alpha")
 	if view := srv.loop("alpha"); view.OwnerTGUserID != legacy.ID || view.OwnerUser != "" {
 		t.Fatalf("alpha's owner = %d, user %q; want %d unclaimed", view.OwnerTGUserID, view.OwnerUser, legacy.ID)
 	}
@@ -72,7 +72,7 @@ func TestAnUnclaimedOwnersClaimEndsWithTheirSender(t *testing.T) {
 	srv.createLoop("alpha", map[string]any{"tg_bot_token": "alpha"})
 
 	blocked := user{ID: 7272, First: "Blocked", Username: "blocked"}
-	srv.allowLegacySender(blocked)
+	srv.allowLegacySender(blocked, "alpha")
 	srv.mustJSON("POST", "/api/telegram/senders/7272/block", nil, nil)
 	if view := srv.loop("alpha"); view.OwnerTGUserID != 0 || view.OwnerUser != "" {
 		t.Fatalf("after blocking the unclaimed owner: owner %d, user %q; want none", view.OwnerTGUserID, view.OwnerUser)
@@ -84,7 +84,7 @@ func TestAnUnclaimedOwnersClaimEndsWithTheirSender(t *testing.T) {
 	}
 
 	deleted := user{ID: 7373, First: "Deleted", Username: "deleted"}
-	srv.allowLegacySender(deleted)
+	srv.allowLegacySender(deleted, "alpha")
 	if view := srv.loop("alpha"); view.OwnerTGUserID != deleted.ID {
 		t.Fatalf("alpha's owner = %d, want the next unclaimed owner %d", view.OwnerTGUserID, deleted.ID)
 	}

@@ -4,6 +4,7 @@ package itest
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"net/http"
 	"strconv"
@@ -17,8 +18,11 @@ import (
 
 // allowLegacySender makes person an allowed sender no user is linked as,
 // as a hub from before ADR-0051 holds them: a pending row, which nothing
-// creates any more, then allowed through the senders route.
-func (s *server) allowLegacySender(person user) {
+// creates any more, then allowed through the senders route. Each loop
+// named is theirs as an unclaimed owner, as migration 0095 leaves a loop
+// whose owning account is linked to no user (ADR-0075); nothing else
+// writes one any more.
+func (s *server) allowLegacySender(person user, loops ...string) {
 	s.t.Helper()
 	db, err := sqlite.Open(datadir.DBPath(s.dataDir))
 	if err != nil {
@@ -29,6 +33,19 @@ func (s *server) allowLegacySender(person user) {
 		Username: person.Username, Display: person.First, Status: store.SenderPending,
 		FirstSeenVia: "dm:alpha"}); err != nil {
 		s.t.Fatalf("legacy sender: %v", err)
+	}
+	if len(loops) > 0 {
+		raw, err := sql.Open("sqlite", "file:"+datadir.DBPath(s.dataDir)+"?_pragma=busy_timeout(5000)")
+		if err != nil {
+			s.t.Fatal(err)
+		}
+		defer raw.Close()
+		for _, name := range loops {
+			if _, err := raw.Exec(`UPDATE loops SET owner_user_id=NULL, owner_tg_user_id=?, owner_dm_chat_id=0 WHERE name=?`,
+				person.ID, name); err != nil {
+				s.t.Fatalf("legacy owner of %s: %v", name, err)
+			}
+		}
 	}
 	s.mustJSON("POST", "/api/telegram/senders/"+strconv.FormatInt(person.ID, 10)+"/allow", nil, nil)
 }
@@ -63,7 +80,7 @@ func TestALoopsOwnerIsAUserByTheirLink(t *testing.T) {
 	srv.createLoop("beta", map[string]any{"tg_bot_token": "beta"})
 
 	legacy := user{ID: 6767, First: "Legacy", Username: "legacy"}
-	srv.allowLegacySender(legacy)
+	srv.allowLegacySender(legacy, "alpha", "beta")
 	if v := srv.loop("alpha"); v.OwnerTGUserID != legacy.ID || v.OwnerUser != "" {
 		t.Fatalf("alpha's owner = %d, user %q; want %d, not linked", v.OwnerTGUserID, v.OwnerUser, legacy.ID)
 	}

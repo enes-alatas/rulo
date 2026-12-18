@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
@@ -305,81 +304,75 @@ func (answer *answerBuffer) Write(data []byte) (int, error) { return answer.body
 
 func (answer *answerBuffer) WriteHeader(status int) { answer.status = status }
 
-// Where a loop a management token creates takes its owner from, on each
-// surface (ADR-0067, #1912).
+// Where a loop created with a token takes its owner from
+// (ADR-0075).
 const (
-	// ownerFromToken is the token's owner: the user who minted it is
-	// linked to an allowed sender there.
+	// ownerFromToken is the user who minted the token.
 	ownerFromToken = "token_owner"
-	// ownerFromHub is the hub's default owner, as a loop made in the
-	// control room gets.
-	ownerFromHub = "hub_default"
-	// ownerNone is no owner there, as a loop made in the control room has.
-	ownerNone = "none"
+	// ownerFromHub is the hub's earliest user with the owner role: the
+	// create came with the operator token, or a token it minted, and
+	// neither belongs to a user.
+	ownerFromHub = "hub_owner"
 )
 
-// ownerChoice is where a created loop's owner came from on each surface,
-// and, when either isn't the token's owner, why. It names no chat id.
+// ownerChoice is the user a loop created with a token is owned by, and
+// where that came from, for the tool's answer and the change record.
 type ownerChoice struct {
-	Telegram string `json:"telegram"`
-	Slack    string `json:"slack"`
-	// Note says why the owner isn't the token's owner on a surface, "" when
-	// it is on both.
+	User string `json:"user"`
+	From string `json:"from"`
+	// Note says why the owner isn't the token's owner, "" when it is.
 	Note string `json:"note,omitempty"`
 }
 
-// ownedByTokenOwner gives a loop a management token creates its token's
-// owner as its owner, on each surface where the user who minted the token
-// is linked to an allowed sender. Elsewhere the loop keeps the owner a
-// loop made in the control room gets: the hub's default on Telegram, and
-// none on Slack. It writes where the owner came from to the caller, which
-// the tool answers with and the change record keeps (ADR-0067).
-func (server *Server) ownedByTokenOwner(ctx context.Context, loopRecord *store.Loop) {
+// newLoopOwner is the user a new loop is owned by (ADR-0075): the user
+// the create names; otherwise the signed-in user; otherwise the user who
+// minted the management token it comes with; otherwise, for the operator
+// token and a management token it minted, the hub's earliest user with the
+// owner role, which the first start creates. A create with a token learns
+// which, for create_loop's answer and the change record.
+func (server *Server) newLoopOwner(ctx context.Context, named string) (*store.User, *requestError) {
 	who, _ := ctx.Value(callerKey{}).(*caller)
-	if who == nil || who.manager == nil {
-		return
-	}
-	choice := &ownerChoice{Telegram: ownerNone, Slack: ownerNone}
-	if loopRecord.OwnerTGUserID != 0 {
-		choice.Telegram = ownerFromHub
-	}
-	who.owner = choice
-	reason := "the token was minted with the operator token, which belongs to no user"
-	if who.manager.OwnerUserID != "" {
-		links, err := server.Store.UserLinks().List(ctx, who.manager.OwnerUserID)
-		if err != nil {
-			server.Log.Warn("a management token's owner's links were not read; the loop keeps the default owner", "err", err)
-			links = nil
+	if named != "" {
+		user, err := server.Store.Users().GetByName(ctx, named)
+		if errors.Is(err, store.ErrNotFound) {
+			return nil, &requestError{status: http.StatusBadRequest, code: codeUnknownUser, msg: "no user is named " + named}
 		}
-		for _, link := range links {
-			switch link.Surface {
-			case store.SurfaceTelegram:
-				id, err := strconv.ParseInt(strings.TrimPrefix(link.Person, "tg:"), 10, 64)
-				if err != nil {
-					continue
-				}
-				if sender, err := server.Store.TGSenders().Get(ctx, id); err == nil && sender.Status == store.SenderAllowed {
-					loopRecord.OwnerTGUserID, choice.Telegram = id, ownerFromToken
-				}
-			case store.SurfaceSlack:
-				id := strings.TrimPrefix(link.Person, "slack:")
-				if sender, err := server.Store.SlackSenders().Get(ctx, id); err == nil && sender.Status == store.SenderAllowed {
-					loopRecord.OwnerSlackUserID, choice.Slack = id, ownerFromToken
-				}
+		if err != nil {
+			return nil, &requestError{status: http.StatusInternalServerError, msg: err.Error()}
+		}
+		return user, nil
+	}
+	if who != nil && who.user != nil {
+		return who.user, nil
+	}
+	var user *store.User
+	from, note := ownerFromHub, "the operator token belongs to no user, so the loop's owner is the hub's earliest owner"
+	if who != nil && who.manager != nil {
+		note = "the token was minted with the operator token, which belongs to no user, so the loop's owner is the hub's earliest owner"
+	}
+	if who != nil && who.manager != nil && who.manager.OwnerUserID != "" {
+		got, err := server.Store.Users().Get(ctx, who.manager.OwnerUserID)
+		if err != nil {
+			return nil, &requestError{status: http.StatusInternalServerError, msg: err.Error()}
+		}
+		user, from, note = got, ownerFromToken, ""
+	}
+	if user == nil {
+		all, err := server.Store.Users().List(ctx)
+		if err != nil {
+			return nil, &requestError{status: http.StatusInternalServerError, msg: err.Error()}
+		}
+		for _, candidate := range all {
+			if candidate.Role == store.RoleOwner && (user == nil || candidate.CreatedAt < user.CreatedAt) {
+				user = candidate
 			}
 		}
-		reason = "the token's owner has no allowed linked sender there"
-	}
-	var notes []string
-	for _, surface := range []struct{ name, from string }{{"Telegram", choice.Telegram}, {"Slack", choice.Slack}} {
-		switch surface.from {
-		case ownerFromHub:
-			notes = append(notes, "on "+surface.name+" its owner is the hub's default owner, not the token's owner")
-		case ownerNone:
-			notes = append(notes, "on "+surface.name+" it has no owner")
+		if user == nil {
+			return nil, &requestError{status: http.StatusInternalServerError, msg: "the hub has no user with the owner role"}
 		}
 	}
-	if len(notes) > 0 {
-		choice.Note = strings.Join(notes, ", and ") + ": " + reason
+	if who != nil {
+		who.owner = &ownerChoice{User: user.Name, From: from, Note: note}
 	}
+	return user, nil
 }

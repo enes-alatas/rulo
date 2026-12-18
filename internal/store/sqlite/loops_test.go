@@ -581,7 +581,12 @@ func TestTelegramColumnsSurviveAConcurrentWriter(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := db.Loops().AdoptOwner(ctx, 5454, now+1); err != nil {
+	if err := db.Users().Create(ctx, &store.User{ID: "u-owner", Name: "owner", Role: store.RoleOwner}); err != nil {
+		t.Fatal(err)
+	}
+	// linked, so the owner is reached as tg:5454 and its chat is read back
+	linkAs(t, db, "u-owner", store.TGPerson(5454), "")
+	if err := db.Loops().SetOwnerUser(ctx, "l1", "u-owner", now+1); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Rooms().Bind(ctx, "l1", store.SurfaceTelegram, "-100123", store.RetiredChannel, now+2); err != nil {
@@ -592,8 +597,8 @@ func TestTelegramColumnsSurviveAConcurrentWriter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.OwnerTGUserID != 5454 {
-		t.Errorf("owner = %d, want it to survive the group bind", got.OwnerTGUserID)
+	if got.OwnerUserID != "u-owner" {
+		t.Errorf("owner = %q, want it to survive the group bind", got.OwnerUserID)
 	}
 	if group := boundRoom(t, db, "l1", store.SurfaceTelegram, store.RetiredChannel); group.id != "-100123" {
 		t.Errorf("group chat = %q, want it to survive the owner write", group.id)
@@ -609,7 +614,7 @@ func TestTelegramColumnsSurviveAConcurrentWriter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if survived.OwnerTGUserID != 5454 || boundRoom(t, db, "l1", store.SurfaceTelegram, store.RetiredChannel).id != "-100123" {
+	if survived.OwnerUserID != "u-owner" || boundRoom(t, db, "l1", store.SurfaceTelegram, store.RetiredChannel).id != "-100123" {
 		t.Fatalf("an edit that named only the mission reverted a concurrent write: %+v", survived)
 	}
 	if survived.Mission != mission {

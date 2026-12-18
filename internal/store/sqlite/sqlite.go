@@ -761,22 +761,6 @@ func (table loops) DropClaims(ctx context.Context, person string, updatedAt int6
 	return err
 }
 
-func (table loops) AdoptOwner(ctx context.Context, tgUserID, updatedAt int64) error {
-	tx, err := table.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `UPDATE loops SET owner_tg_user_id=?, owner_dm_chat_id=0, updated_at=?
-		WHERE owner_tg_user_id=0 AND owner_user_id IS NULL AND status<>?`, tgUserID, updatedAt, store.StatusArchived); err != nil {
-		return err
-	}
-	if err := claimLinked(ctx, tx); err != nil {
-		return err
-	}
-	return tx.Commit()
-}
-
 // claimLinked hands every loop an account linked to a user owns unclaimed
 // to that user (ADR-0075): an unclaimed owner is an account
 // linked to nobody, so whatever writes an account, or links one, runs it

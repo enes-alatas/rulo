@@ -867,6 +867,9 @@ type createLoopReq struct {
 	// Team puts the new loop in a team; absent or "", it is in none
 	// (ADR-0066).
 	Team string `json:"team"`
+	// Owner names the user who owns the new loop; absent or "", newLoopOwner
+	// picks one (ADR-0075).
+	Owner string `json:"owner"`
 	// Skills are the skills of an imported bot the operator ticked, as its
 	// draft carried them, installed in the loop's workdir with no fetch
 	// (#1364).
@@ -1118,11 +1121,11 @@ func (server *Server) prepareLoop(ctx context.Context, req *createLoopReq) (*sto
 		return nil, refusal
 	}
 
-	// A new loop starts owned by the same person as the rest of the fleet:
-	// the first allowlisted sender no member's or admin's link allowed,
-	// reassignable per loop (#73, ADR-0051).
-	loopRecord.OwnerTGUserID = server.defaultOwnerID(ctx)
-	server.ownedByTokenOwner(ctx, loopRecord)
+	owner, refusal := server.newLoopOwner(ctx, strings.TrimSpace(req.Owner))
+	if refusal != nil {
+		return nil, refusal
+	}
+	loopRecord.OwnerUserID = owner.ID
 
 	if refusal := server.loopTeamRefusal(ctx, req.Team); refusal != nil {
 		return nil, refusal
@@ -2484,9 +2487,6 @@ func (server *Server) handleSenderStatus(status string) http.HandlerFunc {
 			server.storeErr(w, err, "sender")
 			return
 		}
-		if status == store.SenderAllowed {
-			server.adoptDefaultOwner(r.Context(), id)
-		}
 		writeJSON(w, 200, sender)
 	}
 }
@@ -2507,65 +2507,6 @@ func (server *Server) setTGSenderStatus(ctx context.Context, id int64, status st
 	}
 	server.Bus.Publish(bus.Item{Kind: bus.KindAccess, Payload: sender.Frame()})
 	return sender, nil
-}
-
-// defaultOwnerID is the first person the operator allowlisted, or 0 when
-// nobody is. A person linked to a user who is not an owner is passed
-// over: their link allowed them, not the operator (ADR-0051).
-func (server *Server) defaultOwnerID(ctx context.Context) int64 {
-	senders, err := server.Store.TGSenders().List(ctx)
-	if err != nil {
-		return 0
-	}
-	notOwners, err := server.linkedToNonOwners(ctx)
-	if err != nil {
-		return 0
-	}
-	var owner *store.TGSender
-	for _, sender := range senders {
-		if sender.Status != store.SenderAllowed || notOwners[store.TGPerson(sender.TGUserID)] {
-			continue
-		}
-		if owner == nil || sender.CreatedAt < owner.CreatedAt {
-			owner = sender
-		}
-	}
-	if owner == nil {
-		return 0
-	}
-	return owner.TGUserID
-}
-
-// linkedToNonOwners is the set of persons linked to a user who is not an
-// owner.
-func (server *Server) linkedToNonOwners(ctx context.Context) (map[string]bool, error) {
-	all, err := server.Store.Users().List(ctx)
-	if err != nil {
-		return nil, err
-	}
-	persons := map[string]bool{}
-	for _, user := range all {
-		if user.Role == store.RoleOwner {
-			continue
-		}
-		links, err := server.Store.UserLinks().List(ctx, user.ID)
-		if err != nil {
-			return nil, err
-		}
-		for _, link := range links {
-			persons[link.Person] = true
-		}
-	}
-	return persons, nil
-}
-
-// adoptDefaultOwner gives every ownerless loop this sender as its owner.
-// The first person the operator allowlists is the owner by default — the
-// fleet is built for one operator — and they can reassign per loop.
-func (server *Server) adoptDefaultOwner(ctx context.Context, tgUserID int64) {
-	if err := server.Store.Loops().AdoptOwner(ctx, tgUserID, time.Now().UnixMilli()); err != nil {
-		server.Log.Error("default owner", "err", err)
-	}
 }
 
 // disownLoopsOf ends the claims of a sender who may no longer reach the
@@ -2593,8 +2534,8 @@ const (
 )
 
 // ownerByUser is the person the user named owns the loop as: their link on
-// the loop's surface, Slack for a Slack loop and Telegram for any other, as
-// the default owner is. Exactly one of the two ids is set. A user with no
+// the loop's surface, Slack for a Slack loop and Telegram for any other.
+// Exactly one of the two ids is set. A user with no
 // link there cannot own the loop, since the owner is someone the loop can
 // write to.
 func (server *Server) ownerByUser(ctx context.Context, loopRecord *store.Loop, name string) (int64, string, *requestError) {

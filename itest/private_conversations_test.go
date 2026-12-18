@@ -81,7 +81,7 @@ func TestALoopsPrivateConversationsAreServedPerPerson(t *testing.T) {
 	got := srv.privateConversations("")
 	want := []privateConversation{
 		{Conversation: "dm:friend", Name: "friend", PersonID: id(friend), User: "mia"},
-		{Conversation: "owner_dm", Name: "operator", PersonID: id(operator), User: "tg8190"},
+		{Conversation: "owner_dm", Name: "operator", PersonID: id(operator), User: "admin"},
 		{Conversation: "dm:other", Name: "other", PersonID: id(other), User: "tg8192"},
 	}
 	if len(got) != len(want) {

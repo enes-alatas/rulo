@@ -285,11 +285,10 @@ loop listener.
   handler refuses it, so the scope alone lets a tool through. A created
   loop takes its first turn at once, and
   `update_loop` sets the daily cap, so only the plan cap bounds what a
-  token with `configure` spends. A created loop's owner, on each
-  surface, is the sender the token's owner is linked to there, while
-  that sender is allowed, and otherwise what a control-room create gives:
-  the hub's default owner on Telegram, none on Slack. The tool's answer
-  and the change record say which, naming no chat id.
+  token with `configure` spends. A created loop's owner is the user who
+  minted the token, or, for a token the operator token minted, the hub's
+  earliest owner (ADR-0075). The tool's answer and the change record say
+  which, naming no chat id.
 - A token resumes only a loop a token paused. The hub keeps a loop's
   first pauser until it is resumed, so a token pausing a person's pause
   again doesn't make it its own. The worst a stolen token with `read`
