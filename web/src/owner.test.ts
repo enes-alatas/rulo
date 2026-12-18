@@ -7,6 +7,7 @@ import {
   ownerHandles,
   ownerWarning,
   selfOwner,
+  unreachableOwnerReadiness,
   type OwnerPerson,
 } from './owner'
 
@@ -219,5 +220,18 @@ describe('ownerHandles', () => {
       { user: 'rana', status: 'allowed', handle: '@rana_second' },
     ]
     expect([...ownerHandles(people)]).toEqual([['rana', '@rana_example']])
+  })
+})
+
+describe('unreachableOwnerReadiness', () => {
+  it('says an owner user the loop cannot reach is not reachable, never that there is no owner', () => {
+    expect(unreachableOwnerReadiness({ owner_user: 'robin', owner_reachable: false })).toBe(
+      "Not reachable: the loop can't message robin privately yet.",
+    )
+  })
+
+  it('leaves a reachable owner and a loop with no owner user to the surface', () => {
+    expect(unreachableOwnerReadiness({ owner_user: 'robin', owner_reachable: true })).toBeUndefined()
+    expect(unreachableOwnerReadiness({ owner_user: '', owner_reachable: false })).toBeUndefined()
   })
 })

@@ -48,7 +48,7 @@ import { LoopConnections } from '../components/LoopConnections'
 import { LoopChangesPanel, LoopProvenance } from '../components/LoopChanges'
 import { needsLogin } from '../session'
 import { loopSurface, SLACK_POLLS_HINT, SLACK_REACTIONS_HINT, slackReadiness } from '../slack'
-import { candidateChoices, ownerHandles, ownerWarning } from '../owner'
+import { candidateChoices, ownerHandles, ownerWarning, unreachableOwnerReadiness } from '../owner'
 import { missionDraft, missionSaveResult, missionSaveWarning } from '../mission'
 import { EFFORT_OPTIONS, PACING_OPTIONS, SUBAGENT_LABELS, noSubagentsHint } from '../options'
 import { useModelOptions } from '../models'
@@ -1365,6 +1365,8 @@ function senderLabel(s: Pick<TGSender, 'tg_user_id' | 'username' | 'display'>): 
 
 // What the operator can do about it, in words. Never "ready: false".
 function readiness(loop: LoopView): string {
+  const unreachable = unreachableOwnerReadiness(loop)
+  if (unreachable) return unreachable
   if (!loop.owner_tg_user_id) return 'No owner set, so this loop cannot message anyone privately.'
   const owner = loop.owner_username ? `@${loop.owner_username}` : `sender ${loop.owner_tg_user_id}`
   if (loop.owner_dm_ready) return `Ready: the loop can message ${owner} privately.`
