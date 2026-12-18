@@ -150,8 +150,8 @@ func TestSlackCatalog(t *testing.T) {
 // Telegram owns every loop with none, the Slack loop included, but has no
 // Slack link, so that loop can't reach them: owner_dm is refused with the
 // reason and the fix, nothing goes to their Telegram account instead
-// (ADR-0075), and the prompt doesn't teach Telegram's "message
-// the bot once".
+// (ADR-0075), and the prompt names the owner with that reason, never "no
+// owner configured" nor Telegram's "message the bot once" (#1959).
 func TestSlackLoopIgnoresTheTelegramOwner(t *testing.T) {
 	t.Parallel()
 	slack := startFakeSlack(t)
@@ -185,8 +185,11 @@ func TestSlackLoopIgnoresTheTelegramOwner(t *testing.T) {
 
 	first := waitPrompt(t, srv, "terra", 0)
 	prompt := waitPromptAfterRotation(t, srv, "terra", first.SessionID)
-	if !strings.Contains(prompt, "You have no owner configured") || strings.Contains(prompt, "Your owner is") {
-		t.Fatalf("a Slack loop with no Slack owner reads its owner as:\n%s", prompt)
+	owner := srv.loop("terra").OwnerUser
+	if !strings.Contains(prompt, "Your owner is "+owner+", a user of this hub, but owner_dm can't reach them:") ||
+		!strings.Contains(prompt, "no Slack account linked") || strings.Contains(prompt, "You have no owner configured") ||
+		strings.Contains(prompt, "message your bot once") {
+		t.Fatalf("a Slack loop whose owner has no Slack link reads its owner as:\n%s", prompt)
 	}
 }
 

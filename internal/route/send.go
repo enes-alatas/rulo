@@ -261,7 +261,7 @@ func (router *Router) Send(ctx context.Context, req SendRequest) (*Sent, *SendEr
 		case conv.Surface == "":
 			return nil, noSuchDestination(conv, "this loop has no surface attached, so it has no owner_dm"), nil
 		case req.From.OwnerReach != "":
-			return nil, &SendError{ErrOwnerUnreachable, unreachableOwner(req.From)}, nil
+			return nil, &SendError{ErrOwnerUnreachable, loop.OwnerUnreachable(req.From)}, nil
 		case !req.From.OwnerConfigured():
 			return nil, &SendError{ErrOwnerNotConfigured,
 				"this loop has no owner yet; the operator sets one in the control room"}, nil
@@ -798,24 +798,4 @@ func (router *Router) RetrySend(ctx context.Context, messageID int64) error {
 	}
 	router.bus.Publish(bus.Item{Kind: bus.KindSendRetry, LoopID: msg.FromLoopID, Payload: payload})
 	return nil
-}
-
-// unreachableOwner says why the loop's owner user can't be reached on its
-// surface, and the fix.
-func unreachableOwner(from *store.Loop) string {
-	surface := "Telegram"
-	if from.Surface() == store.SurfaceSlack {
-		surface = "Slack"
-	}
-	switch from.OwnerReach {
-	case store.OwnerBlocked:
-		return "your owner's " + surface + " account is blocked on this hub, so nothing reaches them here; " +
-			"an admin unblocks it in the control room"
-	case store.OwnerOtherWorkspace:
-		return "your owner's Slack account is in another workspace than this loop's app, so nothing reaches them here; " +
-			"they link their account in this workspace in the control room, Settings → Account"
-	default:
-		return "your owner has no " + surface + " account linked, so nothing reaches them here; " +
-			"they link one in the control room, Settings → Account"
-	}
 }
