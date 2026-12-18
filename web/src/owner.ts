@@ -179,3 +179,14 @@ export function ownerHandles(people: OwnerPerson[]): Map<string, string> {
   }
   return handles
 }
+
+// The Owner pane's readiness line for an owner user the loop can't reach on
+// its surface (ADR-0075): the loop has an owner, so never "No owner set",
+// and the warning under the loop's name carries the fix. Undefined for any
+// other owner.
+export function unreachableOwnerReadiness(
+  loop: Partial<Pick<LoopView, 'owner_user' | 'owner_reachable'>>,
+): string | undefined {
+  if (!loop.owner_user || loop.owner_reachable !== false) return undefined
+  return `Not reachable: the loop can't message ${loop.owner_user} privately yet.`
+}

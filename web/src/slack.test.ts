@@ -155,6 +155,12 @@ describe('slackReadiness', () => {
     expect(slackReadiness({ owner_dm_ready: false })).toMatch(/^No owner set/)
   })
 
+  it('says an owner user it cannot reach is not reachable, not that there is no owner', () => {
+    expect(slackReadiness({ owner_user: 'ada', owner_reachable: false, owner_dm_ready: false })).toBe(
+      "Not reachable: the loop can't message ada privately yet.",
+    )
+  })
+
   it('is ready once the hub says so, naming the owner', () => {
     expect(
       slackReadiness(
