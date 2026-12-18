@@ -1,5 +1,14 @@
 import { describe, it, expect } from 'vitest'
-import { NOT_LINKED, ownerChoices, ownerWarning, selfOwner, type OwnerPerson } from './owner'
+import {
+  NOT_LINKED,
+  UNCLAIMED,
+  candidateChoices,
+  ownerChoices,
+  ownerHandles,
+  ownerWarning,
+  selfOwner,
+  type OwnerPerson,
+} from './owner'
 
 const rana: OwnerPerson = { user: 'rana', status: 'allowed', handle: '@rana_example' }
 const sam: OwnerPerson = { user: 'sam', status: 'allowed', handle: '@sam_example' }
@@ -144,5 +153,71 @@ describe('ownerWarning', () => {
     expect(
       ownerWarning({ ...owned, surface: '', owner_reachable: false, owner_unreachable_why: 'no_surface' }),
     ).toBeUndefined()
+  })
+})
+
+describe('candidateChoices', () => {
+  const candidates = [
+    { user: 'admin', reach: 'no_link' as const },
+    { user: 'rana', reach: '' as const },
+    { user: 'robin', reach: 'blocked' as const },
+    { user: 'sam', reach: '' as const },
+  ]
+  const handles = new Map([['rana', '@rana_example']])
+
+  it('offers every user, by handle when reachable and by why when not', () => {
+    const { value, choices } = candidateChoices(candidates, handles, { owner_user: 'rana' })
+    expect(value).toBe('rana')
+    expect(choices).toEqual([
+      { value: 'admin', label: 'admin · not reachable' },
+      { value: 'rana', label: 'rana · @rana_example' },
+      { value: 'robin', label: 'robin · blocked' },
+      { value: 'sam', label: 'sam' },
+    ])
+  })
+
+  it('names a user in another Slack workspace', () => {
+    const { choices } = candidateChoices([{ user: 'ada', reach: 'other_workspace' }], new Map(), {
+      owner_user: 'ada',
+    })
+    expect(choices).toEqual([{ value: 'ada', label: 'ada · in another workspace' }])
+  })
+
+  it('heads the list with an unclaimed owner that cannot be picked', () => {
+    const { value, choices } = candidateChoices(candidates, handles, {
+      owner_user: '',
+      owner_unclaimed: { surface: 'telegram', name: '@legacy' },
+    })
+    expect(value).toBe(UNCLAIMED)
+    expect(choices[0]).toEqual({
+      value: UNCLAIMED,
+      label: '@legacy · unclaimed',
+      disabled: true,
+    })
+    expect(choices.slice(1).map((c) => c.value)).toEqual(['admin', 'rana', 'robin', 'sam'])
+  })
+
+  it('shows no owner as a choice that cannot be picked', () => {
+    const { value, choices } = candidateChoices(candidates, handles, { owner_user: '' })
+    expect(value).toBe('')
+    expect(choices[0]).toEqual({ value: '', label: 'No owner set', disabled: true })
+  })
+
+  it('keeps an owner the list has not caught up with', () => {
+    const { value, choices } = candidateChoices([], handles, { owner_user: 'rana' })
+    expect(value).toBe('rana')
+    expect(choices).toEqual([{ value: 'rana', label: 'rana' }])
+  })
+})
+
+describe('ownerHandles', () => {
+  it('maps each user to their first allowed linked handle', () => {
+    const people: OwnerPerson[] = [
+      { user: '', status: 'allowed', handle: '@unlinked' },
+      { user: 'rana', status: 'blocked', handle: '@rana_old' },
+      { user: 'rana', status: 'allowed', handle: '@rana_example' },
+      { user: 'rana', status: 'allowed', handle: '@rana_second' },
+    ]
+    expect([...ownerHandles(people)]).toEqual([['rana', '@rana_example']])
   })
 })

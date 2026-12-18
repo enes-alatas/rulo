@@ -31,6 +31,13 @@ export interface UnclaimedOwner {
   name: string
 }
 
+// A user an admin may name as a loop's owner, and why owner_dm wouldn't
+// reach them on its surface: '' when it would (ADR-0075, #1937).
+export interface OwnerCandidate {
+  user: string
+  reach: '' | 'no_link' | 'blocked' | 'other_workspace'
+}
+
 export interface LoopView {
   id: string
   name: string
@@ -1693,14 +1700,16 @@ export const api = {
   // docker is unavailable, or `loop_listener_unreachable` (ApiError.code)
   // when a workstation could not reach the hub.
   rehome: (name: string) => req<Rehome>(`/api/loops/${name}/rehome`, { method: 'POST' }),
-  // An owner is a user, by their link on the loop's surface (#731): 400
-  // `no_link` (ApiError.code) for a user with none, `unknown_user` for a
-  // name that is no user.
+  // An owner is any user, linked on the loop's surface or not (#1937): 400
+  // `unknown_user` (ApiError.code) for a name that is no user.
   setOwner: (name: string, user: string) =>
     req<LoopView>(`/api/loops/${name}/owner`, {
       method: 'PUT',
       body: JSON.stringify({ user }),
     }),
+  // Every user, name-sorted, with whether owner_dm would reach them as the
+  // loop's owner: the admin's list for the owner picker (#1937).
+  ownerCandidates: (name: string) => req<OwnerCandidate[]>(`/api/loops/${name}/owner/candidates`),
   // The operator writing to the loop in its control room (ADR-0026), the one
   // destination this route takes: a channel is written to from its own chat,
   // as no conversation spans the fleet (ADR-0068), and any other

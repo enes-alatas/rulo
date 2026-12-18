@@ -48,7 +48,7 @@ import { LoopConnections } from '../components/LoopConnections'
 import { LoopChangesPanel, LoopProvenance } from '../components/LoopChanges'
 import { needsLogin } from '../session'
 import { loopSurface, SLACK_POLLS_HINT, SLACK_REACTIONS_HINT, slackReadiness } from '../slack'
-import { ownerChoices, ownerWarning, type OwnerPerson } from '../owner'
+import { candidateChoices, ownerHandles, ownerWarning } from '../owner'
 import { missionDraft, missionSaveResult, missionSaveWarning } from '../mission'
 import { EFFORT_OPTIONS, PACING_OPTIONS, SUBAGENT_LABELS, noSubagentsHint } from '../options'
 import { useModelOptions } from '../models'
@@ -1265,32 +1265,25 @@ function SlackSurface({
   )
 }
 
-// Who a Slack loop may message privately: a user linked on Slack, in the
-// loop's workspace (#732).
+// Who a Slack loop may message privately: any user, written to through
+// their Slack link in the loop's workspace (ADR-0075).
 function SlackOwnerPanel({ loop, status }: { loop: LoopView; status?: SlackStatus }) {
   const { data: senders } = useQuery({ queryKey: ['slack-senders'], queryFn: api.slackSenders })
   const teamID = status?.team_id
-  const people = useMemo(
+  const handles = useMemo(
     () =>
-      (senders ?? [])
-        .filter((s) => !teamID || s.team_id === teamID)
-        .map((s) => ({
-          user: s.user,
-          status: s.status,
-          handle: s.username ? `@${s.username}` : s.display || s.slack_user_id,
-        })),
+      ownerHandles(
+        (senders ?? [])
+          .filter((s) => !teamID || s.team_id === teamID)
+          .map((s) => ({
+            user: s.user,
+            status: s.status,
+            handle: s.username ? `@${s.username}` : s.display || s.slack_user_id,
+          })),
+      ),
     [senders, teamID],
   )
-  return (
-    <OwnerPicker
-      loop={loop}
-      people={people}
-      ownerSet={!!loop.owner_slack_user_id}
-      ownerHandle={loop.owner_username || loop.owner_slack_user_id || ''}
-      surface="Slack"
-      readiness={slackReadiness(loop, status)}
-    />
-  )
+  return <OwnerPicker loop={loop} handles={handles} readiness={slackReadiness(loop, status)} />
 }
 
 // Who the loop may message privately, and whether it can yet. The readiness
@@ -1299,48 +1292,33 @@ function SlackOwnerPanel({ loop, status }: { loop: LoopView; status?: SlackStatu
 // the bot a message, and the refusal itself only ever happens inside a turn.
 function OwnerPanel({ loop }: { loop: LoopView }) {
   const { data: senders } = useQuery({ queryKey: ['senders'], queryFn: api.senders })
-  const people = useMemo(
-    () => (senders ?? []).map((s) => ({ user: s.user, status: s.status, handle: senderLabel(s) })),
+  const handles = useMemo(
+    () =>
+      ownerHandles((senders ?? []).map((s) => ({ user: s.user, status: s.status, handle: senderLabel(s) }))),
     [senders],
   )
-  return (
-    <OwnerPicker
-      loop={loop}
-      people={people}
-      ownerSet={!!loop.owner_tg_user_id}
-      ownerHandle={loop.owner_username ? `@${loop.owner_username}` : String(loop.owner_tg_user_id ?? '')}
-      surface="Telegram"
-      readiness={readiness(loop)}
-    />
-  )
+  return <OwnerPicker loop={loop} handles={handles} readiness={readiness(loop)} />
 }
 
-// The owner picker both surfaces share (#732). An owner is a user, picked by
-// the link they hold on the loop's surface (ADR-0051); a sender allowed
-// before links keeps owning the loop and shows as not linked until changed.
+// The owner picker both surfaces share (#732): every user can own the loop
+// (ADR-0075, #1940), and the picker says which of them the loop couldn't
+// reach on its surface yet, and why.
 function OwnerPicker({
   loop,
-  people,
-  ownerSet,
-  ownerHandle,
-  surface,
+  handles,
   readiness,
 }: {
   loop: LoopView
-  people: OwnerPerson[]
-  ownerSet: boolean
-  // Who the owner is on the surface, for one linked as nobody.
-  ownerHandle: string
-  surface: 'Telegram' | 'Slack'
+  handles: ReadonlyMap<string, string>
   readiness: string
 }) {
   const qc = useQueryClient()
   const [error, setError] = useState('')
-  const { value, choices, offered } = ownerChoices(people, {
-    set: ownerSet,
-    user: loop.owner_user,
-    handle: ownerHandle,
+  const { data: candidates, error: listError } = useQuery({
+    queryKey: ['owner-candidates', loop.name],
+    queryFn: () => api.ownerCandidates(loop.name),
   })
+  const { value, choices } = candidateChoices(candidates ?? [], handles, loop)
 
   const setOwner = useMutation({
     mutationFn: (user: string) => api.setOwner(loop.name, user),
@@ -1360,7 +1338,7 @@ function OwnerPicker({
       <select
         id="owner-select"
         value={value}
-        disabled={setOwner.isPending}
+        disabled={setOwner.isPending || !candidates}
         onChange={(e) => e.target.value && setOwner.mutate(e.target.value)}
       >
         {choices.map((c) => (
@@ -1369,14 +1347,9 @@ function OwnerPicker({
           </option>
         ))}
       </select>
-      {error && (
+      {(error || listError) && (
         <div className="form-error" role="alert" style={{ marginTop: 6 }}>
-          {error}
-        </div>
-      )}
-      {offered === 0 && (
-        <div className="hint">
-          Nobody has linked {surface} yet. A user links it in Settings → Account, and can then own this loop.
+          {error || (listError instanceof Error ? listError.message : String(listError))}
         </div>
       )}
       <div className={`hint ${loop.owner_dm_ready ? 'ok' : ''}`}>{readiness}</div>
