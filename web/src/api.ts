@@ -456,6 +456,8 @@ export interface TGSender {
   status: 'pending' | 'allowed' | 'blocked'
   // The user this sender is linked as, "" for one allowed before links (#731).
   user: string
+  // The loops this sender holds as an unclaimed owner, by name (#1987).
+  owns: string[]
   pair_code: string
   first_seen_via: string
   created_at: number
@@ -473,6 +475,8 @@ export interface SlackSender {
   status: 'pending' | 'allowed' | 'blocked'
   // The user this sender is linked as, "" for one allowed before links (#731).
   user: string
+  // The loops this sender holds as an unclaimed owner, by name (#1987).
+  owns: string[]
   pair_code: string
   first_seen_via: string
   created_at: number

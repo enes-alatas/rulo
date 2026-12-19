@@ -3,11 +3,11 @@
 // links; a sender allowed before links keeps working, linked to nobody; and
 // anyone else is a stranger the hub ignores, counted for a day.
 
-import type { IgnoredStrangers, LoopView, SlackSender, TGSender, UserLink } from './api'
+import type { IgnoredStrangers, SlackSender, TGSender, UserLink } from './api'
 
 // A sender no user holds: one allowed, or blocked, or left waiting, by the
-// pairing the hub had before links (#731). owns is the loops they are still
-// the owner of.
+// pairing the hub had before links (#731). owns is the loops they hold as
+// an unclaimed owner, as the hub lists them (#1987).
 export interface LegacySender {
   key: string
   surface: UserLink['surface']
@@ -19,7 +19,7 @@ export interface LegacySender {
 
 // The senders from before links, Telegram's first: every sender row with no
 // user.
-export function legacySenders(telegram: TGSender[], slack: SlackSender[], loops: LoopView[]): LegacySender[] {
+export function legacySenders(telegram: TGSender[], slack: SlackSender[]): LegacySender[] {
   const fromTelegram = telegram
     .filter((s) => s.user === '')
     .map((s) => ({
@@ -28,7 +28,7 @@ export function legacySenders(telegram: TGSender[], slack: SlackSender[], loops:
       name: s.username ? `@${s.username}` : s.display || String(s.tg_user_id),
       id: String(s.tg_user_id),
       status: s.status,
-      owns: loops.filter((l) => l.owner_tg_user_id === s.tg_user_id).map((l) => l.name),
+      owns: s.owns,
     }))
   const fromSlack = slack
     .filter((s) => s.user === '')
@@ -38,7 +38,7 @@ export function legacySenders(telegram: TGSender[], slack: SlackSender[], loops:
       name: s.username ? `@${s.username}` : s.display || s.slack_user_id,
       id: s.slack_user_id,
       status: s.status,
-      owns: loops.filter((l) => l.owner_slack_user_id === s.slack_user_id).map((l) => l.name),
+      owns: s.owns,
     }))
   return [...fromTelegram, ...fromSlack]
 }

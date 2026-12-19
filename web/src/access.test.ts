@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { IgnoredSurface, LoopView, SlackSender, TGSender } from './api'
+import type { IgnoredSurface, SlackSender, TGSender } from './api'
 import { ignoredLine, legacySenders, pauseLine } from './access'
 
 const tg = (over: Partial<TGSender>): TGSender => ({
@@ -8,6 +8,7 @@ const tg = (over: Partial<TGSender>): TGSender => ({
   display: 'Rana',
   status: 'allowed',
   user: '',
+  owns: [],
   pair_code: '',
   first_seen_via: '',
   created_at: 0,
@@ -22,6 +23,7 @@ const slack = (over: Partial<SlackSender>): SlackSender => ({
   display: 'Devrim',
   status: 'allowed',
   user: '',
+  owns: [],
   pair_code: '',
   first_seen_via: '',
   created_at: 0,
@@ -40,15 +42,9 @@ const surface = (over: Partial<IgnoredSurface>): IgnoredSurface => ({
 
 describe('legacySenders', () => {
   it('keeps the senders no user holds, with the loops they own', () => {
-    const loops = [
-      { name: 'gardener', owner_tg_user_id: 700000001 },
-      { name: 'courier', owner_slack_user_id: 'U0FIXTURE1' },
-      { name: 'watcher' },
-    ] as LoopView[]
     const senders = legacySenders(
-      [tg({}), tg({ tg_user_id: 700000004, username: 'sam_example', user: 'sam' })],
-      [slack({})],
-      loops,
+      [tg({ owns: ['gardener'] }), tg({ tg_user_id: 700000004, username: 'sam_example', user: 'sam' })],
+      [slack({ owns: ['courier'] })],
     )
     expect(senders.map((s) => [s.key, s.name, s.owns])).toEqual([
       ['telegram:700000001', '@rana_example', ['gardener']],
