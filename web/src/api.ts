@@ -191,13 +191,9 @@ export interface LoopView {
   // (none is configured, or the API refused the one in use), and
   // 'unreachable' when it should be running and isn't.
   down_reason: '' | 'powered_off' | 'not_provisioned' | 'unauthenticated' | 'unreachable' | 'hub_unreachable'
-  // The allowlisted Telegram sender this loop may message privately, and the
-  // handle to show for them. Absent when no owner is configured; the handle
-  // is absent when the sender record carries no username.
-  owner_tg_user_id?: number
-  // The Slack owner, by Slack user id (U…), on a Slack loop. owner_username
-  // then carries their display name.
-  owner_slack_user_id?: string
+  // How the owner is known on the surface the loop writes to them on: the
+  // Telegram handle, or the Slack display name. Absent when the loop can't
+  // reach its owner there, or the account carries no such name.
   owner_username?: string
   // The user linked as the owner, and "" when the owner is a sender allowed
   // before links, who keeps working but is not linked (#731).
