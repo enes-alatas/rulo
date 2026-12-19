@@ -25,13 +25,12 @@ export function ChatAccess() {
     queryFn: api.slackSenders,
     retry: (count, e) => !(e instanceof ApiError && e.status === 404) && count < 3,
   })
-  const { data: loops } = useQuery({ queryKey: ['loops'], queryFn: api.loops })
   const loadError =
     strangers.error ??
     telegram.error ??
     (slack.error instanceof ApiError && slack.error.status === 404 ? null : slack.error)
 
-  const legacy = telegram.data ? legacySenders(telegram.data, slack.data ?? [], loops ?? []) : []
+  const legacy = telegram.data ? legacySenders(telegram.data, slack.data ?? []) : []
   const paused = strangers.data?.surfaces.filter((s) => s.paused_until > now) ?? []
 
   return (
