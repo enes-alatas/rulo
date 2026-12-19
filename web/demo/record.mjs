@@ -463,7 +463,7 @@ await take('link', async (page, mark) => {
     const bot = attached
       ? { surface: 'telegram', has_tg_token: true, tg_bot_username: 'scout_example_bot' }
       : {}
-    const owner = phase === 'owned' ? { owner_tg_user_id: tgID, owner_user: 'admin' } : {}
+    const owner = phase === 'owned' ? { owner_user: 'admin', owner_reachable: true } : {}
     return { ...l, surface: '', has_tg_token: false, tg_bot_username: '', ...bot, ...owner }
   }
   await page.route('**/api/onboarding', (route) =>

@@ -973,8 +973,9 @@ const firstSlackLoop = (l) => ({
   has_tg_token: false,
   tg_bot_username: '',
   has_slack_tokens: true,
-  owner_tg_user_id: undefined,
-  owner_slack_user_id: slackOwned ? 'U0FIXTURE1' : undefined,
+  owner_unclaimed: undefined,
+  owner_reachable: slackOwned,
+  owner_unreachable_why: slackOwned ? undefined : 'no_owner',
   owner_user: slackOwned ? 'admin' : '',
 })
 await page.route('**/api/loops', async (route) => {
@@ -1186,7 +1187,9 @@ await page.route('**/api/loops/gardener', async (route) => {
   await route.fulfill({
     json: {
       ...loop,
-      owner_tg_user_id: 700000004,
+      owner_reachable: true,
+      owner_unreachable_why: undefined,
+      owner_unclaimed: undefined,
       owner_username: 'sam_example',
       owner_user: 'sam',
       owner_dm_ready: true,
