@@ -104,7 +104,7 @@ function Pair({ loop }: { loop: LoopView }) {
   const { data: me } = useQuery({ queryKey: ['me'], queryFn: api.me })
   // An owner-role link owns a Telegram loop with no owner on its own
   // (ADR-0051); on Slack this dialog does the same once they are linked.
-  const unowned = slack ? !loop.owner_slack_user_id : loop.owner_tg_user_id === undefined
+  const unowned = !loop.owner_user && !loop.owner_unclaimed
   const owns = !!me?.name && me.role === 'owner' && unowned
   // A token session is no user, so the hub refuses it a code (no_user).
   const tokenSession = me !== undefined && me.via !== 'password'
@@ -179,7 +179,7 @@ function Pair({ loop }: { loop: LoopView }) {
           </span>
         </p>
       ) : (
-        slack && link && !loop.owner_slack_user_id && <SlackOwner loop={loop} me={me} />
+        slack && link && unowned && <SlackOwner loop={loop} me={me} />
       )}
     </>
   )

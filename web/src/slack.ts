@@ -112,14 +112,15 @@ export function slackSenderLabel(s: Pick<SlackSender, 'slack_user_id' | 'usernam
 // open the DM itself, so unlike Telegram nothing waits on the owner writing
 // first: an owner and a connected app are the whole of it.
 export function slackReadiness(
-  loop: Pick<LoopView, 'owner_slack_user_id' | 'owner_username' | 'owner_dm_ready'> &
-    Partial<Pick<LoopView, 'owner_user' | 'owner_reachable'>>,
+  loop: Pick<LoopView, 'owner_username' | 'owner_dm_ready'> &
+    Partial<Pick<LoopView, 'owner_user' | 'owner_reachable' | 'owner_unclaimed'>>,
   status?: Pick<SlackStatus, 'bridge'>,
 ): string {
   const unreachable = unreachableOwnerReadiness(loop)
   if (unreachable) return unreachable
-  if (!loop.owner_slack_user_id) return 'No owner set, so this loop cannot message anyone privately.'
-  const owner = loop.owner_username || loop.owner_slack_user_id
+  if (!loop.owner_user && !loop.owner_unclaimed)
+    return 'No owner set, so this loop cannot message anyone privately.'
+  const owner = loop.owner_username || loop.owner_unclaimed?.name || loop.owner_user
   if (loop.owner_dm_ready) return `Ready: the loop can message ${owner} privately.`
   if (status && !status.bridge.connected)
     return `Waiting for the Slack app to connect before it can message ${owner}.`
