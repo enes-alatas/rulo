@@ -126,6 +126,10 @@ export interface LoopView {
   // named none leaves capped_until 0 and opens the usage_limit problem,
   // whose Acknowledge continues the loop. Absent while none holds it.
   usage_limited?: boolean
+  // Whether every cap on a capped loop has lifted and it waits for its slot,
+  // spaced from the other loops the lift let go (#1982). Its slot is in
+  // capped_until. Absent while it waits for none.
+  release_pending?: boolean
   tg_bot_username: string
   status: 'active' | 'paused' | 'archived'
   current_session_id: string
@@ -143,7 +147,8 @@ export interface LoopView {
   next_tick_at: number
   // When a capped loop wakes: the reset that lifts its login's plan cap
   // (#650, #1075), or the hub's next local day for a loop at its own daily cap
-  // (#652), whichever is later. 0 while the loop is not capped.
+  // (#652), whichever is later, or the slot a lifted cap gave it
+  // (release_pending, #1982). 0 while the loop is not capped.
   capped_until: number
   // The known costs of today's turns, a cloud turn's being the hub's
   // estimate from its token usage (ADR-0059). Whether any is an estimate,

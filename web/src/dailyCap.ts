@@ -50,7 +50,13 @@ type CapHolds = {
   daily_cap_usd?: number
   daily_cap_reached?: boolean
   usage_limited?: boolean
+  release_pending?: boolean
   capped_until?: number
+}
+
+// The viewer's local time of a lifted cap's slot: "18:42".
+function slotTime(at: number | undefined): string {
+  return new Date(at ?? 0).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 }
 
 // A usage limit that named no reset holds the loop until the operator
@@ -76,6 +82,9 @@ const PRESS = `When your plan's usage is back, press Acknowledge on the "Held by
 // than one, and what lifts each. A capped loop held by none the view names
 // is under the plan cap, as a hub too old to say otherwise holds it.
 export function cappedNote(loop: CapHolds, planCapped: boolean): string {
+  // Every cap has lifted, and the loop waits for its slot (#1982).
+  if (loop.release_pending)
+    return `Cap lifted: it takes its turn at ${slotTime(loop.capped_until)}, spaced from the other loops the lift let go. Messages wait in its inbox.`
   const cap = loop.daily_cap_usd ? `its ${formatUsd(loop.daily_cap_usd)} daily cap` : 'its daily cap'
   const holds = [
     loop.daily_cap_reached && `it reached ${cap}`,
@@ -113,6 +122,7 @@ export function thenCappedNote(
 
 // Which caps a capped Fleet row is under, for the state's title.
 export function cappedBy(loop: CapHolds, planCapped: boolean): string {
+  if (loop.release_pending) return `Cap lifted: its turn is at ${slotTime(loop.capped_until)}`
   const holds = [
     loop.daily_cap_reached && 'its daily cap',
     (planCapped || (!loop.daily_cap_reached && !loop.usage_limited)) && 'the plan cap',
