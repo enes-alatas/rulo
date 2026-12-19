@@ -44,7 +44,7 @@ func (actor *Actor) dailyCapUntil() int64 {
 // it go, if the cap holds now. It is called when what the cap rests on may
 // have changed: a turn's cost recorded, the cap edited, the actor started.
 // A cap that took hold at a turn's end is marked as one the loop is under,
-// so the day's turn reads as a lift and wakes it (capChanged).
+// so the day's turn reads as a lift and lets it go (capChanged).
 func (actor *Actor) armDailyCap() {
 	if actor.dailyCapTimer == nil {
 		return // an actor built without its run loop, as a unit test's is

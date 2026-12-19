@@ -2008,6 +2008,13 @@ func (table inbox) Drain(ctx context.Context, loopID string) ([]string, error) {
 	return out, tx.Commit()
 }
 
+func (table inbox) Waiting(ctx context.Context, loopID string) (bool, error) {
+	var waiting bool
+	err := table.db.QueryRowContext(ctx,
+		`SELECT EXISTS (SELECT 1 FROM inbox WHERE loop_id=?)`, loopID).Scan(&waiting)
+	return waiting, err
+}
+
 // --- settings ---
 
 type settings struct {

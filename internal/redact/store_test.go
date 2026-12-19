@@ -425,7 +425,7 @@ func TestEveryStoreWriteIsClassified(t *testing.T) {
 			// text came from a message that was redacted at Insert, and this
 			// copy is delivery input as much as a record: redacting here
 			// would edit what the loop is told, not just what is kept.
-			"Push": false, "Drain": false,
+			"Push": false, "Drain": false, "Waiting": false,
 		},
 		"SettingsStore": {
 			// Holds the operator's Claude token. Redacting a secret on its

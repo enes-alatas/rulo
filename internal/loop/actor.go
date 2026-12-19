@@ -190,6 +190,10 @@ type Deps struct {
 	// the loop takes no turns (ADR-0047, ADR-0060). Nil in tests that do
 	// not care, which never cap.
 	PlanCap *PlanCap
+	// Release spaces out the first turns of the loops a lift lets go
+	// (ADR-0047, #1982). Nil in tests that do not care, which let every
+	// loop go at once.
+	Release *Release
 	// CloudUsage reads the plan usage of a cloud loop's login when the
 	// loop ends a turn, which reports none itself (#1285). Nil in tests
 	// that do not care, which never read it.
@@ -257,6 +261,7 @@ type Actor struct {
 	dailyCapSnap  atomic.Int64  // when the loop's daily cap lets it go, 0 when it doesn't hold, for REST reads
 	limitSnap     atomic.Int64  // when the usage limit holding the loop resets, 0 when none does, for REST reads
 	limitedSnap   atomic.Bool   // a usage limit that refused a turn holds the loop, for REST reads
+	releaseSnap   atomic.Int64  // the slot a lifted loop waits for, 0 when none, for REST reads
 	failSnap      atomic.Value  // string; how the loop's last try to run failed, "" for none, for REST reads
 	owedSnap      atomic.Int64  // since when queued work has waited for a turn, 0 for none, for the wake check
 	turnStartedAt atomic.Int64  // when the latest turn started, which answers every wake owed before it
@@ -442,8 +447,8 @@ type Actor struct {
 
 	powering bool // a power verb is running; nothing may spawn a process under it
 	// wasCapped is whether a cap held when the actor last looked, so a "cap"
-	// command or the daily cap's timer can tell a lift, which wakes the
-	// loop, from a cap.
+	// command or the daily cap's timer can tell a lift, which lets the
+	// loop go, from a cap.
 	wasCapped bool
 	// The loop's spend today, as its daily cap last read it, and the day it
 	// is for: read again when spendStale says a turn recorded a cost since.
@@ -463,6 +468,11 @@ type Actor struct {
 	dailyCapTimer *time.Timer
 	// usageLimitTimer fires when the usage limit holding the loop resets.
 	usageLimitTimer *time.Timer
+	// releaseAt is the slot a lift gave the loop to wait for before its
+	// first turn, unix ms, and 0 when it waits for none; releaseTimer
+	// fires at it (#1982).
+	releaseAt    int64
+	releaseTimer *time.Timer
 }
 
 func NewActor(deps Deps, loopRecord *store.Loop) *Actor {
@@ -511,6 +521,8 @@ func NewActor(deps Deps, loopRecord *store.Loop) *Actor {
 	actor.dailyCapTimer.Stop()
 	actor.usageLimitTimer = time.NewTimer(time.Hour)
 	actor.usageLimitTimer.Stop()
+	actor.releaseTimer = time.NewTimer(time.Hour)
+	actor.releaseTimer.Stop()
 	actor.armDailyCap()
 	actor.loadProblems()
 	// a hub stopped mid-turn left turn_stuck open: no turn runs yet, so
@@ -644,7 +656,7 @@ func stoppedIsDone(err error) error {
 }
 
 // CapChanged tells the loop a plan cap started or stopped holding: it says
-// so in its state, and wakes if its own login's cap lifted (ADR-0047).
+// so in its state, and is let go if its own login's cap lifted (ADR-0047).
 func (actor *Actor) CapChanged() { actor.send(cmd{kind: "cap"}) }
 
 // TokenChanged tells a cloud loop Rotate token minted it a hub token, or a
@@ -762,6 +774,8 @@ func (actor *Actor) run() {
 			actor.capChanged()
 		case <-actor.usageLimitTimer.C:
 			actor.usageLimitReset()
+		case <-actor.releaseTimer.C:
+			actor.releaseDue()
 		}
 		actor.noteOwed()
 	}
@@ -894,7 +908,7 @@ func (actor *Actor) handleCmd(command cmd) {
 		}
 		// the edit may have set, raised or removed the loop's daily cap, or
 		// moved it to another Claude login's plan cap: one that no longer
-		// holds wakes it, as a lifted plan cap does
+		// holds lets it go, as a lifted plan cap does
 		actor.armDailyCap()
 		actor.capChanged()
 	}
@@ -912,7 +926,14 @@ func (actor *Actor) holdsWork() bool {
 // loop's own daily cap, holds now. It is asked at every boundary rather
 // than told, so a turn whose own usage report crossed a threshold, or whose
 // cost reached the loop's cap, stops the next turn from starting (ADR-0047).
+// A lifted loop still waiting for its slot (liftCap) counts as capped.
 func (actor *Actor) capped() bool {
+	return actor.capHolds() || actor.releaseAt > now()
+}
+
+// capHolds reports whether a cap itself holds the loop, apart from a slot
+// a lift gave it to wait for.
+func (actor *Actor) capHolds() bool {
 	return actor.deps.PlanCap != nil && actor.deps.PlanCap.Holds(actor.login(), now()) || actor.dailyCapUntil() > 0 ||
 		actor.usageLimited()
 }
@@ -923,27 +944,87 @@ func (actor *Actor) capped() bool {
 func (actor *Actor) held() bool { return actor.capped() || actor.cloudHeld() || actor.cloudUnset() }
 
 // capChanged follows the plan cap starting or stopping to hold. A lift
-// wakes the loop with whatever waited meanwhile, or with a tick when
-// nothing did, since the ticks it missed were dropped. A cap that lifts
-// before the turn it caught has ended needs no tick: that turn's end goes
-// on to the queue as usual.
-func (actor *Actor) capChanged() {
-	capped := actor.capped()
-	lifted := actor.wasCapped && !capped
-	actor.wasCapped = capped
-	if capped {
+// lets the loop go with whatever waited meanwhile, at the slot the hub's
+// Release gives it, so the loops one reset lets go don't all start their
+// turns at once; until its slot the loop stays capped. A loop nothing
+// waited for takes no turn at the lift: the ticks it missed were dropped,
+// and it wakes at its next one, as if it had slept through the hold
+// (ADR-0047, #1982). A cap that lifts before the turn it caught has ended
+// needs nothing more: that turn's end goes on to the queue as usual.
+func (actor *Actor) capChanged() { actor.liftCap(false) }
+
+// liftCap is capChanged. atOnce lets a lifted loop go now rather than at
+// its slot: the operator continued that one loop.
+func (actor *Actor) liftCap(atOnce bool) {
+	if actor.capHolds() {
+		actor.wasCapped = true
+		// a slot it was waiting for is lost: the next lift gives a new one
+		actor.releaseAt = 0
+		if actor.releaseTimer != nil {
+			actor.releaseTimer.Stop()
+		}
 		// a command's exit would start a turn the cap forbids
 		actor.endHeldCommands(store.BackgroundEndedCap)
+		actor.publishState()
+		actor.pump()
+		return
 	}
+	if actor.wasCapped && actor.releaseAt == 0 && !atOnce && !actor.holdsWork() && actor.workWaiting() {
+		if slot := actor.deps.Release.Slot(now()); slot > now() {
+			actor.releaseAt = slot
+			actor.releaseTimer.Reset(time.Duration(slot-now()) * time.Millisecond)
+			actor.publishState()
+			return
+		}
+	}
+	if actor.releaseAt > now() {
+		// a re-check while it waits for its slot
+		actor.publishState()
+		return
+	}
+	lifted := actor.wasCapped
+	actor.wasCapped, actor.releaseAt = false, 0
 	if lifted && !actor.holdsWork() {
 		actor.drainStoredInbox()
-		if len(actor.inbox) == 0 && (actor.state == StateAsleep || actor.state == StateIdle) {
-			actor.enqueue(TickEnvelope(time.Now(), &actor.loop))
+		if !actor.workWaiting() {
+			// the refused batch's tick, put back when the usage limit held
+			// the loop, is a missed tick too
+			actor.inbox = slices.DeleteFunc(actor.inbox, func(env Envelope) bool { return env.Trigger == store.TriggerTick })
 		}
 	}
 	actor.publishState()
 	actor.pump()
 }
+
+// releaseDue lets the loop go at its slot. A timer that fires early, on a
+// clock set back, is re-armed for the rest.
+func (actor *Actor) releaseDue() {
+	if rest := actor.releaseAt - now(); rest > 0 {
+		actor.releaseTimer.Reset(time.Duration(rest) * time.Millisecond)
+		return
+	}
+	actor.capChanged()
+}
+
+// workWaiting reports whether anything but a tick waits for the loop's
+// next turn: a message in its queue or in the stored inbox. A stored inbox
+// it can't read counts as waiting, so the loop goes and the drain retries.
+func (actor *Actor) workWaiting() bool {
+	if slices.ContainsFunc(actor.inbox, func(env Envelope) bool { return env.Trigger != store.TriggerTick }) {
+		return true
+	}
+	waiting, err := actor.deps.Store.Inbox().Waiting(context.Background(), actor.loop.ID)
+	if err != nil {
+		actor.log().Error("inbox waiting", "err", err)
+		return true
+	}
+	return waiting
+}
+
+// ReleaseAt returns the slot a lifted loop waits for before its first
+// turn, as last published: 0 while it waits for none (safe from any
+// goroutine).
+func (actor *Actor) ReleaseAt() int64 { return actor.releaseSnap.Load() }
 
 // drainStoredInbox re-queues the messages that arrived while the loop was
 // not accepting work — paused, its workstation switched off, its model
@@ -3382,6 +3463,7 @@ func (actor *Actor) publishState() {
 	actor.dailyCapSnap.Store(actor.dailyCapUntil())
 	actor.limitSnap.Store(actor.usageLimitUntil)
 	actor.limitedSnap.Store(actor.usageLimited())
+	actor.releaseSnap.Store(actor.releaseAt)
 	rehoming := actor.rehomePending()
 	actor.rehomeSnap.Store(rehoming)
 	actor.deps.Bus.Publish(bus.Item{Kind: bus.KindLoopStatus, LoopID: actor.loop.ID, Payload: map[string]any{

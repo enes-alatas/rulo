@@ -88,14 +88,15 @@ func (actor *Actor) usageLimitReset() {
 // usageLimitContinued lets a loop go that a usage limit with no known reset
 // held, once the operator acknowledged its usage_limit problem: they say
 // the limit has reset. If it hasn't, the next turn is refused and holds the
-// loop again.
+// loop again. The operator continued this one loop, so it goes at once,
+// not at a slot spaced from the other loops a lift let go (#1982).
 func (actor *Actor) usageLimitContinued() {
 	if !actor.usageLimitOpen {
 		return
 	}
 	actor.usageLimitOpen = false
 	actor.log().Info("the operator continued a loop the usage limit held")
-	actor.capChanged()
+	actor.liftCap(true)
 }
 
 // UsageLimitUntil returns when the usage limit holding the loop resets, as

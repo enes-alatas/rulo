@@ -54,7 +54,7 @@ Model ids offered in every model dropdown, after the model families, each with a
 
 ## Plan guardrails
 
-Two thresholds, a percentage of each Claude login's 5-hour and 7-day plan windows. When a login's usage reaches one, the loops on that login sleep at the end of their turn and wake when that window resets. Nothing is lost: workstations stay up and messages wait in the inbox.
+Two thresholds, a percentage of each Claude login's 5-hour and 7-day plan windows. When a login's usage reaches one, the loops on that login sleep at the end of their turn and are let go when that window resets. A loop with messages waiting takes them, one loop every 30 seconds so they don't all start at once, and a loop with nothing waiting wakes at its next tick. Nothing is lost: workstations stay up and messages wait in the inbox.
 
 - **Default:** 90% for each window. An empty field turns that window's cap off.
 - **Scope:** the same two thresholds apply to every login.

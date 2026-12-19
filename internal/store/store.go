@@ -1682,6 +1682,9 @@ type InboxStore interface {
 	Push(ctx context.Context, loopID, envelope string, queuedAt int64) error
 	// Drain returns and removes all queued envelopes for a loop, oldest first.
 	Drain(ctx context.Context, loopID string) ([]string, error)
+	// Waiting reports whether any envelope is queued for a loop, without
+	// taking it.
+	Waiting(ctx context.Context, loopID string) (bool, error)
 }
 
 type SettingsStore interface {

@@ -136,6 +136,7 @@ func main() {
 	answerTimeoutSec := flag.Int("telegram-answer-timeout-sec", 0, "seconds a Telegram call waits for the Bot API's answer before it is retried on a fresh connection (0 = the production 60s; tests against a stand-in API shorten it)")
 	bindSettleSec := flag.Int("telegram-bind-settle-sec", 0, "seconds a newly bound bot waits before it may ingest a group (0 = the production margin; tests against a stand-in API shorten it)")
 	figuresRefreshSec := flag.Int("figures-refresh-sec", 0, "seconds between the hub's reads of each loop's figures from Langfuse (0 = the production five minutes; tests shorten it)")
+	releaseIntervalSec := flag.Int("release-interval-sec", 0, "seconds between the first turns of the loops a lifted cap lets go (0 = the production 30s; tests shorten it)")
 	retentionDays := flag.Int("events-retention-days", 30, "prune raw claude events older than this many days (0 disables; messages and turns are never pruned)")
 	forgetSecrets := flag.Bool("forget-secrets", false, "start even though "+sqlite.KeyFile+" is missing or wrong, forgetting every stored secret: connections are revoked, chat bots unbound and the setup-token cleared, to be entered again (ADR-0046). With the right key it changes nothing")
 	showVersion := flag.Bool("version", false, "print the build's version and exit")
@@ -610,6 +611,11 @@ func main() {
 		os.Exit(1)
 	}
 	deps.PlanCap = planCap
+	releaseInterval := loop.DefaultReleaseInterval
+	if *releaseIntervalSec > 0 {
+		releaseInterval = time.Duration(*releaseIntervalSec) * time.Second
+	}
+	deps.Release = loop.NewRelease(releaseInterval)
 	deps.CloudUsage = loop.NewCloudUsage(cloudPlanUsage(cloudRuntime), deps.PlanUsage, planCap, log)
 	// each loop's figures, read back from the operator's Langfuse on a
 	// slow cadence, never on a loop's turn (#1300)

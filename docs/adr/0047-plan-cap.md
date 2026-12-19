@@ -1,6 +1,6 @@
 # ADR-0047: Above the plan cap, every loop sleeps until the window resets
 
-Date: 2026-10-09 · Status: accepted (operator decisions of 2026-10-08, recorded on #650) · Amended: 2026-10-22 (item 10: a loop's own daily USD cap, #652); 2026-11-18 (item 5: the plan's own limit holds a loop as a cap does, #1649); 2026-12-07 (item 3: the operator can say a reading is out of date, #1870) · Relates to: ADR-0017, ADR-0022
+Date: 2026-10-09 · Status: accepted (operator decisions of 2026-10-08, recorded on #650) · Amended: 2026-10-22 (item 10: a loop's own daily USD cap, #652); 2026-11-18 (item 5: the plan's own limit holds a loop as a cap does, #1649); 2026-12-07 (item 3: the operator can say a reading is out of date, #1870); 2026-12-19 (item 7: a lift starts no turn for an empty inbox and lets its loops go an interval apart, #1982) · Relates to: ADR-0017, ADR-0022
 
 ## Context
 
@@ -135,6 +135,41 @@ survive the reading going away.
    at an earlier reset would be capped again by its first turn. Each loop
    then hears what waited in its inbox, or takes a tick if nothing did. The
    hub's own timer wakes them; the tick scheduler is unchanged.
+
+   **Amendment (2026-12-19, #1982; the operator approved the direction on
+   2026-12-18): a lift starts no turn for an empty inbox, and lets its
+   loops go an interval apart.**
+   - **Why.** Loops on one Claude login share its reset, so a lift let
+     every loop it held take a turn at the same moment: 16 loops started
+     16 turns together. After a hold of hours each turn's prompt cache has
+     expired, so each re-read its whole context at full price. On
+     2026-12-18 the operator's usage went from 90% to full as soon as the
+     fleet was continued.
+   - **Nothing waiting, no turn.** A loop the lift finds with nothing
+     waiting takes no tick, contrary to this item and item 10. Its missed
+     ticks were dropped, and it wakes at its next one, as if it had slept
+     through the hold. A refused batch's tick, put back when the usage
+     limit held the loop (item 5), counts as a missed tick too.
+   - **The rest go an interval apart.** A loop the lift finds with messages
+     waiting asks the hub for a slot. The first goes at once, and each
+     next one 30 seconds after the slot before it. That is long enough for
+     a first turn to report its plan usage, so a cap that turn crosses
+     holds the next loop before it starts. The order is the order the
+     loops reach the lift, which for loops sharing one reset is not
+     promised.
+   - **Until its slot the loop is still `capped`.** Its `capped_until` is
+     the slot, its ticks are dropped and what it is told waits, as under
+     item 5. A cap that takes hold again before the slot holds it as usual,
+     and the next lift gives it a new slot.
+   - **Every lift goes through it.** A reset, a raised threshold, Resume
+     now, an out-of-date reading cleared, the day turning under a daily
+     cap, and a loop moved off its login. One loop lifted alone finds the
+     slots free and goes at once, unless another lift just let loops go.
+   - **Except Continue.** The operator's Acknowledge on a loop's
+     `usage_limit` problem (item 5) lets that one loop go at once.
+   - **Not chosen:** ordering the loops by their oldest waiting message.
+     It needs every loop's lift gathered before any goes, for a fairness
+     no one asked for.
 
 8. **The operator can lift the cap two ways.**
    - Raising a threshold, or setting it to 0, re-checks the cap, and the

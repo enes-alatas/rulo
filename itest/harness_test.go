@@ -166,6 +166,9 @@ func startHubRunAs(t *testing.T, runAs, dataDir, mcpHost, home string, extraArgs
 		// developer who ran the setup script has (#1388); a test that
 		// wants one passes its own, and the last flag wins
 		"--langfuse-env", filepath.Join(dataDir, "no-langfuse.env"),
+		// a lift lets its loops go a second apart, not the production
+		// 30s (#1982); a test of the spacing passes its own
+		"--release-interval-sec", "1",
 	)
 	args = append(args, extraArgs...)
 	cmd := exec.Command(hubBin, args...)
@@ -455,6 +458,7 @@ type loopView struct {
 	CappedUntil     int64   `json:"capped_until"`
 	DailyCapReached bool    `json:"daily_cap_reached"`
 	UsageLimited    bool    `json:"usage_limited"`
+	ReleasePending  bool    `json:"release_pending"`
 	DailyCapUSD     float64 `json:"daily_cap_usd"`
 	ClaudeLogin     string  `json:"claude_login"`
 	EffectiveLogin  string  `json:"effective_claude_login"`

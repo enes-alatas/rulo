@@ -301,9 +301,11 @@ func TestACommandExitingDuringTheHubsTurn(t *testing.T) {
 }
 
 // TestACapEndsHeldCommands: a command's exit starts a turn the hub cannot
-// stop, so a loop the daily cap holds keeps no command running; raising
-// the cap wakes it, told what the cap ended (#1709). fakeclaude's turns
-// cost 0.001 each, so a cap of 0.0005 holds after the first.
+// stop, so a loop the daily cap holds keeps no command running; its next
+// turn after the cap is raised is told what the cap ended (#1709). The
+// lift itself starts no turn for a loop nothing waited for (#1982), so a
+// message wakes it. fakeclaude's turns cost 0.001 each, so a cap of
+// 0.0005 holds after the first.
 func TestACapEndsHeldCommands(t *testing.T) {
 	t.Parallel()
 	hub := startServer(t, t.TempDir())
@@ -318,6 +320,7 @@ func TestACapEndsHeldCommands(t *testing.T) {
 	hub.waitState("thrifty", "capped", 15*time.Second)
 
 	hub.mustJSON("PATCH", "/api/loops/thrifty", map[string]any{"daily_cap_usd": 1}, nil)
+	hub.message("thrifty", "back?")
 	told := hub.waitTurn("thrifty", 30*time.Second, func(done turn) bool {
 		return done.StartedAt > first.StartedAt
 	})
