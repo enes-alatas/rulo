@@ -1367,8 +1367,11 @@ function senderLabel(s: Pick<TGSender, 'tg_user_id' | 'username' | 'display'>): 
 function readiness(loop: LoopView): string {
   const unreachable = unreachableOwnerReadiness(loop)
   if (unreachable) return unreachable
-  if (!loop.owner_tg_user_id) return 'No owner set, so this loop cannot message anyone privately.'
-  const owner = loop.owner_username ? `@${loop.owner_username}` : `sender ${loop.owner_tg_user_id}`
+  if (!loop.owner_user && !loop.owner_unclaimed)
+    return 'No owner set, so this loop cannot message anyone privately.'
+  const owner = loop.owner_username
+    ? `@${loop.owner_username}`
+    : loop.owner_unclaimed?.name || loop.owner_user
   if (loop.owner_dm_ready) return `Ready: the loop can message ${owner} privately.`
   const bot = loop.tg_bot_username ? `@${loop.tg_bot_username}` : "this loop's bot"
   return `Waiting for ${owner} to message ${bot}. A bot cannot open a private chat, so there is nowhere to send until they write there first.`

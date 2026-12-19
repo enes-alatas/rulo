@@ -155,6 +155,12 @@ describe('slackReadiness', () => {
     expect(slackReadiness({ owner_dm_ready: false })).toMatch(/^No owner set/)
   })
 
+  it('says there is no owner when only a leftover account names someone', () => {
+    expect(slackReadiness({ owner_user: '', owner_username: 'legacy', owner_dm_ready: false })).toMatch(
+      /^No owner set/,
+    )
+  })
+
   it('says an owner user it cannot reach is not reachable, not that there is no owner', () => {
     expect(slackReadiness({ owner_user: 'ada', owner_reachable: false, owner_dm_ready: false })).toBe(
       "Not reachable: the loop can't message ada privately yet.",
@@ -164,15 +170,28 @@ describe('slackReadiness', () => {
   it('is ready once the hub says so, naming the owner', () => {
     expect(
       slackReadiness(
-        { owner_slack_user_id: 'U0SYNTH01', owner_username: 'Ada L', owner_dm_ready: true },
+        { owner_user: 'ada', owner_reachable: true, owner_username: 'Ada L', owner_dm_ready: true },
         connected,
       ),
     ).toBe('Ready: the loop can message Ada L privately.')
   })
 
   it('blames the connection, not the owner, when the app is down', () => {
-    expect(slackReadiness({ owner_slack_user_id: 'U0SYNTH01', owner_dm_ready: false }, down)).toBe(
-      'Waiting for the Slack app to connect before it can message U0SYNTH01.',
+    expect(slackReadiness({ owner_user: 'ada', owner_reachable: true, owner_dm_ready: false }, down)).toBe(
+      'Waiting for the Slack app to connect before it can message ada.',
     )
+  })
+})
+
+describe('slackReadiness for an unclaimed owner', () => {
+  it('names the account by its public name', () => {
+    expect(
+      slackReadiness({
+        owner_user: '',
+        owner_reachable: true,
+        owner_unclaimed: { surface: 'slack', name: 'Devrim' },
+        owner_dm_ready: true,
+      }),
+    ).toBe('Ready: the loop can message Devrim privately.')
   })
 })
