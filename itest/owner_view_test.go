@@ -119,3 +119,33 @@ func (hub *server) storedLoop(name string) *store.Loop {
 	}
 	return loopRecord
 }
+
+// A Slack loop whose row still holds a Telegram account, as a loop that
+// moved from Telegram to Slack keeps one, names no owner by it: owner_dm
+// reaches nobody on Telegram from a Slack loop, so the view's
+// owner_username stays empty rather than naming that account (#1941).
+func TestASlackLoopNamesNoOwnerByATelegramAccount(t *testing.T) {
+	t.Parallel()
+	slack := startFakeSlack(t)
+	slack.addApp(slackBotToken, slackAppToken, terraBot)
+	hub := startServerArgs(t, t.TempDir(), "--runtime", "bare", "--slack-api-base", slack.srv.URL)
+	hub.createLoop("terra", slackPair(slackAppToken, slackBotToken))
+	legacy := user{ID: 8191, First: "Legacy", Username: "legacy"}
+	hub.allowLegacySender(legacy)
+	raw, err := openHubDB(hub.dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer raw.Close()
+	if _, err := raw.Exec(`UPDATE loops SET owner_user_id=NULL, owner_slack_user_id='', owner_tg_user_id=? WHERE name='terra'`,
+		legacy.ID); err != nil {
+		t.Fatal(err)
+	}
+	if hub.reachedTG("terra") != legacy.ID {
+		t.Fatal("terra's row holds no Telegram account to leave unnamed")
+	}
+	if view := hub.loop("terra"); view.OwnerUsername != "" || view.OwnerReachable {
+		t.Fatalf("terra on Slack: owner_username %q, reachable %v; want no owner named by a Telegram account, none reachable",
+			view.OwnerUsername, view.OwnerReachable)
+	}
+}
