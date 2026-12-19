@@ -154,3 +154,27 @@ describe('cappedBy', () => {
     )
   })
 })
+
+describe('a loop waiting for its slot after a lift', () => {
+  const slot = new Date(2026, 11, 19, 18, 42).getTime()
+  const at = new Date(slot).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+
+  it('says the cap lifted and when it takes its turn, not that a cap holds it', () => {
+    const note = cappedNote({ release_pending: true, capped_until: slot }, false)
+    expect(note).toBe(
+      `Cap lifted: it takes its turn at ${at}, spaced from the other loops the lift let go. Messages wait in its inbox.`,
+    )
+    expect(cappedBy({ release_pending: true, capped_until: slot }, false)).toBe(
+      `Cap lifted: its turn is at ${at}`,
+    )
+  })
+
+  it('outranks a daily cap or usage limit the view still names', () => {
+    expect(cappedNote({ release_pending: true, daily_cap_reached: true, capped_until: slot }, true)).toMatch(
+      /^Cap lifted/,
+    )
+    expect(cappedBy({ release_pending: true, usage_limited: true, capped_until: slot }, true)).toMatch(
+      /^Cap lifted/,
+    )
+  })
+})
