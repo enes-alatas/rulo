@@ -34,7 +34,8 @@ var Windows = map[string]time.Duration{
 // window.
 const kept = 30 * 24 * time.Hour
 
-// perTurnMax caps a window's per-turn series at its newest rows.
+// perTurnMax caps a window's per-turn series at its newest rows, once
+// price has merged each turn's traces into its one row.
 const perTurnMax = 200
 
 // The states a loop's figures are in, as the route reports them.
@@ -102,9 +103,10 @@ type ObservationSource interface {
 }
 
 // Summary is one loop's numbers over a window. CostTurns is how many of
-// the hub's turns CostUSD sums, the divisor of the spend a turn: Turns
-// counts Langfuse's traces, which lag the hub's turns by up to a refresh
-// and stop while Langfuse is down (#1515).
+// the hub's turns CostUSD sums, the divisor of the spend a turn. Turns,
+// FailedTurns and TurnDurationMS count PerTurn's rows, the turns Langfuse
+// traced, which lag the hub's turns by up to a refresh and stop while
+// Langfuse is down (#1515): every turn on the strip is the same unit (#1983).
 type Summary struct {
 	Turns          int       `json:"turns"`
 	FailedTurns    int       `json:"failed_turns"`
@@ -139,7 +141,8 @@ type Tool struct {
 	DurationMSP50 int64  `json:"duration_ms_p50"`
 }
 
-// TurnRow is one trace in a window's series.
+// TurnRow is one bar in a window's series: the traces one of the hub's turns
+// holds, merged, or one trace no turn holds (price).
 type TurnRow struct {
 	StartedAt        int64   `json:"started_at"`
 	DurationMS       int64   `json:"duration_ms"`
@@ -519,8 +522,12 @@ func (reader *Reader) folded(loopID string, langfuse store.Langfuse, window time
 // price puts the hub's own cost on figures. Langfuse holds no cost for
 // Claude Code's spans (#1300's probe), and the hub prices each turn
 // already (ADR-0059): the window's spend is the loop's turns started in
-// it, counted in CostTurns, and a row's is the turn of the same session
-// whose span holds the row's start. A row no turn holds costs 0.
+// it, counted in CostTurns. A row is the hub's turn of the same session
+// whose span holds the row's start: one turn can hold more than one trace,
+// and those are merged into its one row, so its cost shows once, beside
+// the duration, tokens and tool calls it was spent on (#1983). A row no
+// turn holds stays its trace's own, at cost 0.
+// The window's turn counts and durations are the merged rows'.
 func (reader *Reader) price(ctx context.Context, loopID string, since time.Time, figures *Summary) error {
 	spend, err := reader.turns.CostSince(ctx, loopID, since.UnixMilli())
 	if err != nil {
@@ -535,22 +542,74 @@ func (reader *Reader) price(ctx context.Context, loopID string, since time.Time,
 		return err
 	}
 	now := reader.now().UnixMilli()
-	for index := range figures.PerTurn {
-		row := &figures.PerTurn[index]
-		for _, turn := range turns {
-			ended := turn.EndedAt
-			if ended == 0 {
-				ended = now
-			}
-			if row.sessionID == "" || turn.SessionID != row.sessionID || turn.CostUSD == nil ||
-				row.StartedAt < turn.StartedAt-turnSlackMS || row.StartedAt > ended+turnSlackMS {
-				continue
-			}
-			row.CostUSD = *turn.CostUSD
-			break
+	rows := make([]TurnRow, 0, len(figures.PerTurn))
+	rowOf := map[*store.Turn]int{}
+	for _, row := range figures.PerTurn {
+		turn := turnHolding(turns, row, now)
+		if turn == nil {
+			rows = append(rows, row)
+			continue
+		}
+		if index, seen := rowOf[turn]; seen {
+			rows[index].merge(row)
+			continue
+		}
+		row.CostUSD = *turn.CostUSD
+		rowOf[turn] = len(rows)
+		rows = append(rows, row)
+	}
+	figures.count(rows)
+	if len(rows) > perTurnMax {
+		rows = rows[len(rows)-perTurnMax:]
+	}
+	figures.PerTurn = rows
+	return nil
+}
+
+// count sets the window's turn counts and durations from its rows, before
+// the series is capped.
+func (figures *Summary) count(rows []TurnRow) {
+	durations := make([]int64, 0, len(rows))
+	figures.Turns, figures.FailedTurns = len(rows), 0
+	for _, row := range rows {
+		durations = append(durations, row.DurationMS)
+		if row.Failed {
+			figures.FailedTurns++
 		}
 	}
+	figures.TurnDurationMS = Durations{P50: percentile(durations, 50), P95: percentile(durations, 95), Max: percentile(durations, 100)}
+}
+
+// turnHolding is the priced turn of the row's session whose span holds
+// the row's start, nil for none. A turn still running ends now.
+func turnHolding(turns []*store.Turn, row TurnRow, now int64) *store.Turn {
+	for _, turn := range turns {
+		ended := turn.EndedAt
+		if ended == 0 {
+			ended = now
+		}
+		if row.sessionID == "" || turn.SessionID != row.sessionID || turn.CostUSD == nil ||
+			row.StartedAt < turn.StartedAt-turnSlackMS || row.StartedAt > ended+turnSlackMS {
+			continue
+		}
+		return turn
+	}
 	return nil
+}
+
+// merge folds a later trace of the same turn into row: the row runs from
+// its own start to whichever ends last, and sums the two's tokens and tool
+// calls. Its cost, the turn's, is counted once.
+func (row *TurnRow) merge(later TurnRow) {
+	end := max(row.StartedAt+row.DurationMS, later.StartedAt+later.DurationMS)
+	row.StartedAt = min(row.StartedAt, later.StartedAt)
+	row.DurationMS = end - row.StartedAt
+	row.InputTokens += later.InputTokens
+	row.OutputTokens += later.OutputTokens
+	row.CacheReadTokens += later.CacheReadTokens
+	row.CacheWriteTokens += later.CacheWriteTokens
+	row.ToolCalls += later.ToolCalls
+	row.Failed = row.Failed || later.Failed
 }
 
 // turnSlackMS is how far a trace's start may sit outside its turn's
@@ -558,7 +617,8 @@ func (reader *Reader) price(ctx context.Context, loopID string, since time.Time,
 // message over, and the CLI starts its span a moment later.
 const turnSlackMS = 5_000
 
-// summaryOver sums the traces started at since or later.
+// summaryOver sums the traces started at since or later. Its series has a
+// row per trace, oldest first, which price merges by turn, counts and caps.
 func summaryOver(traces map[string]*foldedTrace, since time.Time) *Summary {
 	out := &Summary{Failures: []Failure{}, Tools: []Tool{}, PerTurn: []TurnRow{}}
 	var inWindow []*foldedTrace
@@ -568,17 +628,11 @@ func summaryOver(traces map[string]*foldedTrace, since time.Time) *Summary {
 		}
 	}
 	slices.SortFunc(inWindow, func(earlier, later *foldedTrace) int { return earlier.start.Compare(later.start) })
-	var durations []int64
 	failures := map[string]int{}
 	tools := map[string]*Tool{}
 	toolDurations := map[string][]int64{}
 	for _, trace := range inWindow {
 		duration := durationMS(trace.start, trace.end)
-		durations = append(durations, duration)
-		out.Turns++
-		if trace.failed {
-			out.FailedTurns++
-		}
 		out.Tokens.add(trace.tokens)
 		explained := len(trace.failures)
 		for _, class := range trace.failures {
@@ -617,10 +671,6 @@ func summaryOver(traces map[string]*foldedTrace, since time.Time) *Summary {
 			ToolCalls: len(trace.tools), Failed: trace.failed,
 		})
 	}
-	if len(out.PerTurn) > perTurnMax {
-		out.PerTurn = out.PerTurn[len(out.PerTurn)-perTurnMax:]
-	}
-	out.TurnDurationMS = Durations{P50: percentile(durations, 50), P95: percentile(durations, 95), Max: percentile(durations, 100)}
 	for class, count := range failures {
 		out.Failures = append(out.Failures, Failure{Class: class, Count: count})
 	}

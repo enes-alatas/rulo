@@ -453,3 +453,59 @@ func TestAFailureCountsOnce(t *testing.T) {
 		t.Errorf("failed turns = %d, want 3", got.FailedTurns)
 	}
 }
+
+// A turn that holds more than one trace shows its cost once, on one row
+// whose duration, tokens and tool calls are the turn's: its traces merged,
+// from the first's start to the last's end (#1983). A trace no turn holds
+// keeps its own row at cost 0, and a turn of another session is not the
+// trace's though its span holds it.
+func TestATurnsTracesShareOneRow(t *testing.T) {
+	now := time.Date(2026, 11, 10, 12, 0, 0, 0, time.UTC)
+	trace := func(id, session string, ago, lasts time.Duration, tokens Tokens, tools ...string) []Observation {
+		start := at(now, ago)
+		out := []Observation{
+			{ID: id, TraceID: id, LoopID: "L1", Type: "AGENT", SessionID: session, Start: start, End: start.Add(lasts)},
+			{ID: id + "g", TraceID: id, ParentID: id, LoopID: "L1", Type: "GENERATION", Name: modelRequest,
+				Start: start, End: start.Add(time.Second), Tokens: tokens},
+		}
+		for index, tool := range tools {
+			out = append(out, Observation{ID: fmt.Sprintf("%st%d", id, index), TraceID: id, ParentID: id, LoopID: "L1",
+				Type: "TOOL", Name: tool, Start: start, End: start.Add(time.Second)})
+		}
+		return out
+	}
+	var observations []Observation
+	// one long turn: its main trace, and a short one four minutes in
+	observations = append(observations, trace("long", "s1", 10*time.Minute, 5*time.Minute, Tokens{Input: 900, Output: 4000}, "Bash", "Read")...)
+	observations = append(observations, trace("short", "s1", 6*time.Minute, 4*time.Second, Tokens{Input: 4, Output: 360})...)
+	// another session's trace inside the same span, which no turn of its own holds
+	observations = append(observations, trace("stray", "s9", 7*time.Minute, 2*time.Second, Tokens{Input: 1, Output: 2}, "Bash")...)
+	turns := &turnsStub{turns: []*store.Turn{
+		{LoopID: "L1", SessionID: "s1", StartedAt: at(now, 10*time.Minute+time.Second).UnixMilli(),
+			EndedAt: at(now, 5*time.Minute-time.Second).UnixMilli(), CostUSD: cost(15.38)},
+	}}
+	reader, _ := newTestReader(t, &pagedSource{pages: [][]Observation{observations}}, readableLangfuse)
+	reader.turns = turns
+	if err := reader.Refresh(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	answer, err := reader.Of(context.Background(), &store.Loop{ID: "L1"}, Windows["24h"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := answer.Figures.PerTurn
+	want := []TurnRow{
+		{StartedAt: at(now, 10*time.Minute).UnixMilli(), DurationMS: (5 * time.Minute).Milliseconds(), CostUSD: 15.38,
+			InputTokens: 904, OutputTokens: 4360, ToolCalls: 2, sessionID: "s1"},
+		{StartedAt: at(now, 7*time.Minute).UnixMilli(), DurationMS: 2000, InputTokens: 1, OutputTokens: 2, ToolCalls: 1, sessionID: "s9"},
+	}
+	if !slices.Equal(rows, want) {
+		t.Fatalf("rows =\n%+v\nwant the turn's two traces as one row at its cost once, then the stray trace at 0:\n%+v", rows, want)
+	}
+	if answer.Figures.CostUSD != 15.38 {
+		t.Errorf("spend = %v; want the turn's 15.38, once", answer.Figures.CostUSD)
+	}
+	if want := (Durations{P50: 2000, P95: 300_000, Max: 300_000}); answer.Figures.Turns != 2 || answer.Figures.TurnDurationMS != want {
+		t.Errorf("turns = %d, durations %+v; want the chart's 2 rows and their %+v", answer.Figures.Turns, answer.Figures.TurnDurationMS, want)
+	}
+}

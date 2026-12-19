@@ -1638,7 +1638,8 @@ export interface Figures {
   failed_turns: number
   // the hub's own spend: the loop's turns started in the window, the same
   // figures as its turns table, since Langfuse holds no cost for these spans.
-  // It is priced live, while turns counts Langfuse's cached traces.
+  // It is priced live, while turns, failed_turns and turn_duration_ms count
+  // per_turn's rows, read from Langfuse's cached traces.
   cost_usd: number
   // how many of the hub's turns cost_usd sums, the ended ones with a known
   // cost: the divisor of the spend a turn, since turns lags them (#1515)
@@ -1650,13 +1651,14 @@ export interface Figures {
   failures: { class: string; count: number }[]
   // by calls, most first
   tools: { name: string; calls: number; failures: number; duration_ms_p50: number }[]
-  // one row per trace in the window, oldest first, the newest 200 at most
+  // one row per hub turn in the window, its traces merged, or per trace no
+  // turn holds; oldest first, the newest 200 at most (#1983)
   per_turn: FiguresTurn[]
 }
 export interface FiguresTurn {
   started_at: number
   duration_ms: number
-  // the hub's turn of the same session that holds this trace, 0 when none does
+  // the hub's turn of the same session that holds this row, 0 when none does
   cost_usd: number
   input_tokens: number
   output_tokens: number
