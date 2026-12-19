@@ -8,9 +8,17 @@ import (
 )
 
 // trailerRe is the next-wake trailer in either form: a duration,
-// [next-wake: 45m], or a clock time with an optional zone,
-// [next-wake: 07:00 Europe/Berlin] (#1897).
-var trailerRe = regexp.MustCompile(`(?i)\[next-wake:\s*(?:(\d+)\s*(s|m|min|h|hr)|(\d{1,2}):(\d{2})(?:\s+([^\s\]]+))?)\s*\]`)
+// [next-wake: 45m] or [next-wake: 1h30m], or a clock time with an
+// optional zone, [next-wake: 07:00 Europe/Berlin] (#1897).
+var trailerRe = regexp.MustCompile(`(?i)\[next-wake:\s*(?:((?:\d+\s*(?:min|hr|s|m|h)\s*)+)|(\d{1,2}):(\d{2})(?:\s+([^\s\]]+))?)\s*\]`)
+
+// durationPartRe is one amount and unit of a duration ask: a compound
+// one, 1h30m or 1h 30m, has more than one (#1975).
+var durationPartRe = regexp.MustCompile(`(?i)(\d+)\s*(min|hr|s|m|h)`)
+
+// maxAsk bounds a duration ask before the loop's range clamps it, so a
+// long one cannot overflow time.Duration.
+const maxAsk = 1000 * time.Hour
 
 // WakeAsk is what a next-wake trailer asks for: After for the duration
 // form, or Clock for the clock-time form.
@@ -37,26 +45,30 @@ func ParseTrailer(text string) (WakeAsk, bool) {
 		return WakeAsk{}, false
 	}
 	if match[1] == "" {
-		hour, _ := strconv.Atoi(match[3])
-		minute, _ := strconv.Atoi(match[4])
-		text := match[3] + ":" + match[4]
-		if match[5] != "" {
-			text += " " + match[5]
+		hour, _ := strconv.Atoi(match[2])
+		minute, _ := strconv.Atoi(match[3])
+		text := match[2] + ":" + match[3]
+		if match[4] != "" {
+			text += " " + match[4]
 		}
-		return WakeAsk{Clock: &ClockAsk{Text: text, Hour: hour, Minute: minute, Zone: match[5]}}, true
+		return WakeAsk{Clock: &ClockAsk{Text: text, Hour: hour, Minute: minute, Zone: match[4]}}, true
 	}
-	amount, err := strconv.Atoi(match[1])
-	if err != nil {
-		return WakeAsk{}, false
+	var after time.Duration
+	for _, part := range durationPartRe.FindAllStringSubmatch(match[1], -1) {
+		unit := time.Hour
+		switch strings.ToLower(part[2]) {
+		case "s":
+			unit = time.Second
+		case "m", "min":
+			unit = time.Minute
+		}
+		amount, err := strconv.Atoi(part[1])
+		if err != nil || amount > int(maxAsk/unit) {
+			return WakeAsk{After: maxAsk}, true
+		}
+		after = min(after+time.Duration(amount)*unit, maxAsk)
 	}
-	switch strings.ToLower(match[2]) {
-	case "s":
-		return WakeAsk{After: time.Duration(amount) * time.Second}, true
-	case "m", "min":
-		return WakeAsk{After: time.Duration(amount) * time.Minute}, true
-	default: // h, hr
-		return WakeAsk{After: time.Duration(amount) * time.Hour}, true
-	}
+	return WakeAsk{After: after}, true
 }
 
 // doingRe is the [doing: …] trailer: what the loop says it is working on

@@ -19,6 +19,15 @@ func TestParseTrailer(t *testing.T) {
 		{"done [NEXT-WAKE: 2h]", WakeAsk{After: 2 * time.Hour}, true},
 		{"[next-wake:30s]", WakeAsk{After: 30 * time.Second}, true},
 		{"[next-wake: 10 min ]", WakeAsk{After: 10 * time.Minute}, true},
+		// a compound duration is the sum of its parts (#1975)
+		{"[next-wake: 1h30m]", WakeAsk{After: 90 * time.Minute}, true},
+		{"[next-wake: 1h 30m]", WakeAsk{After: 90 * time.Minute}, true},
+		{"[next-wake: 2hr15min]", WakeAsk{After: 2*time.Hour + 15*time.Minute}, true},
+		{"[next-wake: 1m30s]", WakeAsk{After: 90 * time.Second}, true},
+		{"[next-wake: 1h30]", WakeAsk{}, false},
+		// too long to be a time.Duration: the longest ask, which the range clamps
+		{"[next-wake: 99999999999999999999h]", WakeAsk{After: maxAsk}, true},
+		{"[next-wake: 3000000h5m]", WakeAsk{After: maxAsk}, true},
 		{"no trailer here", WakeAsk{}, false},
 		// trailer buried too deep (not in last 5 lines) is ignored
 		{"[next-wake: 5m]\na\nb\nc\nd\ne\nf", WakeAsk{}, false},
