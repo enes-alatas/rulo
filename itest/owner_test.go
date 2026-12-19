@@ -25,7 +25,7 @@ func TestProactiveOwnerDMWithoutAnInboundDM(t *testing.T) {
 		`!send {"destination":"owner_dm","text":"the deploy needs you"}`+"\n")
 	srv, tg := startTelegramFleet(t, operator, map[string]any{"workspace_path": ws})
 
-	if got := srv.loop("alpha").OwnerTGUserID; got != operator.ID {
+	if got := srv.reachedTG("alpha"); got != operator.ID {
 		t.Fatalf("owner = %d, want the first allowlisted sender %d", got, operator.ID)
 	}
 	// The owner has only ever written in the group, so there is no private
@@ -64,7 +64,7 @@ func TestAnotherSenderCannotBecomeTheOwner(t *testing.T) {
 	tg.dm("alpha", stranger, "can you do this for me?")
 
 	srv.waitForMessage("can you do this for me?")
-	if got := srv.loop("alpha").OwnerTGUserID; got != operator.ID {
+	if got := srv.reachedTG("alpha"); got != operator.ID {
 		t.Fatalf("owner = %d after a stranger's DM, want %d", got, operator.ID)
 	}
 	if got := srv.activityWith("can you do this for me?"); len(got) != 1 || got[0].Conversation != "dm:stranger" {
@@ -97,8 +97,8 @@ func TestRevokingAccessEndsTheReachNotTheOwnership(t *testing.T) {
 	}
 	srv.mustJSON("POST", "/api/telegram/senders/6565/block", nil, nil)
 	v := srv.loop("alpha")
-	if v.OwnerUser != owner || v.OwnerTGUserID != 0 || v.OwnerDMReady {
-		t.Fatalf("after blocking the owner: user %q, owner %d, ready %v; want %s, unreachable", v.OwnerUser, v.OwnerTGUserID, v.OwnerDMReady, owner)
+	if v.OwnerUser != owner || srv.reachedTG("alpha") != 0 || v.OwnerDMReady {
+		t.Fatalf("after blocking the owner: user %q, owner %d, ready %v; want %s, unreachable", v.OwnerUser, srv.reachedTG("alpha"), v.OwnerDMReady, owner)
 	}
 
 	srv.message("alpha", "anything private?")
@@ -120,8 +120,8 @@ func TestRevokingAccessEndsTheReachNotTheOwnership(t *testing.T) {
 	if resp.StatusCode != 200 {
 		t.Fatalf("deleting the sender = %d", resp.StatusCode)
 	}
-	if v := srv.loop("alpha"); v.OwnerUser != owner || v.OwnerTGUserID != 0 || v.OwnerDMReady {
-		t.Fatalf("after deleting the owner's sender: user %q, owner %d, ready %v; want %s, unreachable", v.OwnerUser, v.OwnerTGUserID, v.OwnerDMReady, owner)
+	if v := srv.loop("alpha"); v.OwnerUser != owner || srv.reachedTG("alpha") != 0 || v.OwnerDMReady {
+		t.Fatalf("after deleting the owner's sender: user %q, owner %d, ready %v; want %s, unreachable", v.OwnerUser, srv.reachedTG("alpha"), v.OwnerDMReady, owner)
 	}
 }
 
@@ -170,9 +170,9 @@ func TestOwnerIsReassignableAndCaptureFollows(t *testing.T) {
 
 	var v loopView
 	srv.mustJSON("PUT", "/api/loops/alpha/owner", map[string]any{"user": fmt.Sprintf("tg%d", colleague.ID)}, &v)
-	if v.OwnerTGUserID != colleague.ID || v.OwnerDMReady {
+	if srv.reachedTG("alpha") != colleague.ID || v.OwnerDMReady {
 		t.Fatalf("after reassignment: owner %d, ready %v; want %d and not ready",
-			v.OwnerTGUserID, v.OwnerDMReady, colleague.ID)
+			srv.reachedTG("alpha"), v.OwnerDMReady, colleague.ID)
 	}
 	tg.dm("alpha", colleague, "hi from your new owner")
 	waitOwnerDMReady(t, srv, "alpha")
@@ -203,8 +203,8 @@ func TestOwnerDMSurvivesRestart(t *testing.T) {
 	srv.stop()
 
 	srv2 := startTelegramServer(t, dir, tg)
-	if v := srv2.loop("alpha"); !v.OwnerDMReady || v.OwnerTGUserID != operator.ID {
-		t.Fatalf("after restart: owner %d, ready %v", v.OwnerTGUserID, v.OwnerDMReady)
+	if v := srv2.loop("alpha"); !v.OwnerDMReady || srv2.reachedTG("alpha") != operator.ID {
+		t.Fatalf("after restart: owner %d, ready %v", srv2.reachedTG("alpha"), v.OwnerDMReady)
 	}
 	srv2.message("alpha", "say something private")
 	if sent := tg.waitSent(t, operator.ID, "still know where you are"); sent.Token != "alpha" {
@@ -238,7 +238,7 @@ func TestAMembersLinkOwnsNoLoop(t *testing.T) {
 	srv.allowSender(tg, "alpha", member)
 	srv.createLoop("beta", map[string]any{"tg_bot_token": "beta"})
 	for _, name := range []string{"alpha", "beta"} {
-		if got := srv.loop(name).OwnerTGUserID; got != 0 {
+		if got := srv.reachedTG(name); got != 0 {
 			t.Fatalf("%s's owner = %d after a member linked, want none", name, got)
 		}
 	}
@@ -246,7 +246,7 @@ func TestAMembersLinkOwnsNoLoop(t *testing.T) {
 	operator := user{ID: 6566, First: "Operator", Username: "operator"}
 	srv.allowOwner(tg, "alpha", operator)
 	for _, name := range []string{"alpha", "beta"} {
-		if got := srv.loop(name).OwnerTGUserID; got != operator.ID {
+		if got := srv.reachedTG(name); got != operator.ID {
 			t.Fatalf("%s's owner = %d after the owner linked, want %d", name, got, operator.ID)
 		}
 	}

@@ -538,8 +538,10 @@ type Loop struct {
 	// OwnerTGUserID is the Telegram sender owner_dm reaches (0 = none): the
 	// owner user's link, as the store resolves it at every read while it
 	// can be reached, or an unclaimed owner (ADR-0075). Being known to Rulo
-	// does not make someone an owner; the operator chooses (#73).
-	OwnerTGUserID int64 `json:"owner_tg_user_id,omitempty"`
+	// does not make someone an owner; the operator chooses (#73). It is a
+	// chat account id, which no API response carries: the view names the
+	// owner user and their reach instead (ADR-0075, #1941).
+	OwnerTGUserID int64 `json:"-"`
 	// OwnerDMChatID is the private chat between that person and this loop's
 	// own bot, captured when they write to it (0 = not captured yet). A bot
 	// cannot open a private chat, so until they write once there is nowhere
@@ -562,8 +564,9 @@ type Loop struct {
 	// resolved as OwnerTGUserID is. OwnerSlackDMChannel is the DM the bot
 	// opened with them, "" when it was opened with someone else. Unlike a
 	// Telegram bot, a Slack bot can open that DM itself, so it is a cache of
-	// conversations.open, not a precondition for sending.
-	OwnerSlackUserID    string `json:"owner_slack_user_id,omitempty"`
+	// conversations.open, not a precondition for sending. Neither is in any
+	// API response, as OwnerTGUserID is not.
+	OwnerSlackUserID    string `json:"-"`
 	OwnerSlackDMChannel string `json:"-"`
 	// OwnerUserID is the hub user who owns the loop, "" for nobody or for
 	// an unclaimed owner: an account that owned the loop before ADR-0075,

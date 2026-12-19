@@ -77,8 +77,8 @@ func TestAllowingASenderOwnsNoLoop(t *testing.T) {
 	srv.allowLegacySender(stranger)
 
 	for name, owner := range map[string]string{"alpha": "admin", "beta": "admin", "kept": "mia"} {
-		if view := srv.loop(name); view.OwnerUser != owner || view.OwnerTGUserID == stranger.ID {
-			t.Errorf("after the allow %s is owned by %q (Telegram %d), want %s", name, view.OwnerUser, view.OwnerTGUserID, owner)
+		if view := srv.loop(name); view.OwnerUser != owner || srv.reachedTG(name) == stranger.ID {
+			t.Errorf("after the allow %s is owned by %q (Telegram %d), want %s", name, view.OwnerUser, srv.reachedTG(name), owner)
 		}
 	}
 }

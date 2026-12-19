@@ -82,8 +82,8 @@ func TestALoopsOwnerIsAUserByTheirLink(t *testing.T) {
 
 	legacy := user{ID: 6767, First: "Legacy", Username: "legacy"}
 	srv.allowLegacySender(legacy, "alpha", "beta")
-	if v := srv.loop("alpha"); v.OwnerTGUserID != legacy.ID || v.OwnerUser != "" {
-		t.Fatalf("alpha's owner = %d, user %q; want %d, not linked", v.OwnerTGUserID, v.OwnerUser, legacy.ID)
+	if v := srv.loop("alpha"); srv.reachedTG("alpha") != legacy.ID || v.OwnerUser != "" {
+		t.Fatalf("alpha's owner = %d, user %q; want %d, not linked", srv.reachedTG("alpha"), v.OwnerUser, legacy.ID)
 	}
 	if got, ok := srv.senderUsers()[legacy.ID]; !ok || got != "" {
 		t.Fatalf("legacy sender listed %v as user %q; want listed, not linked", ok, got)
@@ -96,10 +96,10 @@ func TestALoopsOwnerIsAUserByTheirLink(t *testing.T) {
 	// naming them ends the unclaimed owner's claim (ADR-0075)
 	var unlinked loopView
 	srv.mustJSON("PUT", "/api/loops/beta/owner", map[string]any{"user": "noa"}, &unlinked)
-	if unlinked.OwnerUser != "noa" || unlinked.OwnerTGUserID != 0 || unlinked.OwnerUnclaimed != nil ||
+	if unlinked.OwnerUser != "noa" || srv.reachedTG("beta") != 0 || unlinked.OwnerUnclaimed != nil ||
 		unlinked.OwnerUnreachableWhy != "no_link" {
 		t.Fatalf("beta owned by unlinked noa: user %q, reaching %d, unclaimed %+v, why %q; want noa, unreachable for no_link",
-			unlinked.OwnerUser, unlinked.OwnerTGUserID, unlinked.OwnerUnclaimed, unlinked.OwnerUnreachableWhy)
+			unlinked.OwnerUser, srv.reachedTG("beta"), unlinked.OwnerUnclaimed, unlinked.OwnerUnreachableWhy)
 	}
 	var changes []struct {
 		Action string `json:"action"`
@@ -120,9 +120,9 @@ func TestALoopsOwnerIsAUserByTheirLink(t *testing.T) {
 	srv.confirmLink(tg, "beta", friend, noa, "noa")
 	var v loopView
 	srv.mustJSON("PUT", "/api/loops/alpha/owner", map[string]any{"user": "noa"}, &v)
-	if v.OwnerTGUserID != friend.ID || v.OwnerUser != "noa" || v.OwnerDMReady {
+	if srv.reachedTG("alpha") != friend.ID || v.OwnerUser != "noa" || v.OwnerDMReady {
 		t.Fatalf("alpha owned by noa: owner %d, user %q, ready %v; want %d, noa, not ready",
-			v.OwnerTGUserID, v.OwnerUser, v.OwnerDMReady, friend.ID)
+			srv.reachedTG("alpha"), v.OwnerUser, v.OwnerDMReady, friend.ID)
 	}
 	if got := srv.senderUsers()[friend.ID]; got != "noa" {
 		t.Fatalf("friend listed as user %q, want noa", got)
@@ -133,8 +133,8 @@ func TestALoopsOwnerIsAUserByTheirLink(t *testing.T) {
 	if resp, body := srv.asCookie("DELETE", "/api/me/links/telegram", noa, nil); resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("remove noa's link = %d %s", resp.StatusCode, body)
 	}
-	if v := srv.loop("alpha"); v.OwnerTGUserID != 0 || v.OwnerUser != "noa" || v.OwnerDMReady {
-		t.Fatalf("after noa's link went: owner %d, user %q, ready %v; want noa, unreachable", v.OwnerTGUserID, v.OwnerUser, v.OwnerDMReady)
+	if v := srv.loop("alpha"); srv.reachedTG("alpha") != 0 || v.OwnerUser != "noa" || v.OwnerDMReady {
+		t.Fatalf("after noa's link went: owner %d, user %q, ready %v; want noa, unreachable", srv.reachedTG("alpha"), v.OwnerUser, v.OwnerDMReady)
 	}
 
 	// only removing the user leaves their loops with no owner
@@ -154,11 +154,10 @@ func TestASlackLoopsOwnerIsAUserByTheirLink(t *testing.T) {
 	srv, _ := startSlackFleet(t)
 	name := "slack-" + strings.ToLower(slackOperator)
 	var owned struct {
-		OwnerSlackUserID string `json:"owner_slack_user_id"`
-		OwnerUser        string `json:"owner_user"`
+		OwnerUser string `json:"owner_user"`
 	}
 	srv.mustJSON("PUT", "/api/loops/terra/owner", map[string]any{"user": name}, &owned)
-	if owned.OwnerSlackUserID != slackOperator || owned.OwnerUser != name {
+	if srv.reachedSlack("terra") != slackOperator || owned.OwnerUser != name {
 		t.Fatalf("terra owned by %s reads %+v; want %s", name, owned, slackOperator)
 	}
 	var senders []struct {
