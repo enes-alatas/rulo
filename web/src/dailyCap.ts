@@ -2,9 +2,10 @@ import { formatUsd } from './format'
 
 // A loop's own daily cap (#652): at or over it the loop sleeps until
 // midnight on the hub's clock, and only that loop does. Raising the cap past
-// today's spend, or removing it, wakes it at once; Resume now lifts the
-// plan cap only. These are
-// the words the loop page and the New loop form say it in.
+// today's spend, or removing it, lets it go sooner: a turn for waiting
+// messages at its slot, else its next wake (#1982). Resume now lifts the
+// plan cap only. These are the words the loop page and the New loop form
+// say it in.
 
 // The chips the cap is picked from, no cap first; any other amount goes in
 // the field beside them.
@@ -37,7 +38,7 @@ export function dailyCapValue(field: string): number | undefined {
 // its cap counts that.
 export function dailyCapHint(cloud: boolean): string {
   const hint =
-    "At the cap the loop sleeps until midnight on the hub's clock; raising the cap past today's spend, or removing it, wakes it."
+    "At the cap the loop sleeps until midnight on the hub's clock; raising the cap past today's spend, or removing it, lets it go sooner."
   return cloud
     ? `${hint} A cloud loop's spend is estimated from its token usage, so the cap counts the estimate.`
     : hint
@@ -94,7 +95,7 @@ export function cappedNote(loop: CapHolds, planCapped: boolean): string {
       : `Capped: ${LIMIT_REFUSED}. It wakes when the limit resets; messages wait in its inbox.`
   }
   if (loop.daily_cap_reached) {
-    return `Capped: it reached ${cap}. It sleeps until midnight on the hub's clock, or wakes now if you raise the cap past today's spend or remove it. Messages wait in its inbox.`
+    return `Capped: it reached ${cap}. It sleeps until midnight on the hub's clock. Raise the cap past today's spend, or remove it, to let it go sooner: it takes a turn for waiting messages, or else wakes at its next wake. Messages wait in its inbox.`
   }
   return 'Capped: the plan cap holds it until the window resets. Messages wait in its inbox.'
 }

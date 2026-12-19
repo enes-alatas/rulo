@@ -54,7 +54,7 @@ describe('dailyCapField', () => {
 describe('dailyCapHint', () => {
   it('says what the cap does', () => {
     expect(dailyCapHint(false)).toMatch(
-      /sleeps until midnight on the hub's clock; raising the cap past today's spend, or removing it, wakes it/,
+      /sleeps until midnight on the hub's clock; raising the cap past today's spend, or removing it, lets it go sooner/,
     )
     expect(dailyCapHint(false)).not.toMatch(/estimate/)
   })
@@ -74,7 +74,7 @@ describe('cappedNote', () => {
   it('names the daily cap and what lifts it, not Resume now', () => {
     const note = cappedNote({ daily_cap_usd: 5, daily_cap_reached: true }, false)
     expect(note).toBe(
-      "Capped: it reached its $5.00 daily cap. It sleeps until midnight on the hub's clock, or wakes now if you raise the cap past today's spend or remove it. Messages wait in its inbox.",
+      "Capped: it reached its $5.00 daily cap. It sleeps until midnight on the hub's clock. Raise the cap past today's spend, or remove it, to let it go sooner: it takes a turn for waiting messages, or else wakes at its next wake. Messages wait in its inbox.",
     )
     expect(note).not.toMatch(/Resume/)
   })
