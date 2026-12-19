@@ -586,7 +586,8 @@ type loopView struct {
 	// CappedUntil is when a capped loop wakes: the latest reset among the
 	// plan windows over their thresholds (ADR-0047), the next local day for
 	// a loop at its own daily cap (#652), or the reset of a usage limit that
-	// refused its turn (#1649), whichever is later. 0 for a loop whose state
+	// refused its turn (#1649), or the slot a lifted loop waits for before
+	// its first turn (#1982), whichever is later. 0 for a loop whose state
 	// is not capped, even while a cap holds, since a loop in its turn is
 	// still busy, and 0 while a usage limit that named no reset holds it,
 	// since only the operator lifts that.
@@ -600,6 +601,10 @@ type loopView struct {
 	// say so (#1657). Its reset is in CappedUntil; one with none named opens
 	// the usage_limit problem instead.
 	UsageLimited bool `json:"usage_limited,omitempty"`
+	// ReleasePending is whether every cap on the loop has lifted and it waits
+	// for its slot, spaced from the other loops the lift let go (#1982). Its
+	// state is still capped, and its slot is in CappedUntil.
+	ReleasePending bool `json:"release_pending,omitempty"`
 	// Problems are the open problems the health check found with the loop,
 	// oldest first, and Health sums them up for the Fleet row: ok with
 	// none, failing while the workstation is down, and otherwise warning
@@ -759,7 +764,8 @@ func (server *Server) view(ctx context.Context, loopRecord *store.Loop) *loopVie
 		if out.State == loop.StateCapped && (!out.UsageLimited || limitUntil > 0) {
 			nowMS := time.Now().UnixMilli()
 			// a usage limit that refused a turn holds the loop as a cap does
-			out.CappedUntil = max(dailyUntil, limitUntil)
+			out.CappedUntil = max(dailyUntil, limitUntil, actor.ReleaseAt())
+			out.ReleasePending = actor.ReleaseAt() > nowMS
 			if server.PlanCap != nil {
 				if planCap := server.PlanCap.At(effectiveLogin(loopRecord), nowMS); planCap.Holds(nowMS) {
 					out.CappedUntil = max(out.CappedUntil, planCap.Until)
