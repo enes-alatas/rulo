@@ -2400,16 +2400,51 @@ func (server *Server) messageID(w http.ResponseWriter, r *http.Request) (int64, 
 
 // tgSenderView is a Telegram sender as Settings → Users and access reads it,
 // with the name of the user it is linked to: "" for a sender allowed before
-// ADR-0051, who keeps working, not linked (#731).
+// ADR-0051, who keeps working, not linked (#731). Owns names the loops the
+// sender holds as an unclaimed owner, the claim OwnerUnclaimed counts, so
+// the control room needs no chat account id from the loop view (#1987).
 type tgSenderView struct {
 	*store.TGSender
-	User string `json:"user"`
+	User string   `json:"user"`
+	Owns []string `json:"owns"`
 }
 
 // slackSenderView is tgSenderView's Slack sender.
 type slackSenderView struct {
 	*store.SlackSender
-	User string `json:"user"`
+	User string   `json:"user"`
+	Owns []string `json:"owns"`
+}
+
+// unclaimedOwners maps each account that holds an unclaimed owner's claim,
+// keyed as TGPerson and SlackPerson key them, to the names of the loops it
+// holds, archived loops aside, as the start's count of them leaves them
+// out.
+func (server *Server) unclaimedOwners(ctx context.Context) (map[string][]string, error) {
+	loops, err := server.Store.Loops().List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	owners := map[string][]string{}
+	for _, loopRecord := range loops {
+		if loopRecord.Status == store.StatusArchived || !loopRecord.OwnerUnclaimed() {
+			continue
+		}
+		person := store.TGPerson(loopRecord.OwnerTGUserID)
+		if loopRecord.Surface() == store.SurfaceSlack {
+			person = store.SlackPerson(loopRecord.OwnerSlackUserID)
+		}
+		owners[person] = append(owners[person], loopRecord.Name)
+	}
+	return owners, nil
+}
+
+// owned is the names a sender's row lists, an empty list for none.
+func owned(owners map[string][]string, person string) []string {
+	if names := owners[person]; names != nil {
+		return names
+	}
+	return []string{}
 }
 
 func (server *Server) handleListSenders(w http.ResponseWriter, r *http.Request) {
@@ -2431,9 +2466,15 @@ func (server *Server) handleListSenders(w http.ResponseWriter, r *http.Request) 
 		server.jsonErr(w, 500, "%v", err)
 		return
 	}
+	owners, err := server.unclaimedOwners(r.Context())
+	if err != nil {
+		server.jsonErr(w, 500, "%v", err)
+		return
+	}
 	views := make([]tgSenderView, 0, len(senders))
 	for _, sender := range senders {
-		views = append(views, tgSenderView{sender, linked[store.TGPerson(sender.TGUserID)]})
+		views = append(views, tgSenderView{sender, linked[store.TGPerson(sender.TGUserID)],
+			owned(owners, store.TGPerson(sender.TGUserID))})
 	}
 	writeJSON(w, 200, views)
 }

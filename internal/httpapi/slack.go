@@ -150,9 +150,15 @@ func (server *Server) handleListSlackSenders(w http.ResponseWriter, r *http.Requ
 		server.jsonErr(w, http.StatusInternalServerError, "%v", err)
 		return
 	}
+	owners, err := server.unclaimedOwners(r.Context())
+	if err != nil {
+		server.jsonErr(w, http.StatusInternalServerError, "%v", err)
+		return
+	}
 	views := make([]slackSenderView, 0, len(senders))
 	for _, sender := range senders {
-		views = append(views, slackSenderView{sender, linked[store.SlackPerson(sender.SlackUserID)]})
+		views = append(views, slackSenderView{sender, linked[store.SlackPerson(sender.SlackUserID)],
+			owned(owners, store.SlackPerson(sender.SlackUserID))})
 	}
 	writeJSON(w, http.StatusOK, views)
 }
