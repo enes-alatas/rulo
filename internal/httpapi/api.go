@@ -616,8 +616,9 @@ type loopView struct {
 	// loop's own bot. A bot cannot open one, so until the owner writes
 	// there is nowhere to send (#73). A Slack app opens the DM itself.
 	OwnerDMReady bool `json:"owner_dm_ready"`
-	// OwnerUsername is the configured owner's telegram handle, when known —
-	// the name the UI shows instead of a numeric id.
+	// OwnerUsername is the name of the account owner_dm reaches on the
+	// loop's own surface, when known: the Telegram handle, or the Slack
+	// display name. A row's account on another surface names nobody (#1941).
 	OwnerUsername string `json:"owner_username,omitempty"`
 	// OwnerUser is the name of the user who owns the loop, and "" when it
 	// has none or an unclaimed owner, a sender no user is linked as (#731,
@@ -728,7 +729,7 @@ func (server *Server) view(ctx context.Context, loopRecord *store.Loop) *loopVie
 			out.Connections = append(out.Connections, entry)
 		}
 	}
-	if loopRecord.OwnerTGUserID != 0 {
+	if loopRecord.Surface() == store.SurfaceTelegram && loopRecord.OwnerTGUserID != 0 {
 		if sender, err := server.Store.TGSenders().Get(ctx, loopRecord.OwnerTGUserID); err == nil {
 			out.OwnerUsername = sender.Username
 		}
