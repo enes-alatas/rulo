@@ -78,6 +78,7 @@ func TestSavingOneFieldTouchesNoOther(t *testing.T) {
 	srv, _ := startTelegramFleet(t, operator)
 
 	before := srv.loop("alpha")
+	ownerBefore := srv.reachedTG("alpha")
 	groupBefore := srv.groupChannel("alpha")
 	var out map[string]any
 	srv.mustJSON("PATCH", "/api/loops/alpha", map[string]any{"mission": "hold the line"}, &out)
@@ -89,9 +90,8 @@ func TestSavingOneFieldTouchesNoOther(t *testing.T) {
 	if got := srv.groupChannel("alpha"); got != groupBefore {
 		t.Fatalf("group binding changed on a mission edit: %q -> %q", groupBefore, got)
 	}
-	if after.OwnerTGUserID != before.OwnerTGUserID {
-		t.Fatalf("owner changed on a mission edit: %d -> %d",
-			before.OwnerTGUserID, after.OwnerTGUserID)
+	if ownerAfter := srv.reachedTG("alpha"); ownerAfter != ownerBefore {
+		t.Fatalf("owner changed on a mission edit: %d -> %d", ownerBefore, ownerAfter)
 	}
 	if after.TGBotUsername != before.TGBotUsername {
 		t.Fatalf("bot username changed on a mission edit: %q -> %q",

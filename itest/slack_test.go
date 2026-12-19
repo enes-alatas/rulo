@@ -664,8 +664,7 @@ func seedSlackLink(t *testing.T, srv *server, name, userID string) {
 }
 
 type slackOwnerView struct {
-	OwnerSlackUserID string `json:"owner_slack_user_id"`
-	OwnerUsername    string `json:"owner_username"`
+	OwnerUsername string `json:"owner_username"`
 }
 
 // A Slack loop's owner is named as a user, and is reached through their
@@ -724,13 +723,14 @@ func TestSlackSendersAndOwner(t *testing.T) {
 	}
 	var owned slackOwnerView
 	srv.mustJSON("GET", "/api/loops/terra", nil, &owned)
-	if owned.OwnerSlackUserID != "U0ALICE" || owned.OwnerUsername != "Alice" {
+	if srv.reachedSlack("terra") != "U0ALICE" || owned.OwnerUsername != "Alice" {
 		t.Fatalf("owner reads %+v", owned)
 	}
+	srv.noChatAccountID("/api/loops", "/api/loops/terra")
 
 	srv.mustJSON("POST", "/api/slack/senders/U0ALICE/block", nil, nil)
-	if blocked := srv.loop("terra"); blocked.OwnerSlackUserID != "" || blocked.OwnerUser != "alice" {
-		t.Errorf("after alice's sender was blocked: reaching %q, user %q; want alice, unreachable", blocked.OwnerSlackUserID, blocked.OwnerUser)
+	if blocked := srv.loop("terra"); srv.reachedSlack("terra") != "" || blocked.OwnerUser != "alice" {
+		t.Errorf("after alice's sender was blocked: reaching %q, user %q; want alice, unreachable", srv.reachedSlack("terra"), blocked.OwnerUser)
 	}
 
 	srv.mustJSON("DELETE", "/api/slack/senders/U0ALICE", nil, nil)
@@ -778,12 +778,12 @@ func TestSlackOwnerFollowsTheWorkspace(t *testing.T) {
 	if got := ownerAfter(slackPair("", "")); got.OwnerUser != "alice" {
 		t.Fatalf("detaching dropped the owner: %q", got.OwnerUser)
 	}
-	if got := ownerAfter(slackPair(slackAppToken, slackBotToken)); got.OwnerUser != "alice" || got.OwnerSlackUserID != "U0ALICE" {
-		t.Fatalf("re-attaching in the same workspace: user %q, reaching %q; want alice at U0ALICE", got.OwnerUser, got.OwnerSlackUserID)
+	if got := ownerAfter(slackPair(slackAppToken, slackBotToken)); got.OwnerUser != "alice" || srv.reachedSlack("terra") != "U0ALICE" {
+		t.Fatalf("re-attaching in the same workspace: user %q, reaching %q; want alice at U0ALICE", got.OwnerUser, srv.reachedSlack("terra"))
 	}
 	ownerAfter(slackPair("", ""))
-	if got := ownerAfter(slackPair(slackOtherAppToken, slackOtherBotToken)); got.OwnerUser != "alice" || got.OwnerSlackUserID != "" || got.OwnerDMReady {
-		t.Fatalf("an app from another workspace: user %q, reaching %q, ready %v; want alice, unreachable", got.OwnerUser, got.OwnerSlackUserID, got.OwnerDMReady)
+	if got := ownerAfter(slackPair(slackOtherAppToken, slackOtherBotToken)); got.OwnerUser != "alice" || srv.reachedSlack("terra") != "" || got.OwnerDMReady {
+		t.Fatalf("an app from another workspace: user %q, reaching %q, ready %v; want alice, unreachable", got.OwnerUser, srv.reachedSlack("terra"), got.OwnerDMReady)
 	}
 	// the catalog names alice with the reason, never "no owner configured"
 	// (#1959). The restart above can cut the creation turn short, so this

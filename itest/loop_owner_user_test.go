@@ -25,8 +25,8 @@ func TestAnUnclaimedOwnerKeepsReachingAndPassesToTheirLink(t *testing.T) {
 
 	legacy := user{ID: 7171, First: "Legacy", Username: "legacy"}
 	srv.allowLegacySender(legacy, "alpha")
-	if view := srv.loop("alpha"); view.OwnerTGUserID != legacy.ID || view.OwnerUser != "" {
-		t.Fatalf("alpha's owner = %d, user %q; want %d unclaimed", view.OwnerTGUserID, view.OwnerUser, legacy.ID)
+	if view := srv.loop("alpha"); srv.reachedTG("alpha") != legacy.ID || view.OwnerUser != "" {
+		t.Fatalf("alpha's owner = %d, user %q; want %d unclaimed", srv.reachedTG("alpha"), view.OwnerUser, legacy.ID)
 	}
 	tg.dm("alpha", legacy, "hello alpha")
 	waitOwnerDMReady(t, srv, "alpha")
@@ -45,9 +45,9 @@ func TestAnUnclaimedOwnerKeepsReachingAndPassesToTheirLink(t *testing.T) {
 	noa := srv.signedInAs("noa", "member")
 	srv.confirmLink(tg, "alpha", legacy, noa, "noa")
 	view := srv.loop("alpha")
-	if view.OwnerUser != "noa" || view.OwnerTGUserID != legacy.ID || !view.OwnerDMReady {
+	if view.OwnerUser != "noa" || srv.reachedTG("alpha") != legacy.ID || !view.OwnerDMReady {
 		t.Fatalf("once legacy linked: user %q, owner %d, ready %v; want noa reaching %d in the same chat",
-			view.OwnerUser, view.OwnerTGUserID, view.OwnerDMReady, legacy.ID)
+			view.OwnerUser, srv.reachedTG("alpha"), view.OwnerDMReady, legacy.ID)
 	}
 	alpha = mcpSession(t, srv, hubMCPToken(t, srv, "alpha"))
 	if res := callSend(t, alpha, map[string]any{"destination": "owner_dm", "text": "to the claimed owner"}); res.IsError {
@@ -74,8 +74,8 @@ func TestAnUnclaimedOwnersClaimEndsWithTheirSender(t *testing.T) {
 	blocked := user{ID: 7272, First: "Blocked", Username: "blocked"}
 	srv.allowLegacySender(blocked, "alpha")
 	srv.mustJSON("POST", "/api/telegram/senders/7272/block", nil, nil)
-	if view := srv.loop("alpha"); view.OwnerTGUserID != 0 || view.OwnerUser != "" {
-		t.Fatalf("after blocking the unclaimed owner: owner %d, user %q; want none", view.OwnerTGUserID, view.OwnerUser)
+	if view := srv.loop("alpha"); srv.reachedTG("alpha") != 0 || view.OwnerUser != "" {
+		t.Fatalf("after blocking the unclaimed owner: owner %d, user %q; want none", srv.reachedTG("alpha"), view.OwnerUser)
 	}
 	alpha := mcpSession(t, srv, hubMCPToken(t, srv, "alpha"))
 	if res := callSend(t, alpha, map[string]any{"destination": "owner_dm", "text": "anyone?"}); !res.IsError ||
@@ -85,14 +85,14 @@ func TestAnUnclaimedOwnersClaimEndsWithTheirSender(t *testing.T) {
 
 	deleted := user{ID: 7373, First: "Deleted", Username: "deleted"}
 	srv.allowLegacySender(deleted, "alpha")
-	if view := srv.loop("alpha"); view.OwnerTGUserID != deleted.ID {
-		t.Fatalf("alpha's owner = %d, want the next unclaimed owner %d", view.OwnerTGUserID, deleted.ID)
+	if got := srv.reachedTG("alpha"); got != deleted.ID {
+		t.Fatalf("alpha's owner = %d, want the next unclaimed owner %d", got, deleted.ID)
 	}
 	if resp, body := srv.do("DELETE", "/api/telegram/senders/7373", nil); resp.StatusCode != 200 {
 		t.Fatalf("deleting the sender = %d %s", resp.StatusCode, body)
 	}
-	if view := srv.loop("alpha"); view.OwnerTGUserID != 0 || view.OwnerUser != "" {
-		t.Fatalf("after deleting the unclaimed owner: owner %d, user %q; want none", view.OwnerTGUserID, view.OwnerUser)
+	if view := srv.loop("alpha"); srv.reachedTG("alpha") != 0 || view.OwnerUser != "" {
+		t.Fatalf("after deleting the unclaimed owner: owner %d, user %q; want none", srv.reachedTG("alpha"), view.OwnerUser)
 	}
 }
 
@@ -116,9 +116,9 @@ func TestARelinkMovesOwnerDMToTheNewAccount(t *testing.T) {
 	after := user{ID: 7575, First: "After", Username: "after"}
 	srv.confirmLink(tg, "alpha", after, noa, "noa")
 	view := srv.loop("alpha")
-	if view.OwnerUser != "noa" || view.OwnerTGUserID != after.ID || view.OwnerDMReady {
+	if view.OwnerUser != "noa" || srv.reachedTG("alpha") != after.ID || view.OwnerDMReady {
 		t.Fatalf("after the relink: user %q, owner %d, ready %v; want noa reaching %d, no chat yet",
-			view.OwnerUser, view.OwnerTGUserID, view.OwnerDMReady, after.ID)
+			view.OwnerUser, srv.reachedTG("alpha"), view.OwnerDMReady, after.ID)
 	}
 	alpha := mcpSession(t, srv, hubMCPToken(t, srv, "alpha"))
 	if res := callSend(t, alpha, map[string]any{"destination": "owner_dm", "text": "too early"}); !res.IsError ||

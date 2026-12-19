@@ -3,8 +3,12 @@
 package itest
 
 import (
+	"context"
 	"net/http"
+	"strings"
 	"testing"
+
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // A loop's view says whether its owner can be reached on the loop's
@@ -25,6 +29,10 @@ func TestALoopsViewSaysWhetherItsOwnerCanBeReached(t *testing.T) {
 		t.Fatalf("unclaimed alpha: reachable %v %q, unclaimed %+v; want reachable, @legacy on telegram",
 			view.OwnerReachable, view.OwnerUnreachableWhy, view.OwnerUnclaimed)
 	}
+	if srv.reachedTG("alpha") != legacy.ID {
+		t.Fatalf("alpha reaches Telegram %d; want the unclaimed @legacy, %d", srv.reachedTG("alpha"), legacy.ID)
+	}
+	srv.noChatAccountID("/api/loops", "/api/loops/alpha")
 
 	// an account with no handle is named by the name it shows
 	handleless := user{ID: 8182, First: "Handleless"}
@@ -75,4 +83,39 @@ func TestALoopsViewSaysWhetherItsOwnerCanBeReached(t *testing.T) {
 		t.Fatalf("beta holding a leftover Slack account: reachable %v %q, unclaimed %+v; want no_owner, none unclaimed",
 			view.OwnerReachable, view.OwnerUnreachableWhy, view.OwnerUnclaimed)
 	}
+}
+
+// noChatAccountID fails the test if a GET of any path carries a chat
+// account id in its answer: the loop's view names the owner user and their
+// reach, never the account owner_dm reaches (#1941).
+func (hub *server) noChatAccountID(paths ...string) {
+	hub.t.Helper()
+	for _, path := range paths {
+		resp, body := hub.do("GET", path, nil)
+		if resp.StatusCode != http.StatusOK || strings.Contains(string(body), "owner_tg_user_id") ||
+			strings.Contains(string(body), "owner_slack_user_id") {
+			hub.t.Fatalf("GET %s = %d, carrying a chat account id:\n%s", path, resp.StatusCode, body)
+		}
+	}
+}
+
+// reachedTG is the Telegram account owner_dm reaches for the loop named, 0
+// for none, as the store resolves it at the read. The loop's view carries
+// no chat account id (#1941), so a test of whom the owner resolves to asks
+// the store.
+func (hub *server) reachedTG(name string) int64 { return hub.storedLoop(name).OwnerTGUserID }
+
+// reachedSlack is reachedTG's Slack account, "" for none.
+func (hub *server) reachedSlack(name string) string { return hub.storedLoop(name).OwnerSlackUserID }
+
+// storedLoop reads the loop named from the store, as the hub resolves it.
+func (hub *server) storedLoop(name string) *store.Loop {
+	hub.t.Helper()
+	db := openStoreAt(hub.t, hub.dataDir)
+	defer db.Close()
+	loopRecord, err := db.Loops().GetByName(context.Background(), name)
+	if err != nil {
+		hub.t.Fatalf("read %s from the store: %v", name, err)
+	}
+	return loopRecord
 }

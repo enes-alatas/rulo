@@ -167,9 +167,9 @@ func TestSlackLoopIgnoresTheTelegramOwner(t *testing.T) {
 
 	operator := user{ID: 5454, First: "Operator", Username: "operator"}
 	srv.allowOwner(tg, "tgbot", operator)
-	if got := srv.loop("terra"); got.OwnerUser == "" || got.OwnerTGUserID != 0 {
+	if got := srv.loop("terra"); got.OwnerUser == "" || srv.reachedTG("terra") != 0 {
 		t.Fatalf("the Slack loop's owner: user %q, Telegram %d; want the operator's user, reached on no Telegram account: the row proves nothing",
-			got.OwnerUser, got.OwnerTGUserID)
+			got.OwnerUser, srv.reachedTG("terra"))
 	}
 
 	terra := mcpSession(t, srv, hubMCPToken(t, srv, "terra"))
