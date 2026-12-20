@@ -1,7 +1,7 @@
 package loop
 
 import (
-	"context"
+	"slices"
 	"time"
 
 	"github.com/enes-alatas/rulo/internal/store"
@@ -35,11 +35,13 @@ func usageLimitResetKnown(resets, at int64) bool {
 // holds it until the operator continues it, by acknowledging the
 // usage_limit problem it opens and tells the owner of, since only they
 // can tell when the limit has reset; a guessed retry would only be refused
-// again. The refused batch goes back to the front of the queue with its
-// latest tick alone, as a refused login's does (#420). The
-// standing-instructions note it carried is already in the session, so it
-// counts as told: the turn after the lift gets a note only when the
-// instructions changed again meanwhile, rendered as they are then.
+// again. The refused batch's messages go back to the front of the queue.
+// Its ticks and the notes it carried are in the session already, so they
+// count as told (#1977): said again after the lift, the loop read the same
+// tick twice, or once per refusal when the limit refused it again. The
+// turn after the lift gets a note only when there is news since, a
+// standing-instructions note only when the instructions changed again
+// meanwhile, rendered as they are then.
 func (actor *Actor) holdForUsageLimit(resets int64) {
 	at := now()
 	actor.wasCapped = true
@@ -59,11 +61,9 @@ func (actor *Actor) holdForUsageLimit(resets int64) {
 			"resets", resets)
 		actor.openProblem(surface.ProblemNotice{Symptom: store.SymptomUsageLimit, Since: at})
 	}
-	if actor.promptDelta != "" {
-		actor.promptDelta = ""
-		actor.setPromptHash(context.Background(), actor.promptHash)
-	}
-	actor.inbox = latestTickOnly(append(append([]Envelope(nil), actor.currentBatch...), actor.inbox...))
+	actor.notesTold()
+	refused := slices.DeleteFunc(slices.Clone(actor.currentBatch), func(env Envelope) bool { return env.Trigger == store.TriggerTick })
+	actor.inbox = latestTickOnly(append(refused, actor.inbox...))
 	actor.drainRefusedProcess()
 }
 

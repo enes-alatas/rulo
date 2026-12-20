@@ -203,3 +203,69 @@ func TestAUsageLimitWithNoResetWaitsForTheOperator(t *testing.T) {
 		}
 	}
 }
+
+// A refused turn is in the session already, so the hub says none of it
+// twice and lets it move nothing: the refused batch's tick is not put back
+// for the turn after the reset, and a refusal leaves the loop's next tick
+// where its last turn put it, rather than at the interval from the refusal
+// (#1977). Both were seen on a live hub: one tick read twice, or once per
+// refusal, and a 90m ask that came due after 53 minutes.
+func TestAUsageLimitRefusalIsNotToldTwice(t *testing.T) {
+	t.Parallel()
+	hub := startServer(t, t.TempDir())
+	if err := os.MkdirAll(hub.fkState, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	limited := filepath.Join(hub.fkState, "usage-limited")
+	limit := func(seconds string) {
+		if err := os.WriteFile(limited, []byte(seconds), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	hub.createLoop("aster", nil)
+	hub.waitTurn("aster", firstTurnWait, func(turn) bool { return true })
+	hub.waitState("aster", "asleep", 60*time.Second)
+	scheduled := hub.loop("aster").NextTickAt
+	if scheduled == 0 {
+		t.Fatal("no next tick after the first turn")
+	}
+
+	// a refused message turn moves no tick
+	limit("3")
+	sent := time.Now().UnixMilli()
+	hub.message("aster", "first")
+	hub.waitTurn("aster", 30*time.Second, func(tn turn) bool { return tn.IsError && tn.StartedAt >= sent })
+	hub.waitState("aster", "capped", 10*time.Second)
+	if got := hub.loop("aster").NextTickAt; got != scheduled {
+		t.Errorf("next tick after the refusal = %d, want %d where the first turn put it", got, scheduled)
+	}
+	if err := os.Remove(limited); err != nil {
+		t.Fatal(err)
+	}
+	hub.waitTurn("aster", 30*time.Second, func(tn turn) bool { return !tn.IsError && tn.StartedAt >= sent })
+	hub.waitState("aster", "asleep", 60*time.Second)
+
+	// a refused tick is not said again beside what waited for the reset
+	limit("3")
+	sent = time.Now().UnixMilli()
+	hub.mustJSON("POST", "/api/loops/aster/wake", nil, nil)
+	refused := hub.waitTurn("aster", 30*time.Second, func(tn turn) bool { return tn.IsError && tn.StartedAt >= sent })
+	if refused.Trigger != "tick" {
+		t.Fatalf("the refused turn's trigger = %q, want tick", refused.Trigger)
+	}
+	hub.waitState("aster", "capped", 10*time.Second)
+	hub.message("aster", "second")
+	if err := os.Remove(limited); err != nil {
+		t.Fatal(err)
+	}
+	after := hub.waitTurn("aster", 30*time.Second, func(tn turn) bool { return !tn.IsError && tn.StartedAt >= sent })
+	if !strings.Contains(after.ResultText, "second") || strings.Contains(after.ResultText, "[tick ·") {
+		t.Errorf("the turn after the reset = %q, want second and no tick: the refused one is in the session", after.ResultText)
+	}
+	hub.waitState("aster", "asleep", 60*time.Second)
+	for _, tn := range hub.turns("aster") {
+		if tn.StartedAt >= sent && !tn.IsError && strings.Contains(tn.ResultText, "[tick ·") {
+			t.Errorf("a turn after the reset carried a tick: %q", tn.ResultText)
+		}
+	}
+}
