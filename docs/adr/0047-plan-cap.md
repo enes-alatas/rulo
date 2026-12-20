@@ -1,6 +1,6 @@
 # ADR-0047: Above the plan cap, every loop sleeps until the window resets
 
-Date: 2026-10-09 · Status: accepted (operator decisions of 2026-10-08, recorded on #650) · Amended: 2026-10-22 (item 10: a loop's own daily USD cap, #652); 2026-11-18 (item 5: the plan's own limit holds a loop as a cap does, #1649); 2026-12-07 (item 3: the operator can say a reading is out of date, #1870); 2026-12-19 (item 7: a lift starts no turn for an empty inbox and lets its loops go an interval apart, #1982) · Relates to: ADR-0017, ADR-0022
+Date: 2026-10-09 · Status: accepted (operator decisions of 2026-10-08, recorded on #650) · Amended: 2026-10-22 (item 10: a loop's own daily USD cap, #652); 2026-11-18 (item 5: the plan's own limit holds a loop as a cap does, #1649); 2026-12-07 (item 3: the operator can say a reading is out of date, #1870); 2026-12-19 (item 7: a lift starts no turn for an empty inbox and lets its loops go an interval apart, #1982); 2026-12-20 (item 5: a refused turn is told once and moves no tick, #1977) · Relates to: ADR-0017, ADR-0022
 
 ## Context
 
@@ -123,6 +123,29 @@ survive the reading going away.
      so it counts as told. The turn after the reset gets a note only if
      the instructions changed while the loop was held, rendered as they
      stand when that turn runs.
+
+   **Amendment (2026-12-20, #1977): a refused turn is told once, and
+   moves no tick.**
+   - **Why.** A loop held by the usage limit read the refused turn's tick
+     twice after the reset, once from the session and once put back, and
+     once per refusal when the limit refused it again. A refusal also
+     rescheduled the loop's next tick at the interval from the refusal,
+     cutting a longer ask short. On 2026-12-17 and 18 loops read seven
+     ticks in one turn, six with the same stamp, each behind the same
+     reaction note, and a `90m` ask came due after 53 minutes; both fit
+     these causes.
+   - **Only its messages wait.** The refused batch's ticks are not put
+     back, contrary to this item's "with its latest tick alone"; the
+     refused batch's tick the 2026-12-19 amendment under item 7 counts as
+     missed is no longer put back to be dropped. Every note it carried
+     counts as told, as the standing-instructions note already did: lost
+     sends, reactions, votes and poll closes, ended background commands
+     and a handoff note. All of them are in the session. The turn after
+     the reset gets a note only for news since.
+   - **The next tick stays put.** A refused turn asked for no wake, so the
+     loop's next tick stays where its last turn put it.
+   - **Unchanged:** the refused batch's messages still go back, though the
+     session holds them too, as this item settled.
 
 6. **It takes hold at the next quiet boundary.** The turn in flight
    finishes, and the next one does not start. That includes a rotation's

@@ -987,8 +987,8 @@ func (actor *Actor) liftCap(atOnce bool) {
 	if lifted && !actor.holdsWork() {
 		actor.drainStoredInbox()
 		if !actor.workWaiting() {
-			// the refused batch's tick, put back when the usage limit held
-			// the loop, is a missed tick too
+			// a tick queued before the hold took the loop is a missed
+			// tick too
 			actor.inbox = slices.DeleteFunc(actor.inbox, func(env Envelope) bool { return env.Trigger == store.TriggerTick })
 		}
 	}
@@ -2055,49 +2055,7 @@ func (actor *Actor) finishTurn(ev claude.Event) {
 		actor.finishHandoff(res)
 		return
 	}
-	// A completed turn means any pending handoff note reached its session,
-	// and the reason told with it is spent too.
-	if actor.handoffNote != "" || actor.handoffReason != "" {
-		actor.handoffNote, actor.handoffReason = "", ""
-		actor.setRotationState(actor.loop.RotatePending, "")
-	}
-	// Told on completion for the same reason as the notes below.
-	actor.endedNoteTold()
-	if len(actor.sendFailureIDs) > 0 {
-		// The news is in the session's history now. Marked on completion
-		// rather than when it was rendered, so a turn that never finished
-		// owes it again instead of losing it (#154).
-		if err := actor.deps.Store.Messages().MarkSendFailuresTold(
-			context.Background(), actor.sendFailureIDs, now()); err != nil {
-			actor.log().Error("mark send failures told", "err", err)
-		}
-		actor.sendFailure, actor.sendFailureIDs = nil, nil
-	}
-	if len(actor.reactionIDs) > 0 {
-		// Told now, for the same reason: a turn that never finished owes
-		// them again (ADR-0040).
-		if err := actor.deps.Store.Reactions().MarkTold(context.Background(), actor.reactionIDs, now()); err != nil {
-			actor.log().Error("mark reactions told", "err", err)
-		}
-		actor.reactionNote, actor.reactionIDs = nil, nil
-	}
-	if actor.pollNote != nil {
-		// Told now, for the same reason (ADR-0041).
-		if err := actor.deps.Store.Polls().MarkVotesTold(context.Background(), actor.pollVoteIDs, now()); err != nil {
-			actor.log().Error("mark votes told", "err", err)
-		}
-		if err := actor.deps.Store.Polls().MarkClosesTold(context.Background(), actor.pollCloseIDs, now()); err != nil {
-			actor.log().Error("mark poll closes told", "err", err)
-		}
-		actor.pollNote, actor.pollVoteIDs, actor.pollCloseIDs = nil, nil, nil
-	}
-	if actor.promptDelta != "" {
-		// The note is in the session's history now, so it is paid for, and
-		// the hash it earned becomes the one later wakes compare against:
-		// a second change is a second note, the same change is not.
-		actor.promptDelta = ""
-		actor.setPromptHash(context.Background(), actor.promptHash)
-	}
+	actor.notesTold()
 	actor.measureContext()
 
 	// A capped loop starts no turn here, the handoff included, which
@@ -2379,6 +2337,49 @@ func (actor *Actor) handleProcExit() {
 		}
 		actor.noteWakeFailure(WakeFailureCrashed)
 		actor.crashBackoff()
+	}
+}
+
+// notesTold spends the notes the turn just ended carried: they are in the
+// session's history now. A completed turn calls it, and so does one the
+// usage limit refused, whose prompt the CLI wrote to the session before
+// the API refused it (#1977). Any other turn that did not complete owes
+// them again rather than losing them (#154, ADR-0040, ADR-0041).
+func (actor *Actor) notesTold() {
+	// any pending handoff note reached its session, and the reason told
+	// with it is spent too
+	if actor.handoffNote != "" || actor.handoffReason != "" {
+		actor.handoffNote, actor.handoffReason = "", ""
+		actor.setRotationState(actor.loop.RotatePending, "")
+	}
+	actor.endedNoteTold()
+	if len(actor.sendFailureIDs) > 0 {
+		if err := actor.deps.Store.Messages().MarkSendFailuresTold(
+			context.Background(), actor.sendFailureIDs, now()); err != nil {
+			actor.log().Error("mark send failures told", "err", err)
+		}
+		actor.sendFailure, actor.sendFailureIDs = nil, nil
+	}
+	if len(actor.reactionIDs) > 0 {
+		if err := actor.deps.Store.Reactions().MarkTold(context.Background(), actor.reactionIDs, now()); err != nil {
+			actor.log().Error("mark reactions told", "err", err)
+		}
+		actor.reactionNote, actor.reactionIDs = nil, nil
+	}
+	if actor.pollNote != nil {
+		if err := actor.deps.Store.Polls().MarkVotesTold(context.Background(), actor.pollVoteIDs, now()); err != nil {
+			actor.log().Error("mark votes told", "err", err)
+		}
+		if err := actor.deps.Store.Polls().MarkClosesTold(context.Background(), actor.pollCloseIDs, now()); err != nil {
+			actor.log().Error("mark poll closes told", "err", err)
+		}
+		actor.pollNote, actor.pollVoteIDs, actor.pollCloseIDs = nil, nil, nil
+	}
+	if actor.promptDelta != "" {
+		// the hash the note earned becomes the one later wakes compare
+		// against: a second change is a second note, the same change is not
+		actor.promptDelta = ""
+		actor.setPromptHash(context.Background(), actor.promptHash)
 	}
 }
 
@@ -3708,7 +3709,10 @@ func (actor *Actor) recordTurnEnd(turn *store.Turn, res *claude.ResultInfo, logi
 			actor.setDoing(doing)
 		}
 	}
-	if actor.deps.OnTurnDone != nil && !actor.handoffTurn {
+	// A turn the usage limit refused ran nothing and asked for no wake, so
+	// the loop's next tick stays where its last turn put it: rescheduled at
+	// the interval, a long ask came due early (#1977).
+	if actor.deps.OnTurnDone != nil && !actor.handoffTurn && !limitRefused {
 		actor.deps.OnTurnDone(&actor.loop, wake)
 	}
 }
