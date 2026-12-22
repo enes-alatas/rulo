@@ -44,7 +44,18 @@ push)
 	for name in workstation egress; do
 		ref="$prefix/spool-$name:$tag-$arch"
 		docker tag "spool-$name" "$ref"
-		docker push --quiet "$ref"
+		# ghcr.io sometimes refuses a push with "unknown blob" while the
+		# other architecture's job pushes to the same package (#2014). A
+		# push is idempotent, so it is tried again, at most three times.
+		for attempt in 1 2 3; do
+			if docker push --quiet "$ref"; then
+				break
+			elif [ "$attempt" = 3 ]; then
+				exit 1
+			fi
+			echo "pushing $ref failed (attempt $attempt of 3); trying again" >&2
+			sleep $((attempt * 15))
+		done
 	done
 	;;
 *)
