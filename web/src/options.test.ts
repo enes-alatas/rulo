@@ -181,6 +181,10 @@ describe("modelOptions with a login's models (#2006)", () => {
       { value: 'claude-opus-4-1', label: 'claude-opus-4-1', group: 'Custom models' },
     ])
   })
+  it('offers no listed model while the lists are off, which the hub sends as no logins (#2011)', () => {
+    const off: ModelList = { ...list, logins: [], read_daily: false }
+    expect(modelOptions(off).map((o) => o.group)).toEqual([undefined, undefined, 'Custom models'])
+  })
   it('takes a loop\'s "" for the default login, which the list names "default"', () => {
     expect(modelOptions(list, '')).toEqual(modelOptions(list, 'default'))
     expect(modelOptions(list, '').some((o) => o.value === 'claude-sonnet-5-5')).toBe(true)

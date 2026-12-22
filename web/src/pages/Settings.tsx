@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   api,
   ApiError,
@@ -690,18 +690,79 @@ export function ListedModels() {
   const { data } = useQuery({ queryKey: ['models'], queryFn: api.models })
   const now = useMinuteClock()
   if (!data?.logins) return null
+  const on = data.read_daily ?? true
   return (
     <>
       <h2 className="section-head">Models from Anthropic</h2>
+      {/* What the section is, and while the lists are on, when they are
+          read and where they are offered: off, the line below says that
+          none are (#2011). */}
       <p className="page-lede">
-        The models each Claude login can run, read from Anthropic once a day and offered in every model
-        dropdown after the families.
+        The models each Claude login can run, as Anthropic lists them.
+        {on &&
+          ' The hub reads them once a day and offers them after the families in the model dropdowns of the loops on that login.'}
       </p>
-      <div className="model-list">
-        {data.logins.map((entry) => (
-          <ListedModelsRow key={entry.name} entry={entry} now={now} />
-        ))}
-      </div>
+      <ModelListSwitch on={on} />
+      {on ? (
+        <div className="model-list">
+          {data.logins.map((entry) => (
+            <ListedModelsRow key={entry.name} entry={entry} now={now} />
+          ))}
+        </div>
+      ) : (
+        <p className="model-note model-lists-off">{MODEL_LISTS_OFF}</p>
+      )}
+    </>
+  )
+}
+
+// What the section says while the lists are off, in the place of the
+// logins and their Read now (#2011).
+export const MODEL_LISTS_OFF =
+  "Off: the hub reads no login's model list, so Read now is unavailable and the dropdowns offer the families and custom models only."
+
+// What a switch of the model lists leaves (#2011): the settings as the hub
+// answered, and the model list read again, which off has no logins and
+// back on has each login's last read, its read time with it.
+export function afterModelListSwitch(qc: QueryClient, settings: SettingsView) {
+  qc.setQueryData(['settings'], settings)
+  return qc.invalidateQueries({ queryKey: ['models'] })
+}
+
+// The model lists on or off (ADR-0076, #2011), for those who change the
+// hub's settings. Back on, the lists read before show again with their read
+// times, from the hub's answer to the model list read again.
+function ModelListSwitch({ on }: { on: boolean }) {
+  const qc = useQueryClient()
+  const may = useMay()
+  const write = useMutation({
+    mutationFn: api.setModelListReadDaily,
+    onSuccess: (settings) => afterModelListSwitch(qc, settings),
+  })
+  if (!may('manage')) return null
+  return (
+    <>
+      <label className="switch-row">
+        <input
+          type="checkbox"
+          role="switch"
+          checked={on}
+          disabled={write.isPending}
+          onChange={(e) => write.mutate(e.target.checked)}
+        />
+        <span>
+          Read each Claude login&apos;s model list
+          <span className="hint">
+            Once a day and on Read now, with the login&apos;s own token; a bare loop&apos;s login is never
+            read.
+          </span>
+        </span>
+      </label>
+      {write.error && (
+        <div className="form-error" role="alert">
+          {write.error.message}
+        </div>
+      )}
     </>
   )
 }
