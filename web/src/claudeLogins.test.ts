@@ -14,6 +14,8 @@ import {
   loginWho,
   loginAccount,
   loopLogin,
+  modelListLogin,
+  newLoopModelListLogin,
   loopsOn,
   mayManageLogin,
   noLoginChoice,
@@ -391,5 +393,35 @@ describe('teamsOn and removeRefusal', () => {
       'Teams red and green have the Claude login ada as their default team login. Give them another first, under Edit on their cards on the Fleet page.',
     )
     expect(removeRefusal('ada', [])).toBe('')
+  })
+})
+
+// Which login's models a model dropdown offers (#2006): the one the loop
+// runs on, as the model list names it ("" the default).
+describe('modelListLogin', () => {
+  const loop = (runtime: LoopView['runtime'], claude_login: string, effective_claude_login?: string) => ({
+    runtime,
+    claude_login,
+    effective_claude_login,
+  })
+  it("is the team's login for a loop that inherits it, and the loop's own otherwise", () => {
+    expect(modelListLogin(loop('docker', '', 'ada'))).toBe('ada')
+    expect(modelListLogin(loop('docker', 'robin', 'robin'))).toBe('robin')
+    expect(modelListLogin(loop('cloud', '', ''))).toBe('')
+  })
+  it("is none for a bare loop, whose machine's own login the hub never reads", () => {
+    expect(modelListLogin(loop('bare', '', 'ada'))).toBeNull()
+  })
+})
+
+describe('newLoopModelListLogin', () => {
+  it("is the team's login while the pick is the default, outside the cloud", () => {
+    expect(newLoopModelListLogin('docker', team('red', 'ada'), 'default')).toBe('ada')
+    expect(newLoopModelListLogin('cloud', team('red', 'ada'), 'default')).toBe('')
+    expect(newLoopModelListLogin('docker', team('blue', ''), 'default')).toBe('')
+  })
+  it('is the login picked, and none for a bare loop', () => {
+    expect(newLoopModelListLogin('docker', team('red', 'ada'), 'robin')).toBe('robin')
+    expect(newLoopModelListLogin('bare', team('red', 'ada'), 'robin')).toBeNull()
   })
 })

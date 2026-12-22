@@ -11,6 +11,9 @@ import type { ModelList, Settings, Subagents } from './api'
 export interface ModelOption {
   value: string
   label: string
+  // The dropdown's <optgroup> it sits under; none for the default and the
+  // families, which lead the list ungrouped.
+  group?: string
 }
 
 export const DEFAULT_MODEL_OPTION: ModelOption = { value: '', label: 'Default (claude config)' }
@@ -30,23 +33,55 @@ const FAMILY_NOTES: Record<string, string> = {
 const FALLBACK_FAMILIES = ['fable', 'opus', 'sonnet', 'haiku']
 
 // The model dropdown's options: the default, then each family the hub
-// offers, then the operator's custom models. A resolved family reads as
+// offers, then the models the loop's Claude login can run (#2006), then the
+// operator's custom models. A resolved family reads as
 // `opus · claude-opus-5-5`, which is the question the operator asked the
-// dropdown (#332); an unresolved one keeps its description. A custom model
-// reads as `label · id`, or its id alone.
-export function modelOptions(list?: ModelList): ModelOption[] {
+// dropdown (#332); an unresolved one keeps its description. A listed model
+// reads as `Claude Opus 5.6 · claude-opus-5-6`, grouped by its line, and
+// says when the hub has no price for it. A custom model reads as
+// `label · id`, or its id alone, and is not listed again from the login.
+// login null lists no login's models, as for a bare loop.
+export function modelOptions(list?: ModelList, login: string | null = ''): ModelOption[] {
+  // the list names the default "" (ADR-0060); a form may say "default"
+  const name = login === 'default' ? '' : login
   const families = list?.aliases ?? FALLBACK_FAMILIES.map((model) => ({ model, resolved: '' }))
+  const custom = list?.custom ?? []
+  const listed = (list?.logins?.find((entry) => entry.name === name)?.models ?? []).filter(
+    ({ id }) => !custom.some((entry) => entry.model === id),
+  )
   return [
     DEFAULT_MODEL_OPTION,
     ...families.map(({ model, resolved }) => {
       const detail = resolved || FAMILY_NOTES[model]
       return { value: model, label: detail ? `${model} · ${detail}` : model }
     }),
-    ...(list?.custom ?? []).map(({ model, label }) => ({
+    ...LINE_ORDER.flatMap((line) =>
+      listed
+        .filter((model) => modelLine(model.id) === line)
+        .map(({ id, display_name, priced }) => ({
+          value: id,
+          label: `${display_name || id}${display_name ? ` · ${id}` : ''}${priced ? '' : ' · cost unknown'}`,
+          group: line,
+        })),
+    ),
+    ...custom.map(({ model, label }) => ({
       value: model,
       label: label ? `${label} · ${model}` : model,
+      group: CUSTOM_GROUP,
     })),
   ]
+}
+
+export const CUSTOM_GROUP = 'Custom models'
+
+// The groups a login's models fall in, in the families' order; an id of no
+// known line goes last, as Other.
+const LINE_ORDER = ['Fable', 'Opus', 'Sonnet', 'Haiku', 'Other']
+
+function modelLine(id: string): string {
+  const family = /^claude-([a-z]+)-/.exec(id)?.[1]
+  const line = family && FALLBACK_FAMILIES.includes(family) ? family : 'other'
+  return line.charAt(0).toUpperCase() + line.slice(1)
 }
 
 export const EFFORT_OPTIONS = [
