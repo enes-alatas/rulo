@@ -9,16 +9,18 @@ func TestContextLimit(t *testing.T) {
 	}{
 		{"claude-opus-5", 1_000_000},
 		{"claude-opus-5-5", 1_000_000},
+		{"claude-opus-5-6", 1_000_000},
 		{"claude-fable-5-1", 1_000_000},
 		{"claude-fable-5-2", 1_000_000}, // the operator's figure, listed in its own right
 		{"claude-sonnet-5", 1_000_000},
+		{"claude-sonnet-5-6", 1_000_000},
 		{"claude-haiku-4-5", 200_000},
 		{"claude-haiku-4-5-20251001", 200_000}, // dated snapshot of a known id
 		{"anthropic.claude-opus-5", 1_000_000}, // vendor-prefixed id
 		{"CLAUDE-OPUS-5", 1_000_000},           // case is the CLI's business
 		{"opus", 1_000_000},                    // alias, matched exactly
-		{"haiku", 1_000_000},                   // alias resolves to claude-haiku-5-5 on 2.1.327, 2.1.332, 2.1.340, 2.1.345 and 2.1.352
-		{"fable", 1_000_000},                   // alias resolves to claude-fable-5-2 on 2.1.327, 2.1.332, 2.1.340, 2.1.345 and 2.1.352
+		{"haiku", 1_000_000},                   // alias resolves to claude-haiku-5-5 on 2.1.327, 2.1.332, 2.1.340, 2.1.345, 2.1.352 and 2.1.355
+		{"fable", 1_000_000},                   // alias resolves to claude-fable-5-2 on 2.1.327, 2.1.332, 2.1.340, 2.1.345, 2.1.352 and 2.1.355
 		{"", 0},                                // "whatever the CLI resolves to"
 		{"fakeclaude", 0},                      // unknown: say so, don't guess
 		{"some-other-vendor-model", 0},

@@ -229,7 +229,7 @@ func main() {
 	for i := 0; i < len(args); i++ {
 		switch args[i] {
 		case "--version":
-			fmt.Println("2.1.352 (fakeclaude)")
+			fmt.Println("2.1.355 (fakeclaude)")
 			return
 		case "--session-id":
 			i++
