@@ -8,6 +8,8 @@ import "regexp"
 // an estimate (ADR-0059). Supporting a new model includes adding its row:
 // a model the table lacks is priced as unknown, never as free.
 var Prices = map[string]Price{
+	"claude-fable-5-2":  {Input: 8, Output: 40, CacheRead: 0.20},
+	"claude-mythos-5-2": {Input: 8, Output: 40, CacheRead: 0.20},
 	"claude-fable-5-1":  {Input: 10, Output: 50, CacheRead: 0.25},
 	"claude-mythos-5-1": {Input: 10, Output: 50, CacheRead: 0.25},
 	"claude-fable-5":    {Input: 10, Output: 50, CacheRead: 1},
@@ -17,7 +19,7 @@ var Prices = map[string]Price{
 	"claude-opus-4-8":   {Input: 5, Output: 25, CacheRead: 0.50},
 	"claude-opus-4-7":   {Input: 5, Output: 25, CacheRead: 0.50},
 	"claude-opus-4-6":   {Input: 5, Output: 25, CacheRead: 0.50},
-	"claude-sonnet-5-5": {Input: 2, Output: 10, CacheRead: 0.20},
+	"claude-sonnet-5-5": {Input: 2, Output: 10, CacheRead: 0.10},
 	"claude-sonnet-5":   {Input: 2, Output: 10, CacheRead: 0.20},
 	"claude-sonnet-4-6": {Input: 3, Output: 15, CacheRead: 0.30},
 	"claude-haiku-5-5": {Input: 0.10, Output: 0.50, CacheRead: 0.01,
