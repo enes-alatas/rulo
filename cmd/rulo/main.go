@@ -126,7 +126,7 @@ func main() {
 	partials := flag.Bool("partial-messages", true, "stream token deltas to the UI (--include-partial-messages)")
 	telegramAPI := flag.String("telegram-api-base", telegram.APIBase, "Telegram Bot API base URL (tests point this at a stand-in server)")
 	slackAPI := flag.String("slack-api-base", slack.APIBase, "Slack Web API base URL (tests point this at a stand-in server)")
-	cloudAPIFlag := flag.String("cloud-api-base", anthropicAPI, "Anthropic's API base URL, which the Claude proxy forwards contained loops' model requests to and Settings → Cloud lists the account's environments from (tests point this at a stand-in server); https, or http on loopback")
+	cloudAPIFlag := flag.String("cloud-api-base", anthropicAPI, "Anthropic's API base URL, which the Claude proxy forwards contained loops' model requests to, Settings → Cloud lists the account's environments from, and each Claude login's model list is read from (tests point this at a stand-in server); https, or http on loopback")
 	githubAPIFlag := flag.String("github-api-base", githubapp.DefaultAPI, "GitHub's REST API base URL, where github-app connections' installation tokens are minted (tests point this at a stand-in server); https, or http on loopback")
 	promptsChatFlag := flag.String("prompts-chat-base", "https://"+promptschat.Host, "where the hub fetches the prompts.chat bots and teams an admin imports (tests point this at a stand-in server); https, or http on loopback (ADR-0063)")
 	cloudLoopbackAddress := flag.Bool("cloud-loopback-address", false, "accept a plain-HTTP loopback address as the cloud listener's public address (tests only: no cloud session can reach one, though the hub checks it green from itself)")
@@ -601,6 +601,10 @@ func main() {
 		},
 	}
 	models := loop.NewModels(rdb, pubsub, runtimes[defaultRuntime], defaultRuntime, ver, log)
+	modelLists := loop.NewModelLists(rdb, func(ctx context.Context, token string) ([]claude.APIModel, error) {
+		return claude.ListModels(ctx, cloudAPI, token)
+	}, log)
+	models.UseLists(modelLists)
 	deps.ObserveModel = models.Observe
 	deps.PlanUsage = loop.NewPlanUsage(rdb.Settings(), rdb.ClaudeLogins())
 	planCap := loop.NewPlanCap(rdb.Settings(), rdb.ClaudeLogins(), log)
@@ -667,6 +671,7 @@ func main() {
 	go loopFigures.Run(ctx)
 	go loginRefresh.Run(ctx)
 	models.Start(ctx)
+	go modelLists.Run(ctx)
 	go pruneEvents(ctx, rdb, *retentionDays, log)
 	go sweepUsers(ctx, hubUsers, log)
 	go expireAttachments(ctx, router, log)
@@ -705,6 +710,7 @@ func main() {
 		Router:       router,
 		Sched:        scheduler,
 		Models:       models,
+		ModelLists:   modelLists,
 		LoginChecker: loginChecker,
 		PlanCap:      planCap,
 		PlanUsage:    deps.PlanUsage,

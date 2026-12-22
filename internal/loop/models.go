@@ -3,6 +3,7 @@ package loop
 import (
 	"regexp"
 	"strings"
+	"sync"
 )
 
 // Context windows, in tokens, of the models a loop can run on, keyed by the
@@ -43,6 +44,31 @@ var aliasLimits = map[string]int{
 	"opus":   1_000_000,
 	"sonnet": 1_000_000,
 	"haiku":  1_000_000,
+}
+
+// listedWindows is the context windows the hub's model lists give, by
+// listed id (ADR-0076): what ContextLimit falls back to for a model this
+// release's table lacks, so a new model shows its percentage with no
+// release. The table wins where it has the model.
+var listedWindows windowTable
+
+// windowTable is a table of context windows, by id, that is replaced
+// whole.
+type windowTable struct {
+	mu      sync.RWMutex
+	windows map[string]int
+}
+
+func (table *windowTable) set(windows map[string]int) {
+	table.mu.Lock()
+	defer table.mu.Unlock()
+	table.windows = windows
+}
+
+func (table *windowTable) get(id string) int {
+	table.mu.RLock()
+	defer table.mu.RUnlock()
+	return table.windows[id]
 }
 
 // datedSuffix is a snapshot date, -YYYYMMDD — Vertex AI names the same
@@ -86,5 +112,10 @@ func ContextLimit(model string) int {
 			best, bestLen = limit, len(id)
 		}
 	}
-	return best
+	if best > 0 {
+		return best
+	}
+	// A model the table lacks takes the window a model list gives it,
+	// under its exact id: the list names every snapshot it serves.
+	return listedWindows.get(model)
 }

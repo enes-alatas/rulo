@@ -72,10 +72,11 @@ const unknownNotObserved = "no loop has reported the plan's usage yet"
 // reading was out of date, until the next observation (#1870).
 const unknownCleared = "the reading was marked out of date; the next one replaces it"
 
-// planCapActionReq names the Claude login whose cap Resume now, Cap again
-// or a cleared reading acts on, as a loop names it: none, or "default", for
-// the default.
-type planCapActionReq struct {
+// claudeLoginReq names the Claude login a request acts on: whose cap
+// Resume now, Cap again or a cleared reading acts on, or whose model list
+// is read now. It names it as a loop does: none, or "default", for the
+// default.
+type claudeLoginReq struct {
 	ClaudeLogin string `json:"claude_login"`
 }
 
@@ -91,7 +92,7 @@ func (server *Server) handleResumePlanCap(w http.ResponseWriter, r *http.Request
 // again and a cleared reading take it, has act act on that login's cap, and
 // answers with the plan usage that results.
 func (server *Server) actOnPlanCap(w http.ResponseWriter, r *http.Request, act func(ctx context.Context, login string, now int64) error) {
-	var req planCapActionReq
+	var req claudeLoginReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
 		server.jsonErr(w, 400, "bad json: %v", err)
 		return

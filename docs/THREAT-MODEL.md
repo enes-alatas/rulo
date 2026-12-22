@@ -530,6 +530,18 @@ ADR-0043), a contained loop's model requests under `/claude`
   once for each method and path, at most 16 a loop until the hub
   restarts, so a loop that probes grows neither the log nor the hub's
   memory (#1997).
+- **The hub reads each Claude login's model list on that login's
+  token.** It sends the token to `GET /v1/models` on the API base the
+  proxy forwards to, a documented read-only call: at most hourly per
+  login on its own, plus each read-now a manage-role operator asks for.
+  It follows no redirect and bounds the answer. It never sends the host
+  CLI's login, which it doesn't hold. The answer is untrusted: an id must be a model id's shape, a name becomes
+  one plain line, a window is kept only within bounds, and the API's
+  text is never shown or logged, only a fixed code and the status. A
+  listed window applies only to a model the release's table lacks, so
+  a hostile list can't change a known model's percentage, and prices
+  never come from it. Sending no hub data, it isn't telemetry; an
+  operator can turn it off (ADR-0076).
 - **The GitHub token route keeps the app's key in the hub.** It serves
   a loop an installation token for the github-app it holds, read on every
   request, so a detach or a revoke refuses the next fetch. The hub signs

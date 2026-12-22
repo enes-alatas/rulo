@@ -97,7 +97,7 @@ var adminRoutes = []string{
 	"POST /api/onboarding/harness-check", "POST /api/onboarding/skip-surface",
 	"POST /api/workspace/inspect",
 	"POST /api/rules", "PATCH /api/rules/{id}", "DELETE /api/rules/{id}",
-	"POST /api/models/custom", "PATCH /api/models/custom/{id}", "DELETE /api/models/custom/{id}",
+	"POST /api/models/read", "POST /api/models/custom", "PATCH /api/models/custom/{id}", "DELETE /api/models/custom/{id}",
 	"POST /api/telegram/senders/{id}/allow", "POST /api/telegram/senders/{id}/block",
 	"DELETE /api/telegram/senders/{id}",
 	"POST /api/slack/senders/{id}/allow", "POST /api/slack/senders/{id}/block",

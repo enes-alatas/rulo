@@ -308,6 +308,51 @@ const (
 	LoginCheckInconclusive = "inconclusive"
 )
 
+// SettingModelLists holds the model list Anthropic gave each Claude login
+// the hub keeps, a map from the login's name to its ModelListRecord, as
+// JSON (ADR-0076). Unset until a first read.
+const SettingModelLists = "model_lists"
+
+// SettingModelListReadDaily is "off" when the operator has turned the
+// model lists off: the hub reads none, by day or on request, and offers
+// none. Unset or anything else, they are on (ADR-0076).
+const SettingModelListReadDaily = "model_list_read_daily"
+
+// ModelListRecord is one Claude login's model list as last read. Models
+// and ReadAt are the last good read's, kept through a read that fails;
+// Error is why the newest read failed, "" when it didn't.
+// LoginCreatedAt and AccountUUID say which login it was read for: the
+// login's CreatedAt, 0 for a default the hub holds no login of, and the
+// account its sign-in was of, "" for none. A list read for an earlier
+// login of the name, or another account, isn't the login's.
+type ModelListRecord struct {
+	ReadAt         int64         `json:"read_at"`
+	Error          string        `json:"error,omitempty"`
+	Models         []ListedModel `json:"models"`
+	LoginCreatedAt int64         `json:"login_created_at"`
+	AccountUUID    string        `json:"account_uuid,omitempty"`
+}
+
+// Why a login's newest model list read failed (ADR-0076).
+const (
+	// ModelListSignedOut: the hub holds no token for the login.
+	ModelListSignedOut = "signed_out"
+	// ModelListRefused: the API refused the login's token.
+	ModelListRefused = "refused"
+	// ModelListUnreachable: the API couldn't be reached, or answered
+	// with an error or something the hub can't read.
+	ModelListUnreachable = "unreachable"
+)
+
+// ListedModel is one model on a login's list: its id, the name Anthropic
+// gives it, and its context window in tokens, 0 when the list gave none
+// the hub accepts.
+type ListedModel struct {
+	ID            string `json:"id"`
+	DisplayName   string `json:"display_name"`
+	ContextWindow int    `json:"context_window"`
+}
+
 // SettingPlanUsage holds the default Claude login's plan usage, a
 // PlanUsageRecord as JSON: the usage of every loop on the default login.
 // Unset until a first observation. Another login keeps its own on its
