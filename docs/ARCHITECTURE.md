@@ -402,7 +402,10 @@ opportunistically, not big-bang.
   each shows the id it resolves to on this hub. The hub resolves them at start
   with a run of the default runtime's CLI that can reach nothing, and a turn
   on the default runtime and image refreshes its alias. A name nothing has
-  resolved shows bare.
+  resolved shows bare. Beside them it offers each Claude login's own model
+  list, read daily with that login's token from Anthropic's documented
+  list. A listed window fills in for a model the release's context table
+  lacks; a price never comes from the list (ADR-0076).
 - **Context is rotated before the wall** (ADR-0022): the CLI's auto-compact
   fires only near a full window, deep in the degradation zone, so the runner
   rotates proactively instead — armed at ~40% fill, run at a quiet boundary

@@ -47,8 +47,20 @@ type Models struct {
 	log        *slog.Logger
 	startedAt  int64 // a turn observed since then outranks this run's probes
 
+	// lists is each Claude login's model list, offered beside the
+	// aliases and the custom entries; nil on a hub that keeps none.
+	lists *ModelLists
+
 	mu       sync.Mutex
 	inflight map[string]bool
+}
+
+// UseLists offers each login's model list in lists beside the aliases and
+// the custom entries, and has a read that lists keeps reach the control
+// room as the rest of the list does.
+func (models *Models) UseLists(lists *ModelLists) {
+	models.lists = lists
+	lists.changed = models.publish
 }
 
 // NewModels returns the model list for a hub whose default runtime is rt, of
@@ -62,6 +74,10 @@ func NewModels(st store.Store, publisher *bus.Bus, rt runtime.Runtime, kind, cli
 type ModelsView struct {
 	Aliases []store.ModelResolution `json:"aliases"`
 	Custom  []CustomModelView       `json:"custom"`
+	// ReadDaily is whether the model lists are on; Logins is each Claude
+	// login's list while they are, the default first (ADR-0076).
+	ReadDaily bool             `json:"read_daily"`
+	Logins    []LoginModelList `json:"logins"`
 }
 
 // CustomModelView is a custom entry with its resolution.
@@ -203,7 +219,12 @@ func (models *Models) View(ctx context.Context) (ModelsView, error) {
 	if err != nil {
 		return ModelsView{}, err
 	}
-	view := ModelsView{Aliases: []store.ModelResolution{}, Custom: []CustomModelView{}}
+	view := ModelsView{Aliases: []store.ModelResolution{}, Custom: []CustomModelView{}, Logins: []LoginModelList{}}
+	if models.lists != nil {
+		if view.ReadDaily, view.Logins, err = models.lists.View(ctx); err != nil {
+			return ModelsView{}, err
+		}
+	}
 	for _, alias := range FamilyAliases {
 		view.Aliases = append(view.Aliases, resolutionOf(resolved, alias))
 	}

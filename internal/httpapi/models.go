@@ -3,6 +3,7 @@ package httpapi
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 
 	"github.com/enes-alatas/rulo/internal/loop"
@@ -20,6 +21,40 @@ func (server *Server) handleListModels(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, view)
+}
+
+// codeModelListsOff is a read asked for while the operator has the model
+// lists turned off.
+const codeModelListsOff = "model_lists_off"
+
+// handleReadModelList reads a Claude login's model list now, the default's
+// when the body names none, and answers with the whole model list. A read
+// that fails is no failure of the request: the login's entry says why,
+// and keeps its last good list (ADR-0076).
+func (server *Server) handleReadModelList(w http.ResponseWriter, r *http.Request) {
+	var req claudeLoginReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
+		server.jsonErr(w, 400, "bad json: %v", err)
+		return
+	}
+	if server.ModelLists == nil {
+		server.jsonErrCode(w, 409, codeModelListsOff, "this hub keeps no model lists")
+		return
+	}
+	login := loopLoginName(req.ClaudeLogin)
+	_, err := server.ModelLists.Read(r.Context(), login)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		server.jsonErrCode(w, 400, codeClaudeLogin, "the hub holds no Claude login named %s", login)
+		return
+	case errors.Is(err, loop.ErrModelListsOff):
+		server.jsonErrCode(w, 409, codeModelListsOff, "the model lists are turned off in Settings")
+		return
+	case err != nil:
+		server.jsonErr(w, 500, "%v", err)
+		return
+	}
+	server.handleListModels(w, r)
 }
 
 type customModelReq struct {

@@ -49,6 +49,9 @@ type Server struct {
 	// Models is the model list the dropdowns offer, with what each name
 	// runs as on this hub (ADR-0033).
 	Models *loop.Models
+	// ModelLists is each Claude login's model list, which "read now"
+	// reads (ADR-0076).
+	ModelLists *loop.ModelLists
 	// LoginChecker asks the API whether it accepts the default runtime's
 	// login, when a setup-token is saved and when the operator asks
 	// (ADR-0044). Nil runs no check.
@@ -359,6 +362,7 @@ func (server *Server) routes() *routeMux {
 	mux.HandleFunc("PATCH /api/rules/{id}", server.handlePatchRule)
 	mux.HandleFunc("DELETE /api/rules/{id}", server.handleDeleteRule)
 	mux.HandleFunc("GET /api/models", server.handleListModels)
+	mux.HandleFunc("POST /api/models/read", server.handleReadModelList)
 	mux.HandleFunc("POST /api/models/custom", server.handleAddCustomModel)
 	mux.HandleFunc("PATCH /api/models/custom/{id}", server.handlePatchCustomModel)
 	mux.HandleFunc("DELETE /api/models/custom/{id}", server.handleDeleteCustomModel)
@@ -1924,6 +1928,9 @@ type settingsView struct {
 	// send_failed alert silences the failures it covered, 0 for until each
 	// is resolved, the default included (#1588).
 	HealthSendAckMinutes int `json:"health_send_ack_minutes"`
+	// ModelListReadDaily is whether the hub reads each Claude login's
+	// model list, daily and on request, and offers it (ADR-0076).
+	ModelListReadDaily bool `json:"model_list_read_daily"`
 	// BareAllowed is how the control room knows whether to offer an
 	// uncontained loop at all (#255): the choice is the operator's, taken
 	// at the terminal when the hub was started, and a form that offered it
@@ -1948,9 +1955,16 @@ func (server *Server) settingsView(ctx context.Context) (settingsView, error) {
 	if err != nil {
 		return settingsView{}, err
 	}
+	listsOn := false
+	if server.ModelLists != nil {
+		if listsOn, err = server.ModelLists.On(ctx); err != nil {
+			return settingsView{}, err
+		}
+	}
 	arm, force := loop.RotationThresholds(ctx, server.Store.Settings(), server.Log)
 	fiveHour, sevenDay := loop.PlanCapThresholds(ctx, server.Store.Settings(), server.Log)
 	return settingsView{
+		ModelListReadDaily:     listsOn,
 		ClaudeTokenSet:         signedIn || token != "",
 		ContextArmPercent:      arm,
 		ContextForcePercent:    force,
@@ -1999,6 +2013,9 @@ type putSettingsReq struct {
 	// nil leaves the send_failed acknowledgement's silence unchanged
 	// (minutes 0-1440, 0 for until resolved).
 	HealthSendAckMinutes *int `json:"health_send_ack_minutes"`
+	// nil leaves the model lists as they are; false turns them off, so
+	// the hub reads and offers none (ADR-0076).
+	ModelListReadDaily *bool `json:"model_list_read_daily"`
 }
 
 func (server *Server) handlePutSettings(w http.ResponseWriter, r *http.Request) {
@@ -2133,6 +2150,12 @@ func (server *Server) handlePutSettings(w http.ResponseWriter, r *http.Request) 
 	}
 	if req.HealthSendAckMinutes != nil {
 		if err := server.Store.Settings().Set(r.Context(), store.SettingHealthSendAckMinutes, strconv.Itoa(*req.HealthSendAckMinutes)); err != nil {
+			server.jsonErr(w, 500, "%v", err)
+			return
+		}
+	}
+	if req.ModelListReadDaily != nil && server.ModelLists != nil {
+		if err := server.ModelLists.SetOn(r.Context(), *req.ModelListReadDaily); err != nil {
 			server.jsonErr(w, 500, "%v", err)
 			return
 		}
