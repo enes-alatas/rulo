@@ -16,11 +16,13 @@ var contextLimits = map[string]int{
 	"claude-fable-5-1":  1_000_000,
 	"claude-fable-5":    1_000_000,
 	"claude-mythos-5":   1_000_000,
+	"claude-opus-5-6":   1_000_000,
 	"claude-opus-5-5":   1_000_000,
 	"claude-opus-5":     1_000_000,
 	"claude-opus-4-8":   1_000_000,
 	"claude-opus-4-7":   1_000_000,
 	"claude-opus-4-6":   1_000_000,
+	"claude-sonnet-5-6": 1_000_000,
 	"claude-sonnet-5-5": 1_000_000,
 	"claude-sonnet-5":   1_000_000,
 	"claude-sonnet-4-6": 1_000_000,
@@ -35,8 +37,8 @@ var contextLimits = map[string]int{
 // under-report a nearly full context as barely used.
 var aliasLimits = map[string]int{
 	// "fable" resolves to claude-fable-5-2 on 2.1.322, 2.1.327, 2.1.332,
-	// 2.1.340, 2.1.345 and 2.1.352, and answers its window, the operator's
-	// figure (#1591).
+	// 2.1.340, 2.1.345, 2.1.352 and 2.1.355, and answers its window, the
+	// operator's figure (#1591).
 	"fable":  1_000_000,
 	"opus":   1_000_000,
 	"sonnet": 1_000_000,
