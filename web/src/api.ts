@@ -2068,6 +2068,14 @@ export const api = {
   removeChannelLoop: (channel: string, loop: string) =>
     req<void>(`/api/channels/${channel}/loops/${loop}`, { method: 'DELETE' }),
   models: () => req<ModelList>('/api/models'),
+  // Read a login's model list from Anthropic now (#2005); none for the
+  // default. Answers 200 with the whole list, as the hub now has it, even
+  // when the read failed: the login's error says why.
+  readModels: (claudeLogin?: string) =>
+    req<ModelList>('/api/models/read', {
+      method: 'POST',
+      body: claudeLogin === undefined ? undefined : JSON.stringify({ claude_login: claudeLogin }),
+    }),
   addCustomModel: (body: { model: string; label: string }) =>
     req<CustomModel>('/api/models/custom', { method: 'POST', body: JSON.stringify(body) }),
   relabelCustomModel: (id: string, label: string) =>
