@@ -35,8 +35,8 @@ var contextLimits = map[string]int{
 // under-report a nearly full context as barely used.
 var aliasLimits = map[string]int{
 	// "fable" resolves to claude-fable-5-2 on 2.1.322, 2.1.327, 2.1.332,
-	// 2.1.340 and 2.1.345, and answers its window, the operator's figure
-	// (#1591).
+	// 2.1.340, 2.1.345 and 2.1.352, and answers its window, the operator's
+	// figure (#1591).
 	"fable":  1_000_000,
 	"opus":   1_000_000,
 	"sonnet": 1_000_000,

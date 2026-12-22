@@ -111,7 +111,7 @@ const AddRepoTool = remoteServer + "add_repo"
 
 // deniedTools is the claude-code-remote tools a cloud loop's session is
 // denied: every one runs M and M2 saw, and every one CLIs 2.1.330,
-// 2.1.340 and 2.1.345 list, but add_repo, register_repo_root and
+// 2.1.340, 2.1.345 and 2.1.352 list, but add_repo, register_repo_root and
 // list_repos, which attaching the loop's repos needs. They create
 // routines, sessions and environments that outlive a kill, read every
 // session on the account, and ask for credentials and folders (ADR-0061).
@@ -130,6 +130,8 @@ func deniedTools() []string {
 		"update_environment", "watch_url",
 		// listed by CLI 2.1.340 (#1878)
 		"resolve_project_session",
+		// listed by CLI 2.1.352 (#1996)
+		"offer_new_repository",
 	} {
 		denied = append(denied, remoteServer+tool)
 	}
