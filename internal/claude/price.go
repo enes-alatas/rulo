@@ -54,10 +54,7 @@ var dateSuffix = regexp.MustCompile(`-\d{8}$`)
 // The usage must be one call's: summed over a turn's calls, it no longer
 // says how long each prompt was, and a turn may change model.
 func EstimateCost(model string, usage Usage) (float64, bool) {
-	price, ok := Prices[model]
-	if !ok {
-		price, ok = Prices[dateSuffix.ReplaceAllString(model, "")]
-	}
+	price, ok := priceOf(model)
 	if !ok {
 		return 0, false
 	}
@@ -77,4 +74,21 @@ func EstimateCost(model string, usage Usage) (float64, bool) {
 		perToken(usage.CacheReadTokens, price.CacheRead) +
 		perToken(usage.CacheCreationTokens-hourWrites, price.Input*1.25) +
 		perToken(hourWrites, price.Input*2), true
+}
+
+// Priced reports whether Prices has model, so a turn on it is priced
+// rather than unknown.
+func Priced(model string) bool {
+	_, ok := priceOf(model)
+	return ok
+}
+
+// priceOf is model's row of Prices, found under its id or with a
+// snapshot date taken off it.
+func priceOf(model string) (Price, bool) {
+	price, ok := Prices[model]
+	if !ok {
+		price, ok = Prices[dateSuffix.ReplaceAllString(model, "")]
+	}
+	return price, ok
 }
