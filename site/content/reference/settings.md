@@ -7,7 +7,7 @@ weight: 2
 What each section of the control room's **Settings** page holds, top to bottom. Which sections you see depends on your role:
 
 - **Every user:** Account, Claude logins and Build.
-- **Admins also:** Access, Custom models, Plan guardrails, Health check, Context rotation, Egress, Cloud and Management tokens.
+- **Admins also:** Access, Models from Anthropic, Custom models, Plan guardrails, Health check, Context rotation, Egress, Cloud and Management tokens.
 - **Owners:** Access as part of **Users and access**.
 
 Changes apply at once unless a section says otherwise; nothing here needs a restart.
@@ -47,6 +47,16 @@ Which login a loop runs on:
 - **A bare loop:** this machine's own Claude login.
 
 Any user can add a login of their own. Its owner or an admin can act on it, and only an admin runs its check. [Claude logins](../../guides/claude-logins/) covers signing in and renewing.
+
+## Models from Anthropic
+
+The models each Claude login can run, as Anthropic lists them. They are offered in every model dropdown after the model families, grouped by line, so a newly released model is there without a Rulo release.
+
+- **When the hub reads them:** once a day, and at once when you press **Read now** on a login's row. Each read uses that login's own token: its sign-in, or for the default, the stored setup-token until it is signed in. Nothing else is sent.
+- **A bare loop:** runs on this machine's own Claude login, which the hub never reads. Its dropdown offers the families and custom models only.
+- **Each row:** a login, how many models it lists and how long ago it was read. If the last read failed, the row says why (signed out, refused, or Anthropic unreachable) and keeps the list from the last good read.
+- **Price:** a listed model this release has no price for shows its cost as unknown, in its dropdown entry and on its turns, until a release prices it.
+- **Read each Claude login's model list:** on by default. Off, the hub reads no list, **Read now** is gone, and the dropdowns offer the families and custom models only. Turned back on, the lists read before come back with their read times.
 
 ## Custom models
 
