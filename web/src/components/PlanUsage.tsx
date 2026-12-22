@@ -20,6 +20,7 @@ import {
   usedText,
   fullTitle,
 } from '../planCap'
+import { RefreshIcon } from './Icons'
 import { LoginRings } from './LoginRings'
 import { useMay } from './Session'
 
@@ -127,6 +128,14 @@ export function PlanUsageStrip({ spentToday, costDayTitle }: { spentToday: numbe
               <>
                 <PlanWindowStat name="5-hour" window={usage.five_hour} now={now} />
                 <PlanWindowStat name="7-day" window={usage.seven_day} now={now} />
+                {/* While the fleet runs too (#1998): an early reset leaves
+                    the old reading whether or not it capped anything. A
+                    capped fleet has the control in its banner below. */}
+                {!usage.cap && hasReading(usage) && (
+                  <span className="plan-clear">
+                    <ClearReadingButton icon />
+                  </span>
+                )}
               </>
             )
           )}
@@ -337,23 +346,37 @@ function CapAgainButton({ login }: { login?: string }) {
 // plan's limit was reset before its window ended, the stored reading still
 // says the old usage and its cap holds. The hub forgets it on the
 // operator's word (#1870), the login reads unknown until its next reading,
-// and a cap it held lifts with it.
-export function ClearReadingButton({ login }: { login?: string }) {
+// and a cap it held lifts with it. On a one-login Fleet's strip it is a
+// refresh icon (#1998, Enes's pick), its words on hover.
+export function ClearReadingButton({ login, icon }: { login?: string; icon?: boolean }) {
   const clear = useClearReading()
   if (!useMay()('manage')) return null
+  const button = icon ? (
+    <button
+      className="panel-action"
+      aria-label="Reading is out of date: forget the plan usage reading"
+      title="Reading is out of date? When the plan's limit was reset early, forget this reading: the next one replaces it"
+      onClick={() => clear.mutate(login)}
+      disabled={clear.isPending}
+    >
+      <RefreshIcon />
+    </button>
+  ) : (
+    <button
+      className="btn"
+      aria-label={
+        login === undefined ? undefined : `Reading is out of date: forget ${login}'s plan usage reading`
+      }
+      title="When the plan's limit was reset early: the next reading replaces this one"
+      onClick={() => clear.mutate(login)}
+      disabled={clear.isPending}
+    >
+      {clear.isPending ? 'Clearing…' : 'Reading is out of date'}
+    </button>
+  )
   return (
     <span>
-      <button
-        className="btn"
-        aria-label={
-          login === undefined ? undefined : `Reading is out of date: forget ${login}'s plan usage reading`
-        }
-        title="When the plan's limit was reset early: the next reading replaces this one"
-        onClick={() => clear.mutate(login)}
-        disabled={clear.isPending}
-      >
-        {clear.isPending ? 'Clearing…' : 'Reading is out of date'}
-      </button>
+      {button}
       {clear.error && (
         <span className="form-error" role="alert">
           {' '}

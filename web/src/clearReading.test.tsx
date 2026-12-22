@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { api, type LoginPlanUsage, type PlanUsages, type Role } from './api'
-import { CapBanners } from './components/PlanUsage'
+import { CapBanners, PlanUsageStrip } from './components/PlanUsage'
 import { RingDetails } from './components/LoginRings'
 
 // Reading is out of date (#1871): beside a login's reading, for those who
@@ -28,8 +28,9 @@ const cleared = {
   unknown: 'the reading was marked out of date; the next one replaces it',
 }
 
-function render(role: Role, node: React.ReactNode) {
+function render(role: Role, node: React.ReactNode, usages?: PlanUsages) {
   const client = new QueryClient()
+  if (usages) client.setQueryData(['plan-usage'], usages)
   client.setQueryData(['session'], { name: 'robin', role, must_change_password: false, via: 'password' })
   client.setQueryData(['loops'], [])
   return renderToStaticMarkup(
@@ -77,6 +78,28 @@ describe('Reading is out of date on the Settings lines', () => {
     expect(html).not.toContain('Fleet capped.')
     expect(html).not.toContain('Resume now')
     expect(offered(html)).toBe(0)
+  })
+})
+
+// A one-login Fleet's strip (#1998): an early reset leaves the old reading
+// whether or not it capped the fleet, so the control is there while it runs.
+describe("Reading is out of date on a one-login Fleet's strip", () => {
+  const strip = (role: Role, usages: PlanUsages) => render(role, <PlanUsageStrip spentToday={0} />, usages)
+  const icon = (html: string) =>
+    html.match(/aria-label="Reading is out of date: forget the plan usage reading"/g)?.length ?? 0
+  it('is a refresh icon after the windows while the fleet runs', () => {
+    const html = strip('admin', { logins: [login('default')] })
+    expect(html).toMatch(/7-day.*<span class="plan-clear"><span><button class="panel-action"/)
+    expect(icon(html)).toBe(1)
+  })
+  it('leaves it to the cap banner when the fleet is capped', () => {
+    const html = strip('admin', { logins: [login('default', capped)] })
+    expect(html).not.toContain('plan-clear')
+    expect(icon(html)).toBe(0)
+  })
+  it('is not offered once the reading is unknown, nor to a member', () => {
+    expect(icon(strip('admin', { logins: [login('default', cleared)] }))).toBe(0)
+    expect(icon(strip('member', { logins: [login('default')] }))).toBe(0)
   })
 })
 
