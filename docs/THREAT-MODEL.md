@@ -524,7 +524,12 @@ ADR-0043), a contained loop's model requests under `/claude`
   loop reaches no cloud loop through it. No Claude credential is in a
   workstation's environment, its config or its volume. The loop's claude
   is told to make no call past the proxy, so it sends the hub token
-  nowhere else (ADR-0058).
+  nowhere else (ADR-0058). A request the proxy refuses is logged as a
+  Warn naming the loop, and the method and the path the loop chose,
+  quoted and cut to 16 and 200 bytes, never its query, headers or body:
+  once for each method and path, at most 16 a loop until the hub
+  restarts, so a loop that probes grows neither the log nor the hub's
+  memory (#1997).
 - **The GitHub token route keeps the app's key in the hub.** It serves
   a loop an installation token for the github-app it holds, read on every
   request, so a detach or a revoke refuses the next fetch. The hub signs
