@@ -96,7 +96,16 @@ func TestTheClaudeProxyForwardsModelRequestsOnTheHubsToken(t *testing.T) {
 		{"GET", "/claude/v1/messages", token, http.StatusNotFound},
 		{"POST", "/claude/v1/sessions", token, http.StatusNotFound},
 		{"GET", "/claude/v1/environment_providers", token, http.StatusNotFound},
+		// the hub's mux redirects an unclean path to its clean one, which
+		// the client follows as POST /v1/sessions: the proxy refuses that,
+		// and logs nothing new, having logged it a row above
 		{"POST", "/claude/v1/messages/../sessions", token, http.StatusNotFound},
+		// the Batches API, which a prefix rule for the CLI's paths under
+		// /v1/messages/ would open (#1997)
+		{"POST", "/claude/v1/messages/batches", token, http.StatusNotFound},
+		{"GET", "/claude/v1/messages/batches", token, http.StatusNotFound},
+		// a repeat, which the proxy refuses and does not log again
+		{"POST", "/claude/v1/sessions", token, http.StatusNotFound},
 	} {
 		if got := postModel(t, s, refused.method, refused.path, refused.token); got != refused.want {
 			t.Errorf("%s %s with token %q answered %d, want %d", refused.method, refused.path, refused.token, got, refused.want)
@@ -107,6 +116,23 @@ func TestTheClaudeProxyForwardsModelRequestsOnTheHubsToken(t *testing.T) {
 	fake.Mu.Unlock()
 	if reached != 1 {
 		t.Errorf("a refused request reached the stand-in: %d model requests", reached)
+	}
+	// a refusal is logged, method and path, once a path: the first is the
+	// measurement of a path a new CLI sends (#1997)
+	const refusedLog = "Claude proxy: refused a request it does not forward"
+	for _, want := range []string{"method=POST path=/v1/messages/batches", "method=GET path=/v1/messages/batches"} {
+		if !s.logged(want) {
+			t.Errorf("the hub's log lacks the refusal %q", want)
+		}
+	}
+	if got := strings.Count(s.log(), "loop=aster method=POST path=/v1/sessions"); got != 1 {
+		t.Errorf("a path refused twice was logged %d times, want once:\n%s", got, s.log())
+	}
+	// GET /v1/messages, POST /v1/sessions, GET /v1/environment_providers,
+	// and POST and GET /v1/messages/batches; the bad tokens' rows are
+	// refused before the proxy knows a loop, and log nothing
+	if got := strings.Count(s.log(), refusedLog); got != 5 {
+		t.Errorf("logged %d refusals, want one for each of the 5 methods and paths the proxy refused with a loop's token", got)
 	}
 }
 

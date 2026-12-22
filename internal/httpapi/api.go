@@ -206,6 +206,9 @@ type Server struct {
 	// it: each compares the login it read with the one it wrote to say
 	// which loops to refresh, and the login locks it takes may differ.
 	teamEditMu sync.Mutex
+	// claudeProxyRefusals are the requests the Claude proxy has refused
+	// and logged, so each is logged once (#1997).
+	claudeProxyRefusals proxyRefusals
 	// cloudChecks are the address-check values issued and not yet seen
 	// back on the cloud listener (ADR-0056).
 	cloudChecks cloudChecks

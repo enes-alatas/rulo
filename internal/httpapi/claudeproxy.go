@@ -7,6 +7,8 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"strings"
+	"sync"
+	"unicode/utf8"
 
 	"github.com/enes-alatas/rulo/internal/loop"
 )
@@ -18,6 +20,62 @@ import (
 // first, is refused (ADR-0058).
 func claudeProxyForwards(method, path string) bool {
 	return method == http.MethodPost && (path == "/v1/messages" || path == "/v1/messages/count_tokens")
+}
+
+// maxRefusalsLogged is how many refused requests the Claude proxy logs for
+// one loop. The first ones are what a new CLI's model requests look like;
+// past them a loop only repeats itself, or probes, and its log would
+// grow with it.
+const maxRefusalsLogged = 16
+
+// maxLoggedPath and maxLoggedMethod are how much of a refused request's
+// path and method the log keeps: both are the loop's to choose.
+const (
+	maxLoggedPath   = 200
+	maxLoggedMethod = 16
+)
+
+// proxyRefusals remembers, per loop, the refused requests the Claude proxy
+// has logged. A CLI whose model requests use a path the proxy doesn't
+// forward fails every turn on it, and the first refusal logged, method and
+// path only, is the measurement of that path (#1997).
+type proxyRefusals struct {
+	mu     sync.Mutex
+	logged map[string]map[string]bool
+}
+
+// first reports whether this refusal is one to log: a method and path the
+// loop has not been logged refused on, while it has fewer than
+// maxRefusalsLogged.
+func (refusals *proxyRefusals) first(loopID, method, path string) bool {
+	refusals.mu.Lock()
+	defer refusals.mu.Unlock()
+	if refusals.logged == nil {
+		refusals.logged = map[string]map[string]bool{}
+	}
+	seen := refusals.logged[loopID]
+	key := method + " " + path
+	if seen[key] || len(seen) >= maxRefusalsLogged {
+		return false
+	}
+	if seen == nil {
+		seen = map[string]bool{}
+		refusals.logged[loopID] = seen
+	}
+	seen[key] = true
+	return true
+}
+
+// cutForLog cuts text to at most limit bytes, on a rune's start.
+func cutForLog(text string, limit int) string {
+	if len(text) <= limit {
+		return text
+	}
+	cut := limit
+	for cut > 0 && !utf8.RuneStart(text[cut]) {
+		cut--
+	}
+	return text[:cut] + "…"
 }
 
 type claudeTokenKey struct{}
@@ -55,6 +113,11 @@ func (server *Server) ClaudeProxyHandler() http.Handler {
 		}
 		path := strings.TrimPrefix(r.URL.Path, loop.ClaudeProxyPath)
 		if !claudeProxyForwards(r.Method, path) {
+			method, logged := cutForLog(r.Method, maxLoggedMethod), cutForLog(path, maxLoggedPath)
+			if server.claudeProxyRefusals.first(caller.ID, method, logged) {
+				server.Log.Warn("Claude proxy: refused a request it does not forward",
+					"loop", caller.Name, "method", method, "path", logged)
+			}
 			writeClaudeProxyError(w, http.StatusNotFound, "not_found_error", "the Claude proxy forwards model requests only")
 			return
 		}
