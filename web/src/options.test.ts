@@ -160,7 +160,7 @@ describe("modelOptions with a login's models (#2006)", () => {
     custom: [{ id: 'cm_1', model: 'claude-opus-4-1', label: '', resolved: '', ...resolution, source: '' }],
     logins: [
       {
-        name: '',
+        name: 'default',
         read_at: 1,
         error: '',
         models: [
@@ -181,8 +181,9 @@ describe("modelOptions with a login's models (#2006)", () => {
       { value: 'claude-opus-4-1', label: 'claude-opus-4-1', group: 'Custom models' },
     ])
   })
-  it('takes "default" for the default login, which the list names ""', () => {
-    expect(modelOptions(list, 'default')).toEqual(modelOptions(list))
+  it('takes a loop\'s "" for the default login, which the list names "default"', () => {
+    expect(modelOptions(list, '')).toEqual(modelOptions(list, 'default'))
+    expect(modelOptions(list, '').some((o) => o.value === 'claude-sonnet-5-5')).toBe(true)
   })
   it("offers the loop's own login's models, and none for a login the hub has not read", () => {
     expect(modelOptions(list, 'ada').filter((o) => o.group && o.group !== 'Custom models')).toEqual([

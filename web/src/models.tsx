@@ -8,6 +8,7 @@ import { modelOptions, type ModelOption } from './options'
 // The stream's models frame keeps it fresh as resolutions land (#332).
 // login is the Claude login the loop runs on, whose models it offers
 // (#2006): "" or "default" for the default, null for none (a bare loop).
+// The list itself names the default "default".
 export function useModelOptions(login?: string | null): ModelOption[] {
   const { data } = useQuery({ queryKey: ['models'], queryFn: api.models })
   return modelOptions(data, login)

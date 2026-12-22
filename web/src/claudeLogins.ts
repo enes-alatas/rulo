@@ -160,8 +160,8 @@ export function loopLogin(
   return loop.effective_claude_login || loop.claude_login || 'default'
 }
 
-// The login whose models a loop's model dropdown offers (#2006), as the
-// model list names it ("" the default): the one the loop runs on, its own
+// The login whose models a loop's model dropdown offers (#2006), as
+// claude_login names it ("" the default): the one the loop runs on, its own
 // or its team's (ADR-0066). null for a bare loop: it runs on this machine's
 // own login (ADR-0060), which the hub never reads, so it is offered the
 // families and the custom list alone.

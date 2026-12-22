@@ -717,7 +717,7 @@ const READ_ERRORS: Record<Exclude<ModelReadError, ''>, string> = {
 function ListedModelsRow({ entry, now }: { entry: LoginModels; now: number }) {
   const qc = useQueryClient()
   const read = useMutation({
-    mutationFn: () => api.readModels(entry.name || undefined),
+    mutationFn: () => api.readModels(entry.name === 'default' ? undefined : entry.name),
     onSuccess: (list) => qc.setQueryData(['models'], list),
   })
   const count = `${entry.models.length} model${entry.models.length === 1 ? '' : 's'}`
@@ -725,12 +725,12 @@ function ListedModelsRow({ entry, now }: { entry: LoginModels; now: number }) {
   return (
     <div className="model-row">
       <div className="model-row-head">
-        <code className="model-id">{entry.name || 'default'}</code>
+        <code className="model-id">{entry.name}</code>
         <span className="model-label">{entry.read_at ? `${count} · ${age}` : age}</span>
         <span className="model-row-actions">
           <button
             className="btn sm"
-            aria-label={`Read now: ${entry.name || 'default'}'s models from Anthropic`}
+            aria-label={`Read now: ${entry.name}'s models from Anthropic`}
             onClick={() => read.mutate()}
             disabled={read.isPending}
           >

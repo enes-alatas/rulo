@@ -42,8 +42,9 @@ const FALLBACK_FAMILIES = ['fable', 'opus', 'sonnet', 'haiku']
 // `label · id`, or its id alone, and is not listed again from the login.
 // login null lists no login's models, as for a bare loop.
 export function modelOptions(list?: ModelList, login: string | null = ''): ModelOption[] {
-  // the list names the default "" (ADR-0060); a form may say "default"
-  const name = login === 'default' ? '' : login
+  // The list names the default "default", as /api/plan-usage does (#2005);
+  // a loop's claude_login names it "" (ADR-0060).
+  const name = login === null ? null : login || 'default'
   const families = list?.aliases ?? FALLBACK_FAMILIES.map((model) => ({ model, resolved: '' }))
   const custom = list?.custom ?? []
   const listed = (list?.logins?.find((entry) => entry.name === name)?.models ?? []).filter(

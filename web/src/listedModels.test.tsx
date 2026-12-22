@@ -11,7 +11,7 @@ import { ListedModels } from './pages/Settings'
 
 const now = Date.now()
 const entry = (over: Partial<LoginModels> = {}): LoginModels => ({
-  name: '',
+  name: 'default',
   read_at: now - 3 * 3600_000,
   error: '',
   models: [
