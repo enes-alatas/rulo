@@ -670,8 +670,9 @@ export interface LoginModel {
 // 401/403), unreachable (the network or a 5xx); "" when it didn't fail.
 export type ModelReadError = '' | 'signed_out' | 'refused' | 'unreachable'
 
-// One login's model list as the hub last read it (#2005). name is "" for
-// the default, as claude_login is (ADR-0060). read_at is the last good
+// One login's model list as the hub last read it (#2005). name is
+// "default" for the default, as /api/plan-usage names it, though a loop's
+// claude_login names it "" (ADR-0060). read_at is the last good
 // read, 0 if never; models stays from the last good read after a failed
 // one. In Anthropic's order, retired models left out.
 export interface LoginModels {
