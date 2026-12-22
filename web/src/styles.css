@@ -1272,6 +1272,15 @@ textarea {
     content: none;
   }
 }
+/* Reading is out of date on a running fleet's strip (#1998): a refresh
+   icon tucked after the windows it corrects, so it does not outweigh them. */
+.plan-clear {
+  align-self: center;
+  margin-left: -18px;
+}
+.plan-clear .panel-action {
+  margin: -6px 0;
+}
 .plan-spend {
   margin-left: auto;
   white-space: nowrap;
