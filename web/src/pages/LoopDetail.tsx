@@ -51,7 +51,8 @@ import { loopSurface, SLACK_POLLS_HINT, SLACK_REACTIONS_HINT, slackReadiness } f
 import { candidateChoices, ownerHandles, ownerWarning, unreachableOwnerReadiness } from '../owner'
 import { missionDraft, missionSaveResult, missionSaveWarning } from '../mission'
 import { EFFORT_OPTIONS, PACING_OPTIONS, SUBAGENT_LABELS, noSubagentsHint } from '../options'
-import { useModelOptions } from '../models'
+import { ModelChoices, useModelOptions } from '../models'
+import { modelListLogin } from '../claudeLogins'
 import { useStream } from '../stream'
 import { claudeLoginDown, hubUnreachable, workstationCondition } from '../workstation'
 import { toEntries, extractDelta } from '../timeline'
@@ -147,7 +148,7 @@ function ModelPanel({ loop, context }: { loop: LoopView; context: ReactNode }) {
 // The same two choices as words, for a session that may not change them
 // (#679).
 function ModelFacts({ loop, context }: { loop: LoopView; context: ReactNode }) {
-  const modelOptions = useModelOptions()
+  const modelOptions = useModelOptions(modelListLogin(loop))
   const label = (options: { value: string; label: string }[], value: string) =>
     options.find((o) => o.value === value)?.label ?? value
   return (
@@ -178,7 +179,7 @@ function ModelFacts({ loop, context }: { loop: LoopView; context: ReactNode }) {
 
 function ModelEditor({ loop, context }: { loop: LoopView; context: ReactNode }) {
   const qc = useQueryClient()
-  const modelOptions = useModelOptions()
+  const modelOptions = useModelOptions(modelListLogin(loop))
   // Null while the select shows a model; a string while the operator types a
   // one-off id under Custom…, the same entry New loop has (#332).
   const [custom, setCustom] = useState<string | null>(null)
@@ -234,11 +235,7 @@ function ModelEditor({ loop, context }: { loop: LoopView; context: ReactNode }) 
         value={custom === null ? loop.model : '__custom__'}
         onChange={(e) => chooseModel(e.target.value)}
       >
-        {modelOptions.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
+        <ModelChoices options={modelOptions} />
         {!knownModel && <option value={loop.model}>{loop.model}</option>}
         <option value="__custom__">Custom…</option>
       </select>

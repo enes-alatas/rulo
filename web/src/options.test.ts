@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ModelList } from './api'
+import { keptModel } from './models'
 import {
   customModelNote,
   EFFORT_OPTIONS,
@@ -141,9 +142,68 @@ describe('modelOptions', () => {
       ],
     }
     expect(modelOptions(list).slice(2)).toEqual([
-      { value: 'claude-opus-4-1', label: 'Opus 4.1 (pinned) · claude-opus-4-1' },
-      { value: 'claude-sonnet-4-5', label: 'claude-sonnet-4-5' },
+      { value: 'claude-opus-4-1', label: 'Opus 4.1 (pinned) · claude-opus-4-1', group: 'Custom models' },
+      { value: 'claude-sonnet-4-5', label: 'claude-sonnet-4-5', group: 'Custom models' },
     ])
+  })
+})
+
+describe("modelOptions with a login's models (#2006)", () => {
+  const listed = (id: string, display_name: string, priced = true) => ({
+    id,
+    display_name,
+    context_window: 1000000,
+    priced,
+  })
+  const list: ModelList = {
+    aliases: [{ model: 'opus', resolved: 'claude-opus-5-5', ...resolution }],
+    custom: [{ id: 'cm_1', model: 'claude-opus-4-1', label: '', resolved: '', ...resolution, source: '' }],
+    logins: [
+      {
+        name: '',
+        read_at: 1,
+        error: '',
+        models: [
+          listed('claude-sonnet-5-5', 'Claude Sonnet 5.5'),
+          listed('claude-opus-5-6', 'Claude Opus 5.6', false),
+          listed('claude-opus-4-1', 'Claude Opus 4.1'),
+          listed('claude-lyric-1', ''),
+        ],
+      },
+      { name: 'ada', read_at: 1, error: '', models: [listed('claude-haiku-5-5', 'Claude Haiku 5.5')] },
+    ],
+  }
+  it('groups them by line after the families, in the families order, and says an unpriced one', () => {
+    expect(modelOptions(list).slice(2)).toEqual([
+      { value: 'claude-opus-5-6', label: 'Claude Opus 5.6 · claude-opus-5-6 · cost unknown', group: 'Opus' },
+      { value: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5 · claude-sonnet-5-5', group: 'Sonnet' },
+      { value: 'claude-lyric-1', label: 'claude-lyric-1', group: 'Other' },
+      { value: 'claude-opus-4-1', label: 'claude-opus-4-1', group: 'Custom models' },
+    ])
+  })
+  it('takes "default" for the default login, which the list names ""', () => {
+    expect(modelOptions(list, 'default')).toEqual(modelOptions(list))
+  })
+  it("offers the loop's own login's models, and none for a login the hub has not read", () => {
+    expect(modelOptions(list, 'ada').filter((o) => o.group && o.group !== 'Custom models')).toEqual([
+      { value: 'claude-haiku-5-5', label: 'Claude Haiku 5.5 · claude-haiku-5-5', group: 'Haiku' },
+    ])
+    expect(modelOptions(list, 'robin').map((o) => o.group)).toEqual([undefined, undefined, 'Custom models'])
+    expect(modelOptions(list, null).map((o) => o.group)).toEqual([undefined, undefined, 'Custom models'])
+  })
+})
+
+describe('keptModel', () => {
+  const options = [
+    { value: '', label: 'Default (claude config)' },
+    { value: 'claude-opus-5-6', label: 'Claude Opus 5.6 · claude-opus-5-6', group: 'Opus' },
+  ]
+  it('keeps a choice the options still offer, and Custom…', () => {
+    expect(keptModel('claude-opus-5-6', options)).toBe('claude-opus-5-6')
+    expect(keptModel('__custom__', options)).toBe('__custom__')
+  })
+  it("drops a listed model the login picked since doesn't list, as the select shows it", () => {
+    expect(keptModel('claude-sonnet-5-5', options)).toBe('')
   })
 })
 

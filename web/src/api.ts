@@ -654,11 +654,40 @@ export interface CustomModel extends ModelResolution {
   label: string
 }
 
+// A model a Claude login can run, from Anthropic's model list (#2005):
+// display_name is Anthropic's, context_window its max input tokens, and
+// priced whether this release's price table has the id, since a model it
+// lacks has its cost unknown.
+export interface LoginModel {
+  id: string
+  display_name: string
+  context_window: number
+  priced: boolean
+}
+
+// Why a login's last model-list read failed (#2005), as a fixed code so no
+// upstream text reaches the room: signed_out, refused (Anthropic answered
+// 401/403), unreachable (the network or a 5xx); "" when it didn't fail.
+export type ModelReadError = '' | 'signed_out' | 'refused' | 'unreachable'
+
+// One login's model list as the hub last read it (#2005). name is "" for
+// the default, as claude_login is (ADR-0060). read_at is the last good
+// read, 0 if never; models stays from the last good read after a failed
+// one. In Anthropic's order, retired models left out.
+export interface LoginModels {
+  name: string
+  read_at: number
+  error: ModelReadError
+  models: LoginModel[]
+}
+
 // Everything a model dropdown needs. aliases is the families the hub
-// offers, in the order it offers them; custom is ordered as added.
+// offers, in the order it offers them; custom is ordered as added; logins
+// the models each Claude login can run, absent on a hub before #2005.
 export interface ModelList {
   aliases: ModelResolution[]
   custom: CustomModel[]
+  logins?: LoginModels[]
 }
 
 // Settings → Cloud (ADR-0056, #864): the hub's setup for cloud loops, as

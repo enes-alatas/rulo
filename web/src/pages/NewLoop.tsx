@@ -12,7 +12,7 @@ import {
   workspaceFieldNote,
   GITHUB_PROXY_DOCS,
 } from '../options'
-import { useModelOptions } from '../models'
+import { keptModel, ModelChoices, useModelOptions } from '../models'
 import { customModelError } from '../forms'
 import { joinsOnCreate } from '../channels'
 import { PACE_HINT, type Pace } from '../pace'
@@ -30,7 +30,13 @@ import { skillsRefused, skillsToInstall } from '../skills'
 import { TeamDraft } from '../components/TeamDraft'
 import { saveFleetLayout } from '../teams'
 import { useHostBinaryName } from '../version'
-import { LOGIN_SAY_SO, loginAccount, loopLoginOptions, noLoginChoice } from '../claudeLogins'
+import {
+  LOGIN_SAY_SO,
+  loginAccount,
+  loopLoginOptions,
+  newLoopModelListLogin,
+  noLoginChoice,
+} from '../claudeLogins'
 
 export default function NewLoop() {
   const nav = useNavigate()
@@ -83,7 +89,6 @@ export function NewLoopForm({
   const [mission, setMission] = useState('')
   const [model, setModel] = useState('')
   const [customModel, setCustomModel] = useState('')
-  const modelOptions = useModelOptions()
   const [effort, setEffort] = useState('')
   const [pacing, setPacing] = useState<'fixed' | 'self'>('fixed')
   const [subagents, setSubagents] = useState<Subagents>('allowed')
@@ -136,6 +141,11 @@ export function NewLoopForm({
   const hubKnown = settings !== undefined
   const bareAllowed = settings?.bare_allowed === true
   const chosenRuntime = runtime || (settings?.default_runtime ?? '')
+  // The models the loop's login can run (#2006). A listed model the login
+  // picked since doesn't list is not kept: the select would show the
+  // default while the create sent the old id.
+  const modelOptions = useModelOptions(newLoopModelListLogin(chosenRuntime, inTeam, login))
+  const shownModel = keptModel(model, modelOptions)
   const hostBin = useHostBinaryName()
   const note = runtimeFieldNote(settings, settingsFailed, chosenRuntime, hostBin)
   const runtimeChoices = RUNTIME_OPTIONS.filter((o) => o.value !== 'bare' || bareAllowed)
@@ -219,10 +229,10 @@ export function NewLoopForm({
   }
 
   const create = async () => {
-    const chosenModel = model === '__custom__' ? customModel.trim() : model
+    const chosenModel = shownModel === '__custom__' ? customModel.trim() : shownModel
     // Loop create refuses the same ids (#341); checked here too so the
     // sentence lands beside the field rather than after the request.
-    const invalid = model === '__custom__' ? customModelError(chosenModel) : ''
+    const invalid = shownModel === '__custom__' ? customModelError(chosenModel) : ''
     if (invalid) {
       setError(invalid)
       return
@@ -333,15 +343,11 @@ export function NewLoopForm({
       <div className="field-row">
         <div className="field">
           <label htmlFor="nl-model">Model</label>
-          <select id="nl-model" value={model} onChange={(e) => setModel(e.target.value)}>
-            {modelOptions.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
+          <select id="nl-model" value={shownModel} onChange={(e) => setModel(e.target.value)}>
+            <ModelChoices options={modelOptions} />
             <option value="__custom__">Custom…</option>
           </select>
-          {model === '__custom__' && (
+          {shownModel === '__custom__' && (
             <input
               style={{ marginTop: 6 }}
               placeholder="full model id, e.g. claude-opus-5-5"
