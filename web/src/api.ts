@@ -689,6 +689,9 @@ export interface ModelList {
   aliases: ModelResolution[]
   custom: CustomModel[]
   logins?: LoginModels[]
+  // Whether the model lists are on (ADR-0076); off, logins is empty and a
+  // read answers 409 model_lists_off. Absent on a hub before #2005.
+  read_daily?: boolean
 }
 
 // Settings → Cloud (ADR-0056, #864): the hub's setup for cloud loops, as
@@ -1113,6 +1116,9 @@ export interface Settings {
   // it covered (#1588), 0 to 1440; 60 by default. Unlike the others, 0 is
   // not off: it holds until each is delivered, resent or dismissed.
   health_send_ack_minutes: number
+  // Whether the hub reads each Claude login's model list, once a day and on
+  // request, and offers it in the dropdowns (ADR-0076, #2011). On by default.
+  model_list_read_daily: boolean
 }
 
 // The session's user (#582, #675). A session made with the operator token
@@ -1928,6 +1934,10 @@ export const api = {
       method: 'POST',
       body: login === undefined ? undefined : JSON.stringify({ claude_login: login }),
     }),
+  // Turns the model lists on or off (ADR-0076, #2011). Answers with the
+  // settings; the model list changes with it, so read that again.
+  setModelListReadDaily: (on: boolean) =>
+    req<Settings>('/api/settings', { method: 'PUT', body: JSON.stringify({ model_list_read_daily: on }) }),
   // Both thresholds go in one write, as the rotation pair does; 0 is off.
   setPlanCaps: (fiveHour: number, sevenDay: number) =>
     req<Settings>('/api/settings', {

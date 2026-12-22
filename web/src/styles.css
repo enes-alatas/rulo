@@ -3720,6 +3720,14 @@ textarea {
   color: var(--text-muted);
   margin-top: 4px;
 }
+/* The model lists' switch over the logins it reads, or the line that says
+   they are off (#2011). */
+.switch-row + .model-list {
+  margin-top: 14px;
+}
+.model-note.model-lists-off {
+  margin: 10px 0 16px;
+}
 /* Settings' management tokens (#1403): a row each, the name with Revoke at the
    right edge, and who made it and when on a line of its own beneath, so a
    date never breaks across two lines beside the name. */
