@@ -1,8 +1,16 @@
 import { useState, type CSSProperties } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, ApiError, type CustomModel, type Settings as SettingsView } from '../api'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  api,
+  ApiError,
+  type CustomModel,
+  type LoginModels,
+  type ModelReadError,
+  type Settings as SettingsView,
+} from '../api'
 import { customModelError, MODEL_LABEL_MAX, rotationGate } from '../forms'
 import { customModelNote } from '../options'
+import { formatAgo } from '../format'
 import { buildFacts, useVersion } from '../version'
 import { useMay, useSignOut } from '../components/Session'
 import { SignOutIcon } from '../components/Icons'
@@ -51,6 +59,7 @@ export default function Settings() {
           logins, the management MCP's address and which Rulo this is. */}
       {may('manage') && (
         <>
+          <ListedModels />
           <CustomModels />
           <PlanGuardrails settings={settings} loadError={loadError} />
           <HealthCheck settings={settings} loadError={loadError} />
@@ -670,6 +679,77 @@ function RotationThresholds({ settings, loadError }: { settings?: SettingsView; 
         </div>
       </div>
     </>
+  )
+}
+
+// The models each Claude login can run, as the hub last read them from
+// Anthropic (#2006): how many, how old the read is, why the last one
+// failed, and Read now. The dropdowns offer them after the families. Absent
+// on a hub that predates the list (#2005).
+export function ListedModels() {
+  const { data } = useQuery({ queryKey: ['models'], queryFn: api.models })
+  const now = useMinuteClock()
+  if (!data?.logins) return null
+  return (
+    <>
+      <h2 className="section-head">Models from Anthropic</h2>
+      <p className="page-lede">
+        The models each Claude login can run, read from Anthropic once a day and offered in every model
+        dropdown after the families.
+      </p>
+      <div className="model-list">
+        {data.logins.map((entry) => (
+          <ListedModelsRow key={entry.name} entry={entry} now={now} />
+        ))}
+      </div>
+    </>
+  )
+}
+
+// What each read failure code says (#2005): the hub sends a code, never
+// Anthropic's own text, and the words are the room's.
+const READ_ERRORS: Record<Exclude<ModelReadError, ''>, string> = {
+  signed_out: 'The last read failed: the login is signed out.',
+  refused: 'The last read failed: Anthropic refused the login.',
+  unreachable: 'The last read failed: Anthropic could not be reached.',
+}
+
+function ListedModelsRow({ entry, now }: { entry: LoginModels; now: number }) {
+  const qc = useQueryClient()
+  const read = useMutation({
+    mutationFn: () => api.readModels(entry.name || undefined),
+    onSuccess: (list) => qc.setQueryData(['models'], list),
+  })
+  const count = `${entry.models.length} model${entry.models.length === 1 ? '' : 's'}`
+  const age = entry.read_at ? `read ${formatAgo(entry.read_at, now)}` : 'not read yet'
+  return (
+    <div className="model-row">
+      <div className="model-row-head">
+        <code className="model-id">{entry.name || 'default'}</code>
+        <span className="model-label">{entry.read_at ? `${count} · ${age}` : age}</span>
+        <span className="model-row-actions">
+          <button
+            className="btn sm"
+            aria-label={`Read now: ${entry.name || 'default'}'s models from Anthropic`}
+            onClick={() => read.mutate()}
+            disabled={read.isPending}
+          >
+            {read.isPending ? 'Reading…' : 'Read now'}
+          </button>
+        </span>
+      </div>
+      {entry.error && (
+        <div className="model-note">
+          {READ_ERRORS[entry.error]}
+          {entry.read_at ? ' The list is from the last good read.' : ''}
+        </div>
+      )}
+      {read.error && (
+        <div className="form-error" role="alert">
+          {read.error.message}
+        </div>
+      )}
+    </div>
   )
 }
 
