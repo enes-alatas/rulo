@@ -66,6 +66,7 @@ import { channelLabel } from '../channels'
 import { privateLabel, privatePerson } from '../privates'
 import { MCPReach } from '../components/MCPReach'
 import { CloudWorkstation, SETUP_PARAM } from '../components/CloudWorkstation'
+import { LastTurnModel } from '../components/LastTurnModel'
 import { useMinuteClock } from '../components/PlanUsage'
 import { cutOffTurn, turnUntil, unnamedCloudHold, useCloudSettings } from '../cloudLoop'
 import { LeftBehind, RehomeControl } from '../components/Rehome'
@@ -158,11 +159,7 @@ function ModelFacts({ loop, context }: { loop: LoopView; context: ReactNode }) {
         <span className="k">model</span>
         <span className="v">{label(modelOptions, loop.model)}</span>
       </div>
-      {loop.resolved_model && loop.resolved_model !== loop.model && !loop.model_refusal && (
-        <div className="panel-note">
-          runs as <code>{loop.resolved_model}</code>
-        </div>
-      )}
+      <LastTurnModel loop={loop} />
       <div className="row">
         <span className="k">effort</span>
         <span className="v">{label(EFFORT_OPTIONS, loop.effort)}</span>
@@ -262,19 +259,9 @@ function ModelEditor({ loop, context }: { loop: LoopView; context: ReactNode }) 
           {error}
         </div>
       )}
-      {/* What the latest turn actually ran on: an alias or the default says
-          nothing about the version until the CLI reports one (#289). Not
-          while refused: the last turn that ran is not what the loop runs.
-          Not while a custom id is being typed either: the select reads
-          Custom…, and a note about another model would sit under it. */}
-      {loop.resolved_model &&
-        loop.resolved_model !== loop.model &&
-        !loop.model_refusal &&
-        custom === null && (
-          <div className="panel-note">
-            runs as <code>{loop.resolved_model}</code>
-          </div>
-        )}
+      {/* Not while a custom id is being typed: the select reads Custom…, and
+          a note about another model would sit under it. */}
+      {custom === null && <LastTurnModel loop={loop} />}
       <div className="row" style={{ marginTop: 8 }}>
         <label className="k" htmlFor="effort-select">
           effort
