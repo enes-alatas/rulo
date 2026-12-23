@@ -20,6 +20,14 @@ import {
   usedText,
   fullTitle,
 } from '../planCap'
+import {
+  clearReadingMutation,
+  hasReading,
+  READING_WAIT_MS,
+  replacedKey,
+  standInReading,
+  type ReplacedReading,
+} from '../replacedReading'
 import { RefreshIcon } from './Icons'
 import { LoginRings } from './LoginRings'
 import { useMay } from './Session'
@@ -39,11 +47,23 @@ export function useMinuteClock(): number {
 // percent and when it starts over. The bar and the percent take the graded
 // colour the share column does, so the two read on one scale. A window with
 // a cap threshold marks it on the bar (#651), so how close the fleet is to
-// sleeping reads off the same line.
-function PlanWindowStat({ name, window, now }: { name: string; window: PlanWindow | null; now: number }) {
+// sleeping reads off the same line. A replaced one is an old reading the
+// next is awaited for, and is dimmed (#2017).
+function PlanWindowStat({
+  name,
+  window,
+  now,
+  replaced,
+}: {
+  name: string
+  window: PlanWindow | null
+  now: number
+  replaced?: boolean
+}) {
+  const className = replaced ? 'plan-window replaced' : 'plan-window'
   if (!window) {
     return (
-      <span className="plan-window">
+      <span className={className}>
         <span>{name}</span> <span className="dim">unknown</span>
       </span>
     )
@@ -51,7 +71,7 @@ function PlanWindowStat({ name, window, now }: { name: string; window: PlanWindo
   const pct = Math.round(window.used_percent)
   const color = gradedColor(pct)
   return (
-    <span className="plan-window">
+    <span className={className}>
       <span>{name}</span>
       <span className="plan-bar" aria-hidden style={{ color }}>
         <span style={{ width: `${Math.min(pct, 100)}%` }} />
@@ -76,8 +96,10 @@ function PlanWindowStat({ name, window, now }: { name: string; window: PlanWindo
 // the bars' place (LoginRings); a hub with one keeps the bars.
 export function PlanUsageStrip({ spentToday, costDayTitle }: { spentToday: number; costDayTitle?: string }) {
   const { data: usages, error } = useQuery({ queryKey: ['plan-usage'], queryFn: api.planUsage })
-  const usage = defaultUsage(usages)
   const now = useMinuteClock()
+  const observed = defaultUsage(usages)
+  const standIn = useStandInReading(observed, now)
+  const usage = standIn ?? observed
   const unknown = error ? (error instanceof Error ? error.message : String(error)) : usage?.unknown
   const logins = error ? undefined : usageLogins(usages)
   const sleeps = useSleeps(usages)
@@ -126,14 +148,14 @@ export function PlanUsageStrip({ spentToday, costDayTitle }: { spentToday: numbe
           ) : (
             usage && (
               <>
-                <PlanWindowStat name="5-hour" window={usage.five_hour} now={now} />
-                <PlanWindowStat name="7-day" window={usage.seven_day} now={now} />
+                <PlanWindowStat name="5-hour" window={usage.five_hour} now={now} replaced={!!standIn} />
+                <PlanWindowStat name="7-day" window={usage.seven_day} now={now} replaced={!!standIn} />
                 {/* While the fleet runs too (#1998): an early reset leaves
                     the old reading whether or not it capped anything. A
                     capped fleet has the control in its banner below. */}
                 {!usage.cap && hasReading(usage) && (
                   <span className="plan-clear">
-                    <ClearReadingButton icon />
+                    <ClearReadingButton icon waiting={!!standIn} />
                   </span>
                 )}
               </>
@@ -347,17 +369,35 @@ function CapAgainButton({ login }: { login?: string }) {
 // says the old usage and its cap holds. The hub forgets it on the
 // operator's word (#1870), the login reads unknown until its next reading,
 // and a cap it held lifts with it. On a one-login Fleet's strip it is a
-// refresh icon (#1998, Enes's pick), its words on hover.
-export function ClearReadingButton({ login, icon }: { login?: string; icon?: boolean }) {
+// refresh icon (#1998, Enes's pick), its words on hover, which spins from
+// the press until the next reading is in (#2017): waiting.
+export function ClearReadingButton({
+  login,
+  icon,
+  waiting,
+}: {
+  login?: string
+  icon?: boolean
+  waiting?: boolean
+}) {
   const clear = useClearReading()
   if (!useMay()('manage')) return null
   const button = icon ? (
     <button
       className="panel-action"
-      aria-label="Reading is out of date: forget the plan usage reading"
-      title="Reading is out of date? When the plan's limit was reset early, forget this reading: the next one replaces it"
+      aria-busy={clear.isPending || waiting}
+      aria-label={
+        waiting
+          ? 'Waiting for the next plan usage reading'
+          : 'Reading is out of date: forget the plan usage reading'
+      }
+      title={
+        waiting
+          ? "Waiting for the next reading, which comes with a loop's turn. Until then these are the old figures"
+          : "Reading is out of date? When the plan's limit was reset early, forget this reading: the next one replaces it"
+      }
       onClick={() => clear.mutate(login)}
-      disabled={clear.isPending}
+      disabled={clear.isPending || waiting}
     >
       <RefreshIcon />
     </button>
@@ -387,21 +427,19 @@ export function ClearReadingButton({ login, icon }: { login?: string; icon?: boo
   )
 }
 
-// A login has a reading to call out of date: windows the hub stored, not
-// an unknown one.
-function hasReading(usage: PlanUsage | undefined): boolean {
-  return !!usage && usage.unknown === undefined && (!!usage.five_hour || !!usage.seven_day)
+function useClearReading() {
+  return useMutation(clearReadingMutation(useQueryClient()))
 }
 
-function useClearReading() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: api.clearPlanUsage,
-    onSuccess: (usages) => {
-      qc.setQueryData(['plan-usage'], usages)
-      void qc.invalidateQueries({ queryKey: ['loops'] })
-    },
+// The old reading of the default login, while the next is awaited.
+function useStandInReading(usage: LoginPlanUsage | undefined, now: number): LoginPlanUsage | undefined {
+  // nothing to fetch: useClearReading writes it
+  const { data } = useQuery<ReplacedReading>({
+    queryKey: replacedKey('default'),
+    enabled: false,
+    gcTime: READING_WAIT_MS,
   })
+  return standInReading(data, usage, now)
 }
 
 // Cap again's answer is the plan read, as Resume now's is, and the loops

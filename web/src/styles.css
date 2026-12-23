@@ -1281,6 +1281,23 @@ textarea {
 .plan-clear .panel-action {
   margin: -6px 0;
 }
+/* Pressed, the icon turns until the next reading is in, and the old figures
+   stand dimmed meanwhile (#2017). */
+.plan-window.replaced {
+  opacity: 0.55;
+}
+.plan-clear .panel-action[aria-busy='true'] {
+  opacity: 1;
+  color: var(--text);
+}
+.plan-clear .panel-action[aria-busy='true'] svg {
+  animation: wind 1.2s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .plan-clear .panel-action[aria-busy='true'] svg {
+    animation: none;
+  }
+}
 .plan-spend {
   margin-left: auto;
   white-space: nowrap;
