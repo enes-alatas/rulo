@@ -119,6 +119,13 @@ Anthropic in any run:
      if the run fails.
    - Item 6's rules hold: no credential, no API, bounded, and never per
      request.
+   - On the host, item 2's base URL alone didn't keep the run off the
+     API. On CLI 2.1.357, with an `HTTPS_PROXY` that logs and refuses
+     every host, each run also asked for `api.anthropic.com:443` before
+     its init. With `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` it asked
+     for none, and all four families resolved the same. Every auxiliary
+     run now sets it, a bare hub's included. No network wall holds this
+     run on the host, so a new CLI can bring such a call back.
 
 5. **Failure is bounded and shows the bare alias.** Each run is killed at init
    or after 30 seconds, whichever comes first. The 30 seconds cover a cold

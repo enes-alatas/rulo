@@ -22,7 +22,9 @@ const auxAPIKey = "not-a-key"
 // parent of an empty config dir the operator's login is not in, and baseURL
 // as the only API the CLI is told of. An empty path leaves PATH to the
 // image, for a run inside a workstation; an empty baseURL leaves it unset,
-// for a run that makes no request at all.
+// for a run that makes no request at all. The base URL covers only the
+// CLI's messages calls: with nonessential traffic left on, a run also dials
+// api.anthropic.com before its init (measured on 2.1.357), so it is off.
 func AuxEnv(path, home, baseURL string) []string {
 	var env []string
 	if path != "" {
@@ -32,6 +34,7 @@ func AuxEnv(path, home, baseURL string) []string {
 		"HOME="+home,
 		"CLAUDE_CONFIG_DIR="+home+"/config",
 		"ANTHROPIC_API_KEY="+auxAPIKey,
+		"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
 	)
 	if baseURL != "" {
 		env = append(env, "ANTHROPIC_BASE_URL="+baseURL)

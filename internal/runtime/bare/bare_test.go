@@ -123,6 +123,9 @@ func TestResolveModelRunHoldsNoCredential(t *testing.T) {
 	if key := env["ANTHROPIC_API_KEY"]; strings.Contains(key, "fixture") {
 		t.Errorf("the hub's ANTHROPIC_API_KEY reached the run")
 	}
+	if env["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] != "1" {
+		t.Errorf("the run's nonessential traffic is on, which dials api.anthropic.com past the base URL")
+	}
 	if !strings.HasPrefix(env["ANTHROPIC_BASE_URL"], "http://127.0.0.1:") {
 		t.Errorf("ANTHROPIC_BASE_URL = %q, want a loopback port", env["ANTHROPIC_BASE_URL"])
 	}
