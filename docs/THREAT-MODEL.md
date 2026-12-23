@@ -709,6 +709,11 @@ cloud listener (ADR-0059), and the file a send attaches (ADR-0073).
   token in it is visible only to the hub's own user. The account check is
   ADR-0044's login check on the token: one haiku answer, run by the
   host's CLI, or by the workstation image's on a hub with none.
+- **The lookup of a cloud loop's model holds no credential.** The hub runs
+  the CLI to learn what a family such as `opus` resolves to, in an
+  environment built from nothing, with a loopback port nobody reads as its
+  API and nonessential traffic off. It runs on the host, on a docker hub
+  too, so there no container keeps it off the network (ADR-0033, #2018).
 - **No setup-token leaves the machine.** A cloud session runs on the
   account, never on the setup-token.
 - **A loop never starts in an environment its login's account doesn't
