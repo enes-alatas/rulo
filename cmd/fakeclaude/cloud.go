@@ -79,9 +79,8 @@ package main
 // A "cloud-model" file in $FAKECLAUDE_STATE names the model a turn's
 // transcript says it ran on, claude-opus-5-5 without one. A start's
 // --model wins over it for every turn of the session it creates, written
-// to the session's model file as given: the real CLI fixes the model when
-// it creates the session, and resolves an alias first, which the fake
-// doesn't (#1281).
+// to the session's model file: the real CLI fixes the model when it creates
+// the session, and resolves a family first, as the fake does (#1281).
 // A "gone" file in an environment's directory makes the account not have
 // it: `--cloud` falls back to the first environment that isn't gone, as
 // CLI 2.1.310 does, and logs both its fallback and its pick to the
@@ -244,7 +243,7 @@ func cloudStart(message, settings, ref, debugFile, model string) int {
 	}
 	// the model the session is created on, which its turns run on
 	if model != "" {
-		if err := os.WriteFile(filepath.Join(vm, "model"), []byte(model), 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(vm, "model"), []byte(initModel(model)), 0o600); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}

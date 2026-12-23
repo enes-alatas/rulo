@@ -223,6 +223,14 @@ domains, then stop and start each cloud loop, which drops its session, and
 check it again. A check stands for the address it ran against, so one
 that passed before the change counts again if the address goes back.
 
+A loop on a model family, such as `opus`, keeps the model the family meant
+when its session started. After an upgrade moves the family to a newer
+model, the loop's next context rotation starts a new session on that model,
+and the old session stays listed on claude.ai. Otherwise a rotation empties
+the session and keeps it when it can. The first rotation after you upgrade to
+a version that does this starts a new session once, even if the family hasn't
+moved, because the hub has no record of the old session's model.
+
 ## The hub token
 
 A cloud loop's hub token belongs to its environment, not to one session.
