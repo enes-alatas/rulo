@@ -60,6 +60,11 @@ type Runtime struct {
 	// login, "" for the default, or ErrNoAccount. Read at every CLI run,
 	// so a sign-in or a removal takes effect at once.
 	Account func(ctx context.Context, login string) (Account, error)
+	// Resolve returns the model id the CLI resolves a model name to, from
+	// a run that holds no credential and reaches no API (ADR-0033). It must
+	// ask the claude CLI.Binary names. Without one, a rotation can't tell a
+	// family that moved, and carries its session on (#2018).
+	Resolve func(ctx context.Context, model string) (string, error)
 	// APIBase is Anthropic's API, which Environments lists from;
 	// DefaultAPIBase when empty. Tests point it at a stand-in.
 	APIBase string
@@ -127,6 +132,10 @@ type state struct {
 	// can't change it (#1281). A state written before #1281 has none, so
 	// a loop that names a model starts a session of its own on it.
 	Model string `json:"model,omitempty"`
+	// Resolved is the id Model resolved to when SessionID was created, ""
+	// for a full id, for the account's default, when the CLI couldn't say
+	// or hasn't yet, and in a state written before #2018 (family.go).
+	Resolved string `json:"resolved,omitempty"`
 	// Script is the digest of the setup script SessionID's startup post
 	// was sent under, "" for none, as from a script before #1381 or a
 	// state written before #1752.
@@ -298,7 +307,9 @@ func (cloud *Runtime) Ensure(_ context.Context, spec runtime.Spec) error {
 // handed at its start. A resume of one that isn't ends as lost, and says
 // why. A fresh hub session that succeeds one rotated by choice carries on
 // in the cloud session the last one ran in when it can, cleared first
-// with /clear, so a rotation leaves no session behind on claude.ai.
+// with /clear, so a rotation leaves no session behind on claude.ai. A
+// rotation whose model family has moved since starts one of its own
+// (#2018).
 func (cloud *Runtime) Start(ctx context.Context, spec runtime.Spec) (runtime.Proc, error) {
 	source, err := startFrom(spec)
 	if err != nil {
@@ -332,6 +343,7 @@ func (cloud *Runtime) Start(ctx context.Context, spec runtime.Spec) (runtime.Pro
 		session.sessionID = current.SessionID
 		session.account = account
 		session.clearFirst = true
+		session.createdOn = current.Resolved
 	case spec.SessionID != "":
 		session.claudeSession = spec.SessionID
 		if spec.Rotated {

@@ -14,6 +14,7 @@ import (
 	"github.com/enes-alatas/rulo/internal/claude"
 	"github.com/enes-alatas/rulo/internal/httpapi"
 	"github.com/enes-alatas/rulo/internal/loop"
+	"github.com/enes-alatas/rulo/internal/runtime/bare"
 	"github.com/enes-alatas/rulo/internal/runtime/cloud"
 	"github.com/enes-alatas/rulo/internal/store"
 )
@@ -43,6 +44,9 @@ func newCloudRuntime(st store.Store, hubKey []byte, dataDir, claudeBin, apiBase 
 			return cloud.Account{Token: account.Token, OrgUUID: account.OrgUUID, AccountUUID: account.AccountUUID,
 				Scopes: account.Scopes}, nil
 		},
+		// the same binary creates the sessions, so it resolves a family
+		// as they do
+		Resolve: bare.New(claudeBin).ResolveModel,
 		APIBase: apiBase,
 		Dir:     filepath.Join(dataDir, "cloud"),
 		HubKey:  hubKey,

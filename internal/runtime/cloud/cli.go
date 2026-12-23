@@ -483,6 +483,9 @@ type cliSession struct {
 	// clearFirst empties the session's context before the first turn,
 	// for a rotation's successor (clear.go).
 	clearFirst bool
+	// createdOn is the id the loop's model resolved to when sessionID was
+	// created, which a rotation compares (family.go).
+	createdOn string
 
 	sends  chan string
 	events chan claude.Event
@@ -691,6 +694,17 @@ func (session *cliSession) startSession(text string) error {
 	if err != nil {
 		return fmt.Errorf("cloud: starting the session: %w", err)
 	}
+	created := make(chan string, 1)
+	resolving, stopResolving := context.WithCancel(session.ctx)
+	go func() {
+		defer stopResolving()
+		session.keepResolved(resolving, created)
+	}()
+	defer func() {
+		if session.sessionID == "" {
+			stopResolving()
+		}
+	}()
 	screen := &lastLine{line: func(line string) {
 		if sessionID, ok := viewedSession(line); ok {
 			session.cloud.waits.viewed(pending, sessionID)
@@ -730,9 +744,10 @@ func (session *cliSession) startSession(text string) error {
 				s.SessionURL = sessionPages + sessionID
 				s.Source = sourceKey(session.source, run.account)
 				s.Connections = session.cloud.connectionsKey(session.env)
-				s.Model = session.model
+				s.Model, s.Resolved = session.model, ""
 				s.Script, s.Superseded = pending.script, false
 			})
+			created <- sessionID
 			session.cloud.waits.mu.Lock()
 			delete(session.cloud.waits.binding, session.loopID)
 			session.cloud.waits.mu.Unlock()

@@ -821,6 +821,9 @@ func initModel(model string) string {
 	if model == "" {
 		return "fakeclaude"
 	}
+	if id, moved := strings.CutPrefix(os.Getenv(familyEnv), model+"="); moved {
+		return id
+	}
 	if id, ok := familyAliases[model]; ok {
 		return id
 	}
@@ -837,6 +840,12 @@ var familyAliases = map[string]string{
 	"sonnet": "claude-sonnet-5",
 	"haiku":  "claude-haiku-4-5-20251001",
 }
+
+// familyEnv moves one family, as "<family>=<id>": a newer CLI that resolves
+// it to another model. It is a variable, not a file in $FAKECLAUDE_STATE,
+// because a resolution run is told of no state directory; a test sets it
+// in a wrapper script around the fake.
+const familyEnv = "FAKECLAUDE_FAMILY"
 
 // refRe finds the reference an envelope header carries. The message's own
 // reference comes first, before any "in reply to" it names.

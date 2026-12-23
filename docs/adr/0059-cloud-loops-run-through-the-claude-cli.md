@@ -1,6 +1,6 @@
 # ADR-0059: Cloud loops run through the claude CLI, on documented surfaces
 
-Date: 2026-10-20 · Status: proposed (operator direction of 2026-10-19 on #957: drive cloud loops through the `claude` CLI, keep the Claude proxy; operator decisions of 2026-10-20 on #957: items 1, 2, 4, 5, 6, 7 and 10); superseded in part by ADR-0061: item 1 (that the hub doesn't read the TUI, and the binding's "only on that start's token"), item 2 (the loop home a start bundles), item 4 (a fresh hub token per session, in the VM), item 6 (one environment for every cloud loop) and its #978 amendment's single stored choice, item 8's #1094 amendment (`CCR_ENABLE_BUNDLE`), item 9's #977 amendment's create refusal, and item 10's *The repo field goes* and its #1169 amendment · Amended: 2026-10-21 (item 9: no ADR-0056 loop to move, #977); 2026-10-21 (items 6 and 11: the environment is picked from the account's list, #978); 2026-10-23 (item 8: a start sets CCR_ENABLE_BUNDLE, #1094); 2026-10-24 (item 1: a session id's two forms, #1099); 2026-10-24 (item 1: a start survives a clean CLI exit, #1102); 2026-10-28 (item 10: no repo reach in an Anthropic-hosted environment, #1169); 2026-11-08 (item 1: a start names the loop's model, #1281); 2026-11-09 (item 1: a start names its session after the loop, #1283); 2026-11-25 (item 7: the hub reads a cloud loop's login's plan usage, #1285); 2026-11-27 (item 1: a check under a newer setup script ends the loop's session, #1752) · Supersedes: ADR-0056 item 2 (the sessions client, its amendment's event stream and interrupt), item 3 (the watched read-back), item 4 (for `env-var` connections only, "A cloud loop gets no connections at first"), item 5 (an environment per loop the hub creates and keeps, and for cloud loops the operator decision of 2026-10-15 on #859 that their allowlist is the hub's own), item 6 (the repo a session starts from, and its 2026-10-15 amendment's optional repo field), item 7's amendment (the cap sees cloud turns), and its Alternatives entry *Drive sessions through the `claude` CLI* · Relates to: ADR-0022, ADR-0028, ADR-0047, ADR-0053, ADR-0056, ADR-0058
+Date: 2026-10-20 · Status: proposed (operator direction of 2026-10-19 on #957: drive cloud loops through the `claude` CLI, keep the Claude proxy; operator decisions of 2026-10-20 on #957: items 1, 2, 4, 5, 6, 7 and 10); superseded in part by ADR-0061: item 1 (that the hub doesn't read the TUI, and the binding's "only on that start's token"), item 2 (the loop home a start bundles), item 4 (a fresh hub token per session, in the VM), item 6 (one environment for every cloud loop) and its #978 amendment's single stored choice, item 8's #1094 amendment (`CCR_ENABLE_BUNDLE`), item 9's #977 amendment's create refusal, and item 10's *The repo field goes* and its #1169 amendment · Amended: 2026-10-21 (item 9: no ADR-0056 loop to move, #977); 2026-10-21 (items 6 and 11: the environment is picked from the account's list, #978); 2026-10-23 (item 8: a start sets CCR_ENABLE_BUNDLE, #1094); 2026-10-24 (item 1: a session id's two forms, #1099); 2026-10-24 (item 1: a start survives a clean CLI exit, #1102); 2026-10-28 (item 10: no repo reach in an Anthropic-hosted environment, #1169); 2026-11-08 (item 1: a start names the loop's model, #1281); 2026-11-09 (item 1: a start names its session after the loop, #1283); 2026-11-25 (item 7: the hub reads a cloud loop's login's plan usage, #1285); 2026-11-27 (item 1: a check under a newer setup script ends the loop's session, #1752); 2026-12-23 (item 1: a rotation follows a model family that moved, #2018) · Supersedes: ADR-0056 item 2 (the sessions client, its amendment's event stream and interrupt), item 3 (the watched read-back), item 4 (for `env-var` connections only, "A cloud loop gets no connections at first"), item 5 (an environment per loop the hub creates and keeps, and for cloud loops the operator decision of 2026-10-15 on #859 that their allowlist is the hub's own), item 6 (the repo a session starts from, and its 2026-10-15 amendment's optional repo field), item 7's amendment (the cap sees cloud turns), and its Alternatives entry *Drive sessions through the `claude` CLI* · Relates to: ADR-0022, ADR-0028, ADR-0047, ADR-0053, ADR-0056, ADR-0058
 
 ## Context
 
@@ -173,6 +173,30 @@ and 2026-10-20, found the shape. Each finding is recorded on the issue:
    - The token stays the loop's, so the operator's steps are to
      paste the script and run the check. The old session stays on
      claude.ai, as a lost one always has.
+
+   **Amendment (2026-12-23, #2018):** a rotation follows a model family
+   that has moved. The CLI resolves a family, such as `opus`, when it
+   creates a session, and the session keeps that id (#1281). The state
+   file kept only the family's name, so after an upgrade moved the
+   family a rotation still sent `/clear` into a session on the old
+   model, and nothing said so.
+   - As a session is created, the hub asks the same CLI what the loop's
+     model resolves to, with ADR-0033's run (its #2018 amendment), which
+     holds no credential and spends no tokens. The state file keeps the
+     answer.
+   - A rotation asks again before its `/clear`. If the answer differs,
+     the rotation starts a session of its own, on the new model, and the
+     hub's log says why. The old session stays on claude.ai.
+   - If it is the same, or the CLI can't say at the rotation, the session
+     is carried on by #1278's rule as before.
+   - A session with no answer on file runs on a model the hub doesn't
+     know, so its loop's next rotation starts a session of its own, even
+     if the family hasn't moved. That is every session created before
+     this amendment, once, and one whose resolution failed or was cut
+     short as it was created.
+   - Until it rotates, a loop stays on the model its session was created
+     on. A loop on a full model id, or on the account's default, is
+     never asked about.
 
 2. **Each start bundles a *loop home*: a small git repo the hub builds
    for that start alone, in a fresh 0700 directory outside the data

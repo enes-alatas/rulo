@@ -99,8 +99,14 @@ func (session *cliSession) clear() error {
 // clearOrStartAnew clears the session for a rotation's first turn. A
 // clear that fails leaves the turn to start a session of its own, as a
 // rotation did before #1278: the old one may hold the last context still.
+// So does a model family that has moved since the session was created
+// (#2018).
 func (session *cliSession) clearOrStartAnew() {
 	session.clearFirst = false
+	if session.familyMoved() {
+		session.sessionID, session.account = "", ""
+		return
+	}
 	err := session.clear()
 	if err == nil {
 		return

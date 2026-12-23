@@ -1,6 +1,6 @@
 # ADR-0033: The hub resolves model aliases with a CLI run that can reach nothing
 
-Date: 2026-09-25 · Status: accepted (operator decisions of 2026-09-24 on #332 and 2026-09-25 on this shape) · Amends: ADR-0001 (the CLI is run for one thing besides a loop's turns) · Amended: 2026-10-04 (item 6: the login check, ADR-0044, #585); 2026-10-21 (item 2: no `--rm`, #910)
+Date: 2026-09-25 · Status: accepted (operator decisions of 2026-09-24 on #332 and 2026-09-25 on this shape) · Amends: ADR-0001 (the CLI is run for one thing besides a loop's turns) · Amended: 2026-10-04 (item 6: the login check, ADR-0044, #585); 2026-10-21 (item 2: no `--rm`, #910); 2026-12-23 (items 2 to 5: cloud loops' sessions and rotations, #2018)
 
 ## Context
 
@@ -101,6 +101,24 @@ Anthropic in any run:
      more authoritative answer, and it catches a change between hub starts. A
      loop on an image of its own shows its own `resolved_model` and leaves the
      stored resolution alone.
+
+   **Amendment (2026-12-23, #2018): cloud loops.** The resolver also runs
+   for a cloud loop on anything but a full `claude-…` id or the account's
+   default: as each of its cloud sessions is created, and at each rotation
+   that would carry its session on. The hub compares the two answers to
+   tell that a family has moved (ADR-0059 item 1).
+   - It runs the host's `claude`, on a docker hub too, because that CLI
+     creates the cloud sessions. It runs as item 2 has it on a bare hub:
+     an environment built from nothing, and a loopback port the hub holds
+     and never reads. So on a docker hub this run has no container around
+     it.
+   - Its answer is kept in the loop's cloud state file only. The model
+     list and what it shows don't change.
+   - It is killed at init or after 15 seconds. A session's start doesn't
+     wait on it. A rotation's first turn does, and carries its session on
+     if the run fails.
+   - Item 6's rules hold: no credential, no API, bounded, and never per
+     request.
 
 5. **Failure is bounded and shows the bare alias.** Each run is killed at init
    or after 30 seconds, whichever comes first. The 30 seconds cover a cold
