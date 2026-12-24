@@ -4,12 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/enes-alatas/rulo/internal/egress"
+	"github.com/enes-alatas/rulo/internal/roomtext"
 	"github.com/enes-alatas/rulo/internal/store"
 )
 
@@ -75,40 +78,97 @@ type teamEgressView struct {
 
 type addEgressHostReq struct {
 	Host string `json:"host"`
-	// Team adds the host to that team's list, "" to the hub's.
+	// Hosts adds many at once, beside Host when both are sent (#2028).
+	Hosts []string `json:"hosts,omitempty"`
+	// Team adds the hosts to that team's list, "" to the hub's.
 	Team string `json:"team,omitempty"`
+}
+
+// refusedEgressHost is one entry an add refused, as it was sent, and why,
+// the entry not repeated in the reason.
+type refusedEgressHost struct {
+	Host   string `json:"host"`
+	Reason string `json:"reason"`
+}
+
+// egressHostsRefusal answers an add with an entry the hub refuses: every
+// such entry, in the order sent, with Error saying the same in a sentence.
+type egressHostsRefusal struct {
+	Error   string              `json:"error"`
+	Code    string              `json:"code"`
+	Refused []refusedEgressHost `json:"refused"`
 }
 
 func (server *Server) handleGetEgress(w http.ResponseWriter, r *http.Request) {
 	server.writeEgressView(w, r)
 }
 
-// handleAddEgressHost adds one host, on 80 and 443 or on the one port the
-// entry names (#2022). The hub's own machine is refused, with a port or
-// without: a loop reaches the hub on the loop listener's port and no other
-// (#238). A host already listed changes nothing.
+// handleAddEgressHost adds one host or many, each on 80 and 443 or on the
+// one port the entry names (#2022). It is all or nothing: one refused entry
+// stores none, and the answer names every refused one (#2028). A host
+// already listed, or sent twice, changes nothing.
 func (server *Server) handleAddEgressHost(w http.ResponseWriter, r *http.Request) {
 	var req addEgressHostReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		server.jsonErr(w, 400, "bad json: %v", err)
 		return
 	}
-	entry, err := egress.Canonical(req.Host)
-	if err != nil {
-		server.jsonErrCode(w, 400, codeEgressHostInvalid, "%v", err)
-		return
+	sent := req.Hosts
+	if req.Host != "" || len(sent) == 0 {
+		sent = append([]string{req.Host}, sent...)
 	}
-	if egress.OpensGateway(entry) {
-		server.jsonErrCode(w, 400, codeEgressHostInvalid,
-			"%q: this would open the hub's own machine; loops reach the hub on its loop port already, and on no other", req.Host)
+	entries := make([]string, 0, len(sent))
+	var refused []refusedEgressHost
+	var sentences []string
+	for _, host := range sent {
+		entry, err := acceptEgressHost(host)
+		if err != nil {
+			reason := err.Error()
+			var refusal *egress.EntryError
+			if errors.As(err, &refusal) {
+				reason = refusal.Reason
+			}
+			// The words quote what was sent, whose backticks would draw a
+			// copy chip on the page (#959).
+			refused = append(refused, refusedEgressHost{Host: host, Reason: roomtext.Plain(reason)})
+			sentences = append(sentences, roomtext.Plain(err.Error()))
+			continue
+		}
+		entries = append(entries, entry)
+	}
+	if len(refused) > 0 {
+		message := strings.Join(sentences, "; ")
+		if len(sent) > 1 {
+			message = fmt.Sprintf("no host was added, %d of %d refused: %s", len(refused), len(sent), message)
+		}
+		writeJSON(w, 400, egressHostsRefusal{Error: message, Code: codeEgressHostInvalid, Refused: refused})
 		return
 	}
 	server.changeEgressHosts(w, r, req.Team, func(hosts []string) []string {
-		if slices.Contains(hosts, entry) {
-			return hosts
+		for _, entry := range entries {
+			if !slices.Contains(hosts, entry) {
+				hosts = append(hosts, entry)
+			}
 		}
-		return append(hosts, entry)
+		return hosts
 	})
+}
+
+// acceptEgressHost is host as the list stores it, or why it is refused. The
+// hub's own machine is refused, with a port or without: a loop reaches the
+// hub on the loop listener's port and no other (#238).
+func acceptEgressHost(host string) (string, error) {
+	entry, err := egress.Canonical(host)
+	if err != nil {
+		return "", err
+	}
+	if egress.OpensGateway(entry) {
+		return "", &egress.EntryError{
+			Entry:  host,
+			Reason: "this would open the hub's own machine; loops reach the hub on its loop port already, and on no other",
+		}
+	}
+	return entry, nil
 }
 
 // handleRemoveEgressHost removes one entry, as the view lists it, from the
