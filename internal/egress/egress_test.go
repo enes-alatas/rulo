@@ -499,3 +499,13 @@ func TestCanonical(t *testing.T) {
 		t.Errorf("a stored *.legacy.example permits %q, want nothing", legacy.Entries())
 	}
 }
+
+// A pasted URL is refused as a URL, whichever part of it a port could be
+// read from.
+func TestAURLIsRefusedAsAURL(t *testing.T) {
+	for _, entry := range []string{"https://db.example.com", "https://db.example.com/x", "https://db.example.com:5432/x", "db.example.com:5432/x", "db.example.com/x"} {
+		if err := Validate(entry); err == nil || !strings.Contains(err.Error(), "a host, not a URL") {
+			t.Errorf("Validate(%q) = %v, want it refused as a URL", entry, err)
+		}
+	}
+}

@@ -241,6 +241,11 @@ func refuse(entry, reason string, args ...any) error {
 // incoming is true only for an entry on its way into a stored list
 // (Canonical): only there is a leading *. read as the domain form.
 func parseEntry(entry string, incoming bool) (host string, ports map[string]bool, err error) {
+	if strings.Contains(entry, "/") {
+		// Before the port is cut: a URL's scheme ends in a colon, so the rest
+		// of it would be refused as a port, which says nothing of the URL.
+		return "", nil, refuse(entry, "a host, not a URL — drop the scheme and path")
+	}
 	rawHost, rawPort := cutPort(strings.TrimSpace(entry))
 	if incoming {
 		rawHost = domainForm(rawHost)
@@ -286,8 +291,6 @@ func validHost(entry, host string) error {
 	switch {
 	case strings.TrimSpace(host) == "":
 		return refuse(entry, "no host")
-	case strings.Contains(host, "/"):
-		return refuse(entry, "a host, not a URL — drop the scheme and path")
 	case strings.ContainsAny(host, ":[]"):
 		// cutPort split at the last colon, so a colon still here means an
 		// IPv6 literal. The allowlist is names only: matching happens before
