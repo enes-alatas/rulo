@@ -61,10 +61,26 @@ export function portError(entry: string): string | undefined {
     : 'Give a port after the colon, a number from 1 to 65535, or leave the colon out.'
 }
 
-// Adds an entry to the hub's list, or a team's: refused here for its port,
-// with nothing sent, or by the hub for its own reason.
-export async function addHost(entry: string, team: string): Promise<EgressView> {
-  const wrong = portError(entry)
+// The entries in what was typed or pasted: separated by new lines, commas or
+// spaces.
+export function splitHosts(text: string): string[] {
+  return text.split(/[\s,]+/).filter(Boolean)
+}
+
+// Adds what was typed to the hub's list, or a team's. One entry is refused
+// here for its port, with nothing sent, or by the hub for its own reason.
+// Many go in one add, and the hub judges them all, ports too, so its answer
+// names every refused entry at once.
+export async function addHosts(entries: string[], team: string): Promise<EgressView> {
+  if (entries.length !== 1) return api.addEgressHosts(entries, team)
+  const wrong = portError(entries[0])
   if (wrong) throw new Error(wrong)
-  return api.addEgressHost(entry, team)
+  return api.addEgressHost(entries[0], team)
+}
+
+// The listed hosts an add put there, for the list to mark: those new to it,
+// and those typed that it already had.
+export function addedHosts(before: string[], after: string[], typed: string[]): string[] {
+  const names = typed.map((entry) => entry.toLowerCase())
+  return after.filter((host) => !before.includes(host) || names.includes(host))
 }
