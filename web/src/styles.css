@@ -2872,9 +2872,45 @@ textarea {
   gap: 8px;
   margin-top: 12px;
 }
-.egress-add input {
+.egress-add input,
+.egress-add textarea {
   flex: 1;
   min-width: 0;
+}
+/* a row high until it holds more, then it grows to eight or so and scrolls */
+.egress-add textarea {
+  box-sizing: border-box;
+  min-height: 2rem;
+  max-height: 13rem;
+  padding-top: 0.28rem;
+  padding-bottom: 0.28rem;
+  resize: none;
+}
+.egress-add textarea + .btn {
+  align-self: flex-start;
+}
+/* what the hub refused, right under the box it is fixed in */
+.egress-refused {
+  margin-top: 10px;
+}
+.egress-refused ul {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  max-height: 13rem;
+  overflow-y: auto;
+}
+.egress-refused li {
+  padding: 3px 0;
+}
+.egress-refused li code {
+  font-family: var(--mono);
+  font-weight: 600;
+  margin-right: 8px;
+  overflow-wrap: anywhere;
+}
+.egress-refused li span {
+  color: var(--text);
 }
 /* New loop's prompts.chat field and the egress its bot suggests (#1264) */
 .import-row {

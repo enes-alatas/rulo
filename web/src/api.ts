@@ -1015,6 +1015,12 @@ export interface EgressView {
   teams_applied_at?: number
 }
 
+// An entry the hub refused in an add of many, as it was sent, and why.
+export interface RefusedHost {
+  host: string
+  reason: string
+}
+
 export interface TeamEgress {
   team: string
   extra: string[]
@@ -1613,13 +1619,17 @@ export class ApiError extends Error {
   // Seconds until a throttled request may be tried again (429 `throttled`,
   // #675); 0 when the refusal names no wait.
   readonly retryAfter: number
+  // The egress entries an add was refused for (#2028); [] for any other
+  // refusal.
+  readonly refused: RefusedHost[]
 
-  constructor(status: number, message: string, code = '', retryAfter = 0) {
+  constructor(status: number, message: string, code = '', retryAfter = 0, refused: RefusedHost[] = []) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
     this.retryAfter = retryAfter
+    this.refused = refused
   }
 }
 
@@ -1643,15 +1653,17 @@ async function answer(path: string, init?: RequestInit): Promise<Response> {
     let msg = `${res.status}`
     let code = ''
     let retryAfter = 0
+    let refused: RefusedHost[] = []
     try {
       const body = await res.json()
       if (body.error) msg = body.error
       if (body.code) code = body.code
       if (typeof body.retry_after === 'number') retryAfter = body.retry_after
+      if (Array.isArray(body.refused)) refused = body.refused
     } catch {
       /* keep status */
     }
-    throw new ApiError(res.status, msg, code, retryAfter)
+    throw new ApiError(res.status, msg, code, retryAfter, refused)
   }
   return res
 }
@@ -2237,6 +2249,14 @@ export const api = {
     req<EgressView>('/api/settings/egress/hosts', {
       method: 'POST',
       body: JSON.stringify({ host, ...(team && { team }) }),
+    }),
+  // Many at once (#2028), all or nothing: one entry refused stores none, and
+  // the 400's `refused` names each with its reason. One already on the list,
+  // or twice in the request, is skipped.
+  addEgressHosts: (hosts: string[], team = '') =>
+    req<EgressView>('/api/settings/egress/hosts', {
+      method: 'POST',
+      body: JSON.stringify({ hosts, ...(team && { team }) }),
     }),
   removeEgressHost: (host: string, team = '') =>
     req<EgressView>(

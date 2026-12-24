@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, ApiError, type EgressView } from '../api'
+import { api, ApiError, type EgressView, type RefusedHost } from '../api'
 import { messageTime } from './MessageKnot'
-import { addHost, applying, countHosts, filterHosts, scopeHosts } from '../egress'
+import { addedHosts, addHosts, applying, countHosts, filterHosts, scopeHosts, splitHosts } from '../egress'
 import { Copyable } from './Copyable'
 import { Marked } from './Marked'
 import { DisclosureIcon, PlusIcon } from './Icons'
@@ -98,7 +98,7 @@ function statusLine(view: EgressView): { text: string; tone: 'ok' | 'bad' | 'tod
 // hosts, folded away since none of them can change. Each list scrolls in a
 // box of its own a few rows high, so the dialog keeps its filter and its + in
 // view however long the list grows (#971). The + beside Your hosts opens a
-// dialog of its own on top, and a host it adds shows here, scrolled to and
+// dialog of its own on top, and the hosts it adds show here, scrolled to and
 // marked.
 export function EgressDialog({ onClose, opensOn = '' }: { onClose: () => void; opensOn?: string }) {
   const qc = useQueryClient()
@@ -112,7 +112,7 @@ export function EgressDialog({ onClose, opensOn = '' }: { onClose: () => void; o
   const [filter, setFilter] = useState('')
   const [adding, setAdding] = useState(false)
   const [builtInOpen, setBuiltInOpen] = useState(false)
-  const [added, setAdded] = useState('')
+  const [added, setAdded] = useState<string[]>([])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState('')
 
@@ -126,7 +126,7 @@ export function EgressDialog({ onClose, opensOn = '' }: { onClose: () => void; o
   const pick = (next: string) => {
     setScope(next)
     setFilter('')
-    setAdded('')
+    setAdded([])
     setError('')
   }
 
@@ -180,8 +180,8 @@ export function EgressDialog({ onClose, opensOn = '' }: { onClose: () => void; o
           className="panel-action"
           onClick={() => setAdding(true)}
           disabled={busy !== ''}
-          aria-label="Add a host"
-          title="Add a host"
+          aria-label="Add hosts"
+          title="Add hosts"
         >
           <PlusIcon />
         </button>
@@ -212,7 +212,7 @@ export function EgressDialog({ onClose, opensOn = '' }: { onClose: () => void; o
       ) : (
         <div className="egress-extra egress-list">
           {extra.map((h) => (
-            <Row key={h} host={h} added={h === added}>
+            <Row key={h} host={h} added={added.includes(h)} scrollTo={h === added[0]}>
               <button className="btn sm danger" disabled={busy !== ''} onClick={() => remove(h)}>
                 {busy === h ? 'Removing…' : 'Remove'}
               </button>
@@ -260,13 +260,13 @@ export function EgressDialog({ onClose, opensOn = '' }: { onClose: () => void; o
         </div>
       )}
       {adding && (
-        <AddHostDialog
+        <AddHostsDialog
           team={shown}
           onClose={() => setAdding(false)}
-          onAdded={(h) => {
+          onAdded={(listed) => {
             setAdding(false)
             setFilter('')
-            setAdded(h)
+            setAdded(listed)
           }}
         />
       )}
@@ -274,12 +274,23 @@ export function EgressDialog({ onClose, opensOn = '' }: { onClose: () => void; o
   )
 }
 
-// A host of the operator's, scrolled into view and marked when just added.
-function Row({ host, added, children }: { host: string; added: boolean; children: ReactNode }) {
+// A host of the operator's, marked when just added; the first of those added
+// is scrolled into view.
+function Row({
+  host,
+  added,
+  scrollTo,
+  children,
+}: {
+  host: string
+  added: boolean
+  scrollTo: boolean
+  children: ReactNode
+}) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (added) ref.current?.scrollIntoView({ block: 'nearest' })
-  }, [added])
+    if (scrollTo) ref.current?.scrollIntoView({ block: 'nearest' })
+  }, [scrollTo])
   return (
     <div ref={ref} className={`egress-row${added ? ' added' : ''}`}>
       <code>{host}</code>
@@ -288,30 +299,48 @@ function Row({ host, added, children }: { host: string; added: boolean; children
   )
 }
 
-// Adding a host, over the list: what an entry may be, and the hub's reason
-// when it refuses one, kept beside what was typed.
-export function AddHostDialog({
+// Adding hosts, over the list: one typed, or many pasted (#2030), sent in one
+// add. What an entry may be, and the hub's reason for each it refuses, kept
+// beside what was typed. The box is a row high until it holds more, and Enter
+// adds, as in a one-line field; Shift+Enter starts a new line.
+export function AddHostsDialog({
   team,
   onClose,
   onAdded,
 }: {
   team: string
   onClose: () => void
-  onAdded: (host: string) => void
+  onAdded: (listed: string[]) => void
 }) {
   const qc = useQueryClient()
-  const [host, setHost] = useState('')
+  const [text, setText] = useState('')
   const [error, setError] = useState('')
+  const [refused, setRefused] = useState<RefusedHost[]>([])
   const [busy, setBusy] = useState(false)
+  const box = useRef<HTMLTextAreaElement>(null)
+  const entries = splitHosts(text)
+
+  // The box grows with what it holds, up to its max-height, then scrolls. On
+  // mount the dialog is still closed and nothing has a height to read.
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el || el.scrollHeight === 0) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`
+  }, [text])
 
   const add = async () => {
-    const h = host.trim()
+    if (busy || entries.length === 0) return
     setBusy(true)
     setError('')
+    setRefused([])
     try {
-      qc.setQueryData(['egress'], await addHost(h, team))
-      onAdded(h)
+      const before = qc.getQueryData<EgressView>(['egress'])
+      const after = await addHosts(entries, team)
+      qc.setQueryData(['egress'], after)
+      onAdded(addedHosts(before ? scopeHosts(before, team) : [], scopeHosts(after, team), entries))
     } catch (e) {
+      if (entries.length > 1 && e instanceof ApiError) setRefused(e.refused)
       setError(e instanceof Error ? e.message : String(e))
     } finally {
       setBusy(false)
@@ -320,7 +349,7 @@ export function AddHostDialog({
 
   return (
     <StepDialog
-      title={team ? `Add a host for team ${team}` : 'Add a host'}
+      title={team ? `Add hosts for team ${team}` : 'Add hosts'}
       className="egress-add-dialog"
       busy={busy}
       onClose={onClose}
@@ -332,19 +361,37 @@ export function AddHostDialog({
           add()
         }}
       >
-        <input
+        <textarea
+          ref={box}
           className="mono"
-          aria-label="Host"
+          aria-label="Hosts"
           placeholder="pkg.example.dev or .example.com"
-          value={host}
+          rows={1}
+          spellCheck={false}
+          value={text}
           disabled={busy}
           data-autofocus
-          onChange={(e) => setHost(e.target.value)}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return
+            e.preventDefault()
+            add()
+          }}
         />
-        <button className="btn primary" disabled={busy || !host.trim()}>
-          {busy ? 'Adding…' : 'Add'}
+        <button className="btn primary" disabled={busy || entries.length === 0}>
+          {busy ? 'Adding…' : entries.length > 1 ? `Add ${entries.length}` : 'Add'}
         </button>
       </form>
+      {refused.length > 0 ? (
+        <RefusedHosts refused={refused} />
+      ) : (
+        error && (
+          <div className="form-error egress-refused" role="alert">
+            <Marked text={error} />
+          </div>
+        )
+      )}
+      <div className="egress-note">One host, or many separated by new lines, commas or spaces.</div>
       <div className="egress-note">
         A name, not an address or a URL. A leading dot allows a domain and everything under it. An entry opens
         ports 80 and 443, or only the port it names, as in <code>db.example.com:5432</code>.
@@ -353,12 +400,28 @@ export function AddHostDialog({
         A port opens a tunnel through the proxy. A program that can't use an HTTP proxy, as most database
         clients can't, also needs a tunnelling tool in the workstation.
       </div>
-      {error && (
-        <div className="form-error" role="alert">
-          <Marked text={error} />
-        </div>
-      )}
     </StepDialog>
+  )
+}
+
+// The entries an add of many was refused for, each with the hub's reason.
+// The hub adds all or none, so this says none were.
+export function RefusedHosts({ refused }: { refused: RefusedHost[] }) {
+  return (
+    <div className="form-error egress-refused" role="alert">
+      Nothing was added. Fix or remove{' '}
+      {refused.length === 1 ? 'this entry' : `these ${refused.length} entries`}:
+      <ul>
+        {refused.map(({ host, reason }, i) => (
+          <li key={i}>
+            <code>{host}</code>
+            <span>
+              <Marked text={reason} />
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 

@@ -301,37 +301,53 @@ try {
   step = 'Egress'
   await page.getByRole('button', { name: 'Manage', exact: true }).click()
   const egress = page.getByRole('dialog', { name: 'Egress' })
-  await see(egress.getByRole('button', { name: 'Add a host' }), 'the add-host button')
-  const addHost = page.getByRole('dialog', { name: 'Add a host' })
+  await see(egress.getByRole('button', { name: 'Add hosts' }), 'the add-host button')
+  const addHost = page.getByRole('dialog', { name: 'Add hosts' })
   // Closing the dialog on top leaves the one under it open: a dialog's close
   // event bubbles through the React tree to the dialog it renders in.
   for (const [how, close] of [
-    ['Escape', () => addHost.getByLabel('Host').press('Escape')],
+    ['Escape', () => addHost.getByLabel('Hosts').press('Escape')],
     ['its ✕', () => addHost.getByRole('button', { name: 'Close' }).click()],
   ]) {
-    await egress.getByRole('button', { name: 'Add a host' }).click()
-    await see(addHost.getByLabel('Host'), 'the add-host field')
+    await egress.getByRole('button', { name: 'Add hosts' }).click()
+    await see(addHost.getByLabel('Hosts'), 'the add-host field')
     await close()
-    await gone(addHost, `Add a host, closed with ${how},`)
+    await gone(addHost, `Add hosts, closed with ${how},`)
     await sleep(300)
     if (!(await egress.isVisible()))
-      throw new Error(`${step}: closing Add a host with ${how} closed Egress too`)
+      throw new Error(`${step}: closing Add hosts with ${how} closed Egress too`)
   }
-  await egress.getByRole('button', { name: 'Add a host' }).click()
-  await see(addHost.getByLabel('Host'), 'the add-host field')
-  if (!(await addHost.getByLabel('Host').evaluate((el) => el === el.ownerDocument.activeElement))) {
-    throw new Error(`${step}: Add a host did not open on its Host field`)
+  await egress.getByRole('button', { name: 'Add hosts' }).click()
+  await see(addHost.getByLabel('Hosts'), 'the add-host field')
+  if (!(await addHost.getByLabel('Hosts').evaluate((el) => el === el.ownerDocument.activeElement))) {
+    throw new Error(`${step}: Add hosts did not open on its Hosts field`)
   }
 
   // A port of its own (#2023): one that is no port is refused on the page,
   // and a host:port lands on the list under it.
-  await addHost.getByLabel('Host').fill('db.example.com:70000')
+  await addHost.getByLabel('Hosts').fill('db.example.com:70000')
   await addHost.getByRole('button', { name: 'Add', exact: true }).click()
   await see(addHost.getByText('is not a port', { exact: false }), 'the refused port')
-  await addHost.getByLabel('Host').fill('db.example.com:5432')
+  await addHost.getByLabel('Hosts').fill('db.example.com:5432')
   await addHost.getByRole('button', { name: 'Add', exact: true }).click()
-  await gone(addHost, 'Add a host, once the host is added,')
+  await gone(addHost, 'Add hosts, once the host is added,')
   await see(egress.getByText('db.example.com:5432', { exact: true }), 'the added host with its port')
+
+  // Many in one paste (#2030): one refused adds none and is named, with the
+  // text kept to fix, and the fixed paste lists them all.
+  await egress.getByRole('button', { name: 'Add hosts' }).click()
+  await addHost.getByLabel('Hosts').fill('one.example.com\n10.0.0.1\ntwo.example.com')
+  await addHost.getByRole('button', { name: 'Add 3', exact: true }).click()
+  await see(addHost.locator('.egress-refused code', { hasText: '10.0.0.1' }), 'the refused entry')
+  if ((await addHost.getByLabel('Hosts').inputValue()) !== 'one.example.com\n10.0.0.1\ntwo.example.com')
+    throw new Error(`${step}: a refused paste lost its text`)
+  if (await egress.getByText('one.example.com', { exact: true }).count())
+    throw new Error(`${step}: a refused paste added a host`)
+  await addHost.getByLabel('Hosts').fill('one.example.com, two.example.com')
+  await addHost.getByLabel('Hosts').press('Enter')
+  await gone(addHost, 'Add hosts, once the paste is added,')
+  for (const host of ['one.example.com', 'two.example.com'])
+    await see(egress.getByText(host, { exact: true }), `${host} from the paste`)
 
   // Settings → Cloud (#865): the guided setup turns the cloud listener on,
   // for real, on a port beside the fixture hub's own, and checks an address
@@ -395,6 +411,14 @@ try {
 
   step = 'Cloud address'
   await setup.getByLabel('Public address').fill('https://Rulo.invalid/')
+  // The field fills its row up to the button: it takes its width from the
+  // rule the Egress add box and the sign-in code share (#2030).
+  const field = await setup.getByLabel('Public address').boundingBox()
+  const check = await setup.getByRole('button', { name: 'Check', exact: true }).boundingBox()
+  const row = await setup.locator('.cloud-address').boundingBox()
+  if (field.x - row.x > 1 || check.x - (field.x + field.width) > 12 || field.width < row.width / 2) {
+    throw new Error(`${step}: the address field is ${field.width}px of a ${row.width}px row`)
+  }
   await setup.getByRole('button', { name: 'Check', exact: true }).click()
   await see(setup.locator('.cloud-check .bad'), 'the stage the check stopped at')
   await see(setup.getByRole('button', { name: 'Check again' }), 'the address as the hub stored it')

@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { EgressView } from './api'
-import { addHost, portError } from './egress'
-import { AddHostDialog, EgressDialog } from './components/EgressSection'
+import { addHosts, portError } from './egress'
+import { AddHostsDialog, EgressDialog } from './components/EgressSection'
 
 // A host with a port of its own on Settings → Egress (#2023).
 
@@ -28,7 +28,7 @@ describe('an entry with a port', () => {
   it('is sent as typed, for the hub or a team, and listed with its port', async () => {
     for (const team of ['', 'docs']) {
       const fetch = answer(200, view(['db.example.com:5432']))
-      const after = await addHost('db.example.com:5432', team)
+      const after = await addHosts(['db.example.com:5432'], team)
       expect(fetch).toHaveBeenCalledWith(
         '/api/settings/egress/hosts',
         expect.objectContaining({
@@ -42,14 +42,14 @@ describe('an entry with a port', () => {
   it('is refused on the page, with nothing sent, when the port is no port', async () => {
     const fetch = answer(200, view([]))
     for (const port of ['0', '65536', '70000', 'https', '54x2', '-1', '5432.5', '']) {
-      await expect(addHost(`db.example.com:${port}`, '')).rejects.toThrow('a number from 1 to 65535')
+      await expect(addHosts([`db.example.com:${port}`], '')).rejects.toThrow('a number from 1 to 65535')
     }
     expect(fetch).not.toHaveBeenCalled()
   })
 
   it("shows the hub's own reason when the hub refuses it", async () => {
     answer(400, { error: "this would open the hub's own machine", code: 'egress_host_invalid' })
-    await expect(addHost('host.docker.internal:8080', '')).rejects.toThrow(
+    await expect(addHosts(['host.docker.internal:8080'], '')).rejects.toThrow(
       "this would open the hub's own machine",
     )
   })
@@ -70,7 +70,7 @@ describe('an entry with a port', () => {
 
 describe('the note under the add box', () => {
   it('says what a port opens, and no longer points at the flag', () => {
-    const html = render(<AddHostDialog team="" onClose={() => {}} onAdded={() => {}} />)
+    const html = render(<AddHostsDialog team="" onClose={() => {}} onAdded={() => {}} />)
     expect(html).toContain('<code>db.example.com:5432</code>')
     expect(html).toContain('A port opens a tunnel through the proxy.')
     expect(html).not.toContain('--egress-allow')
