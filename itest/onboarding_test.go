@@ -119,30 +119,47 @@ func TestOnboardingPillars(t *testing.T) {
 func TestOnboardingProgress(t *testing.T) {
 	t.Parallel()
 	operator := user{ID: 6869, First: "Operator", Username: "operator"}
-	// line 1 holds the creation tick's turn open; line 2 the operator's DM's
-	ws := workspaceWithScript(t, "!hang 6\n!hang 4\n")
+	// line 1 holds the creation tick's turn open; line 2 the operator's DM's.
+	// Each holds while its file is there, not for a time the setup could
+	// outlast on a busy machine (#2033). A failed test's cleanup removes the
+	// files too, so no turn is left waiting.
+	ws := workspaceWithScript(t, "!sh while [ -e hold-first ]; do sleep 0.1; done\n"+
+		"!sh while [ -e hold-answer ]; do sleep 0.1; done\n")
+	for _, name := range []string{"hold-first", "hold-answer"} {
+		if err := os.WriteFile(filepath.Join(ws, name), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	release := func(name string) {
+		t.Helper()
+		if err := os.Remove(filepath.Join(ws, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
 	srv, tg := startTelegramFleet(t, operator, map[string]any{"workspace_path": ws}, map[string]any{"workspace_path": ws})
 
-	view := srv.waitOnboarding(10*time.Second, func(v onboardingJSON) bool { return v.Loops.Progress != "" })
-	if view.Loops.Done || view.Loops.Progress != "first_turn" ||
+	view := srv.waitOnboarding(firstTurnWait, func(v onboardingJSON) bool { return v.Loops.Progress == "first_turn" })
+	if view.Loops.Done ||
 		(view.Loops.ProgressLoop != "alpha" && view.Loops.ProgressLoop != "beta") {
 		t.Fatalf("loops during the first turn = %+v, want first_turn naming alpha or beta", view.Loops)
 	}
 	if view.Surface.Progress != "" {
 		t.Errorf("surface with nothing received = %+v, want no progress", view.Surface)
 	}
+	release("hold-first")
 	view = srv.waitOnboarding(30*time.Second, func(v onboardingJSON) bool { return v.Loops.Done })
 	if view.Loops.Progress != "" || view.Loops.ProgressLoop != "" {
 		t.Errorf("loops once done = %+v, want no progress", view.Loops)
 	}
 
 	tg.dm("alpha", operator, "hi alpha")
-	view = srv.waitOnboarding(10*time.Second, func(v onboardingJSON) bool { return v.Surface.Progress != "" })
+	view = srv.waitOnboarding(30*time.Second, func(v onboardingJSON) bool { return v.Surface.Progress != "" })
 	// beta may still be on its creation turn, so either loop may be named
 	if view.Surface.Done || view.Surface.Progress != "answering" || view.Surface.ProgressLoop == "" {
 		t.Fatalf("surface while alpha answers = %+v, want answering, naming a loop", view.Surface)
 	}
-	// the hung turn sends nothing back, so once it ends nothing is under way
+	release("hold-answer")
+	// the held turn sends nothing back, so once it ends nothing is under way
 	srv.waitOnboarding(30*time.Second, func(v onboardingJSON) bool { return v.Surface.Progress == "" && !v.Surface.Done })
 }
 
