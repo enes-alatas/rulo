@@ -1,6 +1,6 @@
 # ADR-0066: A team is a set of loops with channels and settings of its own
 
-Date: 2026-11-07 · Status: accepted (the operator decided on 2026-11-03 that a team is a native entity, #1289; he accepted this ADR on 2026-11-07, in a direct message to Terra, with item 4 as he set it, recorded on #1397; superseded by ADR-0068: item 1's fleet channel bullet and item 4's `default` team) · Relates to: ADR-0024, ADR-0028, ADR-0032, ADR-0038, ADR-0043, ADR-0048, ADR-0060, ADR-0063 · Amended: 2026-11-09 (item 6: the routes and fields of slice 1, #1410); 2026-11-09 (item 6: the routes and fields of slice 2, #1430); 2026-11-09 (item 6: the fields of fleet rules by scope, #1436); 2026-11-09 (item 7: the control room's teams are on the Fleet page, #1411); 2026-11-09 (item 6: the Claude login by scope, #1440); 2026-11-11 (item 2: a team's loops are on its home channel's chat surface, ADR-0070, #1500); 2026-11-14 (item 6: the hub keeps one order of its teams, #1451); 2026-11-15 (items 3 and 6: a connection attached to a team, #1610); 2026-11-29 (item 6: a team's extra egress hosts, #1737)
+Date: 2026-11-07 · Status: accepted (the operator decided on 2026-11-03 that a team is a native entity, #1289; he accepted this ADR on 2026-11-07, in a direct message to Terra, with item 4 as he set it, recorded on #1397; superseded by ADR-0068: item 1's fleet channel bullet and item 4's `default` team) · Relates to: ADR-0024, ADR-0028, ADR-0032, ADR-0038, ADR-0043, ADR-0048, ADR-0060, ADR-0063 · Amended: 2026-11-09 (item 6: the routes and fields of slice 1, #1410); 2026-11-09 (item 6: the routes and fields of slice 2, #1430); 2026-11-09 (item 6: the fields of fleet rules by scope, #1436); 2026-11-09 (item 7: the control room's teams are on the Fleet page, #1411); 2026-11-09 (item 6: the Claude login by scope, #1440); 2026-11-11 (item 2: a team's loops are on its home channel's chat surface, ADR-0070, #1500); 2026-11-14 (item 6: the hub keeps one order of its teams, #1451); 2026-11-15 (items 3 and 6: a connection attached to a team, #1610); 2026-11-29 (item 6: a team's extra egress hosts, #1737); 2026-12-24 (item 6: a team's egress host may name a port, #2022)
 
 ## Context
 
@@ -362,6 +362,11 @@ channel, item 1 is amended with it.
      next wake's write lands: a host removed, or a loop moved out of a
      team, stays reachable until then, and the view says so, as the hub
      list's `applied_at` does.
+
+   **Amendment (2026-12-24, #2022): a team's egress host may name a
+   port.** #1737's "a host without a port" no longer holds, for a team's
+   list or the hub's. ADR-0028's #2022 amendment says what an entry with a
+   port opens and which is refused.
 
 7. **It ships in slices, as children of #1289,** in this order:
    1. the store and API know a team, and a loop's place in it;

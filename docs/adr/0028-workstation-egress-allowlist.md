@@ -1,6 +1,6 @@
 # ADR-0028: Workstation egress runs through an allowlist proxy
 
-Date: 2026-09-20 · Status: accepted · Amends: ADR-0017 (decision 9, "open egress") · Amended 2026-09-20 (decision 3: the hub entry is the MCP listener, #238); 2026-10-01 (consequences: a docker loop behind a loopback listener is refused, #474); 2026-10-01 (decision 3: the loop listener does not refuse a host.docker.internal Host, #508); 2026-10-05 (decision 4: a loop's own entries, keyed by its proxy token, #599); 2026-10-06 (decision 4: the operator's extra hosts are stored and change while the hub runs, #542); 2026-10-06 (decision 4: brokered MCP servers open no host, #622); 2026-10-07 (decision 4: a loop's own entries are removed, #626); 2026-10-08 (decision 5: the wall is ensured at every docker wake, #657); 2026-10-11 (decision 5: a rebuilt proxy image replaces the proxy, #715); 2026-10-16 (decision 1: each workstation has a network of its own, and no NET_RAW, #906); 2026-10-20 (decision 4: `*.example.com` is the domain form, #972); 2026-10-20 (decision 4: a domain form names a domain, not a top-level one, #981); 2026-11-29 (decision 4: a loop is known by the proxy's address on its network, for its team's hosts, #1737)
+Date: 2026-09-20 · Status: accepted · Amends: ADR-0017 (decision 9, "open egress") · Amended 2026-09-20 (decision 3: the hub entry is the MCP listener, #238); 2026-10-01 (consequences: a docker loop behind a loopback listener is refused, #474); 2026-10-01 (decision 3: the loop listener does not refuse a host.docker.internal Host, #508); 2026-10-05 (decision 4: a loop's own entries, keyed by its proxy token, #599); 2026-10-06 (decision 4: the operator's extra hosts are stored and change while the hub runs, #542); 2026-10-06 (decision 4: brokered MCP servers open no host, #622); 2026-10-07 (decision 4: a loop's own entries are removed, #626); 2026-10-08 (decision 5: the wall is ensured at every docker wake, #657); 2026-10-11 (decision 5: a rebuilt proxy image replaces the proxy, #715); 2026-10-16 (decision 1: each workstation has a network of its own, and no NET_RAW, #906); 2026-10-20 (decision 4: `*.example.com` is the domain form, #972); 2026-10-20 (decision 4: a domain form names a domain, not a top-level one, #981); 2026-11-29 (decision 4: a loop is known by the proxy's address on its network, for its team's hosts, #1737); 2026-12-24 (decision 4: the routes take a host with a port of its own, #2022)
 
 ## Context
 
@@ -289,6 +289,27 @@ by asking the agent nicely (#193).
    - **An older proxy is replaced.** The file format in the proxy's spec
      changes, so a proxy that would give every request the fleet's hosts,
      and no loop its team's, is recreated once.
+
+   **Amendment (2026-12-24, #2022): the egress routes take a host with a
+   port of its own.** This reverses #542's "The page names hosts; ports
+   stay at the terminal". The flag only seeds the list on a hub's first
+   start, so a hub past it had no way to open a port at all. The operator
+   approved the change on 2026-12-24, recorded on #2022.
+   - **An entry opens the one port it names,** from 1 to 65535, on the
+     hub's list or a team's. One without a port still opens 80 and 443.
+     An admin edits the lists, as before.
+   - **The routes refuse the hub's own machine.** An entry that would
+     open `host.docker.internal`, by that name or by a domain holding it,
+     is refused whichever port it names, and with none. Until now the
+     routes took it without a port, which opened 80 and 443 there, where
+     the operator's TLS proxy may serve the control room (#238). An entry
+     stored before stays in force until an admin removes it, and
+     `--egress-allow` still seeds one, typed at the machine's own
+     terminal.
+   - **What a port hands a loop:** a raw tunnel to that service through
+     `CONNECT`, which the proxy can't see into. The match is still by
+     name, before resolution, so an entry for another name that resolves
+     to the operator's machine opens that port there.
 
 5. **Lifecycle matches the workstation's.** The network and the proxy are
    ensured idempotently before a workstation is provisioned, and the proxy runs

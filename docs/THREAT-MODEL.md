@@ -1215,7 +1215,13 @@ the CLI (ADR-0018).
   port against a built-in list (`internal/egress/allowlist.go`: Anthropic,
   GitHub, the Go, npm, PyPI and Debian archives) plus the fleet's stored
   extra hosts and the loop's team's, which an admin edits. Entries without
-  a port allow 80 and 443 only.
+  a port allow 80 and 443 only; one with a port allows that port alone.
+  The settings routes refuse `host.docker.internal`, with a port or
+  without, so nothing added there opens the hub's own machine to a loop by
+  that name. An entry stored before they did, or seeded by
+  `--egress-allow`, stays in force. The match is by name, before
+  resolution: a port opened on another name that resolves to the hub's
+  machine is a port opened there (ADR-0028, #2022).
 - **A team's hosts reach its own loops alone** (ADR-0066, #1737). The
   proxy knows a loop by its own address the request reached, on the
   loop's network, with the sender on that subnet, as the trace relay

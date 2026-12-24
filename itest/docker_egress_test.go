@@ -261,11 +261,17 @@ func dockerEgressHostsApplyLive(t *testing.T) {
 		ChangedAt int64    `json:"changed_at"`
 		AppliedAt int64    `json:"applied_at"`
 	}
-	// A port is the terminal's decision, not the API's.
-	if resp, body := s.do("POST", "/api/settings/egress/hosts", map[string]string{"host": "pkg.spool-itest.invalid:8443"}); resp.StatusCode != http.StatusBadRequest ||
-		!strings.Contains(string(body), `"egress_host_invalid"`) {
-		t.Fatalf("adding a host with a port = %d %s, want 400 egress_host_invalid", resp.StatusCode, body)
+	// An entry with a port of its own opens that port alone (#2022), so the
+	// request, on port 80, is still refused by a proxy that holds it.
+	var onPort egressView
+	s.mustJSON("POST", "/api/settings/egress/hosts", map[string]string{"host": "pkg.spool-itest.invalid:5432"}, &onPort)
+	if len(onPort.Extra) != 1 || onPort.Extra[0] != "pkg.spool-itest.invalid:5432" || onPort.AppliedAt < onPort.ChangedAt {
+		t.Fatalf("view after adding a host with a port = %+v, want it listed and taken by the running proxy", onPort)
 	}
+	if ported := reach(); !strings.Contains(ported.ResultText, "403 Forbidden") {
+		t.Fatalf("a host opened on 5432 must stay refused on 80, got:\n%s", ported.ResultText)
+	}
+	s.mustJSON("DELETE", "/api/settings/egress/hosts/pkg.spool-itest.invalid:5432", nil, nil)
 	var added egressView
 	s.mustJSON("POST", "/api/settings/egress/hosts", map[string]string{"host": "PKG.spool-itest.invalid"}, &added)
 	if !added.Enforced || len(added.Extra) != 1 || added.Extra[0] != "pkg.spool-itest.invalid" {
@@ -358,7 +364,8 @@ func dockerTeamEgressHosts(t *testing.T) {
 	cleanupWorkstation(t, hub.loop("wsred").ID)
 	hub.createLoop("wslone", nil)
 	cleanupWorkstation(t, hub.loop("wslone").ID)
-	const target = "red.spool-itest.invalid"
+	// a port of its own, which is the only one the entry opens (#2022)
+	const target = "red.spool-itest.invalid:5432"
 	// scripted once each: setting a script again would end the session
 	// (#609)
 	for _, name := range []string{"wsred", "wslone"} {

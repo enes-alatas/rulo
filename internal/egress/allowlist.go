@@ -87,6 +87,27 @@ func HasPort(entry string) bool {
 	return port != ""
 }
 
+// GatewayHost is the name the proxy reaches the operator's machine by, and
+// so the one a loop's hub traffic is addressed to (ADR-0026).
+const GatewayHost = "host.docker.internal"
+
+// OpensGateway reports whether entry would open GatewayHost, by that name
+// or by a domain holding it, on a port of its own or on DefaultPorts: the
+// operator's machine, where the hub's API and what serves it are (#238).
+func OpensGateway(entry string) bool {
+	_, ports, err := parseEntry(entry, false)
+	if err != nil {
+		return false
+	}
+	allowlist := New([]string{entry})
+	for port := range ports {
+		if allowlist.Allows(GatewayHost, port) {
+			return true
+		}
+	}
+	return false
+}
+
 // DefaultPorts are the ports an entry without one of its own permits: the two
 // the web is served on. An allowlisted host is not a blanket tunnel to every
 // port it listens on — the gateway entry in particular names the hub's port

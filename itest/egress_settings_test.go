@@ -192,6 +192,67 @@ func TestEgressHostsRefuseAnIPv4Literal(t *testing.T) {
 	}
 }
 
+// An extra host may name a port of its own on a hub past its first start:
+// it is kept in decimal, beside the same host without one, and removed as
+// listed. A port that is no port changes nothing, and neither does the
+// hub's own machine, by name or by a domain holding it, with a port or
+// without, on the hub's list or a team's (#2022).
+func TestEgressHostsTakeAPortOfTheirOwn(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	hub := startServerArgs(t, dir, "--runtime", "bare", "--egress-image", "")
+	hub.stop()
+	hub = startServerArgs(t, dir, "--runtime", "bare", "--egress-image", "")
+	hub.mustJSON("POST", "/api/teams", map[string]any{"name": "red"}, nil)
+
+	var added egressSettings
+	for _, host := range []string{"db.example.com", "DB.example.com:05432", "db.example.com:5432", "*.example.net:8443"} {
+		hub.mustJSON("POST", "/api/settings/egress/hosts", map[string]string{"host": host}, &added)
+	}
+	want := []string{"db.example.com", "db.example.com:5432", ".example.net:8443"}
+	if !reflect.DeepEqual(added.Extra, want) {
+		t.Fatalf("extra = %q, want %q", added.Extra, want)
+	}
+
+	for _, refused := range []struct{ host, why string }{
+		{"db.example.com:0", "outside 1-65535"},
+		{"db.example.com:65536", "outside 1-65535"},
+		{"db.example.com:postgres", "not a port number"},
+		{"host.docker.internal", "the hub's own machine"},
+		{"host.docker.internal:", "the hub's own machine"},
+		{".docker.internal", "the hub's own machine"},
+		{"host.docker.internal:443", "the hub's own machine"},
+		{"host.docker.internal:8080", "the hub's own machine"},
+		{"HOST.docker.internal.:22", "the hub's own machine"},
+		{".docker.internal:8080", "the hub's own machine"},
+		{"*.host.docker.internal:8080", "the hub's own machine"},
+	} {
+		for _, team := range []string{"", "red"} {
+			resp, body := hub.do("POST", "/api/settings/egress/hosts", map[string]string{"host": refused.host, "team": team})
+			if resp.StatusCode != http.StatusBadRequest || !strings.Contains(string(body), `"egress_host_invalid"`) ||
+				!strings.Contains(string(body), refused.why) {
+				t.Errorf("adding %s to %q = %d %s, want 400 saying %q", refused.host, team, resp.StatusCode, body, refused.why)
+			}
+		}
+	}
+	var after struct {
+		egressSettings
+		Teams []struct {
+			Extra []string `json:"extra"`
+		} `json:"teams"`
+	}
+	hub.mustJSON("GET", "/api/settings/egress", nil, &after)
+	if !reflect.DeepEqual(after.Extra, want) || len(after.Teams) != 1 || len(after.Teams[0].Extra) != 0 {
+		t.Fatalf("after the refusals = %+v, want %q and no team host", after, want)
+	}
+
+	var removed egressSettings
+	hub.mustJSON("DELETE", "/api/settings/egress/hosts/"+url.PathEscape("db.example.com:5432"), nil, &removed)
+	if want := []string{"db.example.com", ".example.net:8443"}; !reflect.DeepEqual(removed.Extra, want) {
+		t.Fatalf("extra after the remove = %q, want %q", removed.Extra, want)
+	}
+}
+
 // A team holds extra egress hosts of its own, under the hub list's rules:
 // added and removed through the egress routes with the team named, shown
 // per team in the hub's order of its teams, carried through a rename, and
@@ -224,7 +285,6 @@ func TestATeamHoldsItsOwnEgressHosts(t *testing.T) {
 		status int
 		code   string
 	}{
-		{map[string]string{"host": "pkg.example.dev:8443", "team": "red"}, http.StatusBadRequest, "egress_host_invalid"},
 		{map[string]string{"host": "10.0.0.1", "team": "red"}, http.StatusBadRequest, "egress_host_invalid"},
 		{map[string]string{"host": "pkg.example.dev", "team": "green"}, http.StatusNotFound, "team_not_found"},
 	} {
