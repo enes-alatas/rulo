@@ -1,4 +1,4 @@
-import type { EgressGroup, EgressView } from './api'
+import { api, type EgressGroup, type EgressView } from './api'
 
 // Whether a change to the list is still on its way: egress is walled, and
 // the proxy last loaded a list older than the current one. No
@@ -46,4 +46,25 @@ export function egressAllows(view: EgressView, host: string): boolean {
     if (at.startsWith('.')) return name.endsWith(at) || name === at.slice(1)
     return name === at
   })
+}
+
+// What is wrong with an entry's port, before it is sent (#2023): the port of
+// `host:port` is a number from 1 to 65535. Undefined for an entry with no
+// port, and for one that isn't a host and a port, such as a URL or an IPv6
+// address, whose fault is another and the hub names it.
+export function portError(entry: string): string | undefined {
+  const port = /^[^:/]+:([^:/]*)$/.exec(entry.trim())?.[1].trim()
+  if (port === undefined) return undefined
+  if (/^\d+$/.test(port) && Number(port) >= 1 && Number(port) <= 65535) return undefined
+  return port
+    ? `"${port}" is not a port: use a number from 1 to 65535.`
+    : 'Give a port after the colon, a number from 1 to 65535, or leave the colon out.'
+}
+
+// Adds an entry to the hub's list, or a team's: refused here for its port,
+// with nothing sent, or by the hub for its own reason.
+export async function addHost(entry: string, team: string): Promise<EgressView> {
+  const wrong = portError(entry)
+  if (wrong) throw new Error(wrong)
+  return api.addEgressHost(entry, team)
 }

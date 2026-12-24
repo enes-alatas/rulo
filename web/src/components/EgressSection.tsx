@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError, type EgressView } from '../api'
 import { messageTime } from './MessageKnot'
-import { applying, countHosts, filterHosts, scopeHosts } from '../egress'
+import { addHost, applying, countHosts, filterHosts, scopeHosts } from '../egress'
 import { Copyable } from './Copyable'
 import { Marked } from './Marked'
 import { DisclosureIcon, PlusIcon } from './Icons'
@@ -290,7 +290,7 @@ function Row({ host, added, children }: { host: string; added: boolean; children
 
 // Adding a host, over the list: what an entry may be, and the hub's reason
 // when it refuses one, kept beside what was typed.
-function AddHostDialog({
+export function AddHostDialog({
   team,
   onClose,
   onAdded,
@@ -309,7 +309,7 @@ function AddHostDialog({
     setBusy(true)
     setError('')
     try {
-      qc.setQueryData(['egress'], await api.addEgressHost(h, team))
+      qc.setQueryData(['egress'], await addHost(h, team))
       onAdded(h)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -346,8 +346,12 @@ function AddHostDialog({
         </button>
       </form>
       <div className="egress-note">
-        A name, not an address or a URL. A leading dot allows a domain and everything under it. Ports other
-        than 80 and 443 are set with <Copyable text="--egress-allow" />.
+        A name, not an address or a URL. A leading dot allows a domain and everything under it. An entry opens
+        ports 80 and 443, or only the port it names, as in <code>db.example.com:5432</code>.
+      </div>
+      <div className="egress-note">
+        A port opens a tunnel through the proxy. A program that can't use an HTTP proxy, as most database
+        clients can't, also needs a tunnelling tool in the workstation.
       </div>
       {error && (
         <div className="form-error" role="alert">

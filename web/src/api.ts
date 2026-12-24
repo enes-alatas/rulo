@@ -869,8 +869,8 @@ export interface LoginCheckRecord {
 // The fleet's workstation egress allowlist (#542, ADR-0028): the built-in
 // hosts in groups, each with why it is there, and the operator's own, which
 // the hub's one egress proxy takes while the hub runs. An entry is `host` or
-// `host:port`, stored trimmed and lowercased; the page adds names only, and
-// a port comes from --egress-allow.
+// `host:port`, stored trimmed and lowercased: one with a port opens that port
+// alone, one without opens 80 and 443.
 export interface EgressGroup {
   reason: string
   hosts: string[]
