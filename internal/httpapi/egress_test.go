@@ -23,14 +23,18 @@ import (
 type copyingWall struct {
 	failing     bool
 	copies      chan struct{} // told of each team copy, when set
+	fleetCopies [][]string    // each fleet list handed over
 	teamApplied map[string][]string
 	teamAt      time.Time
 }
 
-func (wall *copyingWall) EgressEnabled() bool                            { return true }
-func (wall *copyingWall) EgressGateway() string                          { return "" }
-func (wall *copyingWall) SetFleetEgress(context.Context, []string) error { return nil }
-func (wall *copyingWall) FleetEgressApplied() time.Time                  { return time.Time{} }
+func (wall *copyingWall) EgressEnabled() bool           { return true }
+func (wall *copyingWall) EgressGateway() string         { return "" }
+func (wall *copyingWall) FleetEgressApplied() time.Time { return time.Time{} }
+func (wall *copyingWall) SetFleetEgress(_ context.Context, hosts []string) error {
+	wall.fleetCopies = append(wall.fleetCopies, slices.Clone(hosts))
+	return nil
+}
 func (wall *copyingWall) TeamEgressApplied() (map[string][]string, time.Time) {
 	return wall.teamApplied, wall.teamAt
 }
@@ -132,5 +136,34 @@ func TestALoopsMoveWaitsForATeamHostChange(t *testing.T) {
 	case <-wall.copies:
 	case <-time.After(5 * time.Second):
 		t.Fatal("the move never copied the team hosts once egressMu was free")
+	}
+}
+
+// Many hosts in one add reach the proxy as one new list, and an add that is
+// refused or changes nothing hands it none (#2028).
+func TestManyEgressHostsReachTheProxyOnce(t *testing.T) {
+	db, err := sqlitetest.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	wall := &copyingWall{}
+	server := &Server{Store: db, Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Egress: wall}
+	for _, add := range []struct {
+		body   string
+		status int
+	}{
+		{`{"hosts":["a.example","b.example","c.example"]}`, http.StatusOK},
+		{`{"hosts":["c.example","a.example"]}`, http.StatusOK},
+		{`{"hosts":["d.example","10.0.0.1"]}`, http.StatusBadRequest},
+	} {
+		recorder := httptest.NewRecorder()
+		server.handleAddEgressHost(recorder, httptest.NewRequest("POST", "/api/settings/egress/hosts", strings.NewReader(add.body)))
+		if recorder.Code != add.status {
+			t.Fatalf("%s answered %d %s, want %d", add.body, recorder.Code, recorder.Body, add.status)
+		}
+	}
+	if len(wall.fleetCopies) != 1 || !slices.Equal(wall.fleetCopies[0], []string{"a.example", "b.example", "c.example"}) {
+		t.Errorf("lists handed to the proxy = %q, want one with all three", wall.fleetCopies)
 	}
 }

@@ -253,6 +253,84 @@ func TestEgressHostsTakeAPortOfTheirOwn(t *testing.T) {
 	}
 }
 
+// One request adds many hosts, to the hub's list or a team's: each once,
+// in the order sent, a host already listed left where it is. It is all or
+// nothing: one refused entry stores none, and the answer names every
+// refused one, as it was sent, with a reason that doesn't repeat it (#2028).
+func TestEgressHostsAddManyAtOnce(t *testing.T) {
+	t.Parallel()
+	hub := startServerArgs(t, t.TempDir(), "--runtime", "bare", "--egress-image", "")
+	hub.mustJSON("POST", "/api/teams", map[string]any{"name": "red"}, nil)
+	hub.mustJSON("POST", "/api/teams", map[string]any{"name": "blue"}, nil)
+
+	type settings struct {
+		egressSettings
+		Teams []struct {
+			Team  string   `json:"team"`
+			Extra []string `json:"extra"`
+		} `json:"teams"`
+	}
+	var view settings
+	five := []string{"static.crates.io", "index.crates.io", "*.Example.dev", "db.example.com:5432", "pkg.example.org"}
+	hub.mustJSON("POST", "/api/settings/egress/hosts", map[string]any{"hosts": five}, &view)
+	want := []string{"static.crates.io", "index.crates.io", ".example.dev", "db.example.com:5432", "pkg.example.org"}
+	if !reflect.DeepEqual(view.Extra, want) {
+		t.Fatalf("extra after adding five = %q, want %q", view.Extra, want)
+	}
+
+	hub.mustJSON("POST", "/api/settings/egress/hosts",
+		map[string]any{"hosts": []string{"new.example", "INDEX.crates.io.", "new.example"}}, &view)
+	want = append(want, "new.example")
+	if !reflect.DeepEqual(view.Extra, want) {
+		t.Fatalf("extra after repeats = %q, want %q", view.Extra, want)
+	}
+
+	type refusedHost struct{ Host, Reason string }
+	mixed := []string{"one.example", "10.0.0.1", "two.example", "host.docker.internal:8080", "three.example", "`user@four.example`"}
+	for _, team := range []string{"", "red"} {
+		resp, body := hub.do("POST", "/api/settings/egress/hosts", map[string]any{"hosts": mixed, "team": team})
+		var refusal struct {
+			Error, Code string
+			Refused     []refusedHost
+		}
+		if err := json.Unmarshal(body, &refusal); err != nil {
+			t.Fatalf("refusal body %s: %v", body, err)
+		}
+		if resp.StatusCode != http.StatusBadRequest || refusal.Code != "egress_host_invalid" || len(refusal.Refused) != 3 {
+			t.Fatalf("adding %q to %q = %d %s, want 400 naming three entries", mixed, team, resp.StatusCode, body)
+		}
+		for i, expect := range []refusedHost{
+			{"10.0.0.1", "host names only"},
+			{"host.docker.internal:8080", "this would open the hub's own machine"},
+			{"`user@four.example`", "not a host name"},
+		} {
+			got := refusal.Refused[i]
+			if got.Host != expect.Host || !strings.HasPrefix(got.Reason, expect.Reason) ||
+				!strings.Contains(refusal.Error, `"`+strings.ReplaceAll(got.Host, "`", "'")+`": `+got.Reason) {
+				t.Errorf("refused[%d] = %+v in %q, want %s and a reason starting %q, both in the error too", i, got, refusal.Error, expect.Host, expect.Reason)
+			}
+		}
+	}
+	hub.mustJSON("GET", "/api/settings/egress", nil, &view)
+	if !reflect.DeepEqual(view.Extra, want) || len(view.Teams[0].Extra) != 0 {
+		t.Fatalf("after the refusals = %+v, want nothing stored", view)
+	}
+
+	hub.mustJSON("POST", "/api/settings/egress/hosts",
+		map[string]any{"hosts": []string{"red-one.example", "red-two.example"}, "team": "red"}, &view)
+	if got := view.Teams[0].Extra; !reflect.DeepEqual(got, []string{"red-one.example", "red-two.example"}) {
+		t.Errorf("red's hosts = %q, want the two added", got)
+	}
+	if !reflect.DeepEqual(view.Extra, want) || len(view.Teams[1].Extra) != 0 {
+		t.Errorf("adding to red changed another list: %+v", view)
+	}
+
+	// neither field names a host
+	if resp, body := hub.do("POST", "/api/settings/egress/hosts", map[string]any{"hosts": []string{}}); resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("an add with no host = %d %s, want 400", resp.StatusCode, body)
+	}
+}
+
 // A team holds extra egress hosts of its own, under the hub list's rules:
 // added and removed through the egress routes with the team named, shown
 // per team in the hub's order of its teams, carried through a rename, and

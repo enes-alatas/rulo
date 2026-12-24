@@ -214,6 +214,21 @@ func Validate(entry string) error {
 	return err
 }
 
+// EntryError is why an entry can't be allowlisted. Reason stands without the
+// entry in it, for a caller that shows the entry itself (#2028).
+type EntryError struct {
+	Entry  string
+	Reason string
+}
+
+func (refusal *EntryError) Error() string {
+	return fmt.Sprintf("%q: %s", refusal.Entry, refusal.Reason)
+}
+
+func refuse(entry, reason string, args ...any) error {
+	return &EntryError{Entry: entry, Reason: fmt.Sprintf(reason, args...)}
+}
+
 // parseEntry reads one entry into the host and the ports it permits. It is
 // the single definition of what an entry means: New keeps what it accepts,
 // Validate reports what it rejects, and neither can drift from the other.
@@ -242,10 +257,10 @@ func parseEntry(entry string, incoming bool) (host string, ports map[string]bool
 	}
 	number, err := strconv.Atoi(rawPort)
 	if err != nil {
-		return "", nil, fmt.Errorf("%q: %q is not a port number — the allowlist names ports, not schemes", entry, rawPort)
+		return "", nil, refuse(entry, "%q is not a port number — the allowlist names ports, not schemes", rawPort)
 	}
 	if number < 1 || number > 65535 {
-		return "", nil, fmt.Errorf("%q: port %d is outside 1-65535", entry, number)
+		return "", nil, refuse(entry, "port %d is outside 1-65535", number)
 	}
 	permitted[strconv.Itoa(number)] = true
 	return normalize(rawHost), permitted, nil
@@ -270,20 +285,20 @@ func domainForm(host string) string {
 func validHost(entry, host string) error {
 	switch {
 	case strings.TrimSpace(host) == "":
-		return fmt.Errorf("%q: no host", entry)
+		return refuse(entry, "no host")
 	case strings.Contains(host, "/"):
-		return fmt.Errorf("%q: a host, not a URL — drop the scheme and path", entry)
+		return refuse(entry, "a host, not a URL — drop the scheme and path")
 	case strings.ContainsAny(host, ":[]"):
 		// cutPort split at the last colon, so a colon still here means an
 		// IPv6 literal. The allowlist is names only: matching happens before
 		// resolution, so an address has nothing to match (ADR-0028).
-		return fmt.Errorf("%q: host names only — an IP literal cannot be allowlisted", entry)
+		return refuse(entry, "host names only — an IP literal cannot be allowlisted")
 	case strings.Contains(host, "*"):
 		// A wildcard would match nothing at the wall but everything a cloud
 		// environment reads it as (ADR-0056); the domain form says it here.
-		return fmt.Errorf("%q: no wildcards — write .example.com for a domain and everything under it", entry)
+		return refuse(entry, "no wildcards — write .example.com for a domain and everything under it")
 	case strings.ContainsAny(host, " \t\r\n@?#"):
-		return fmt.Errorf("%q: %q is not a host name", entry, host)
+		return refuse(entry, "not a host name")
 	}
 	labels := strings.Split(strings.Trim(normalize(host), "."), ".")
 	if strings.HasPrefix(strings.TrimSpace(host), ".") && len(labels) < 2 {
@@ -291,18 +306,18 @@ func validHost(entry, host string) error {
 		// wall and in every cloud environment, which an operator never means:
 		// they dropped the name. Two labels is the floor; .co.uk still passes,
 		// since telling a public suffix apart takes a list we don't carry (#981).
-		return fmt.Errorf("%q: name the domain, not a top-level one — write .example.com", entry)
+		return refuse(entry, "name the domain, not a top-level one — write .example.com")
 	}
 	for _, label := range labels {
 		if label == "" {
-			return fmt.Errorf("%q: %q is not a host name", entry, host)
+			return refuse(entry, "not a host name")
 		}
 	}
 	if numericLabel(labels[len(labels)-1]) {
 		// A name ending in a number is an IPv4 address to a URL parser and
 		// to inet_aton, in any of their spellings: 10.0.0.1, 127.1,
 		// 2130706433, 0x7f000001. No top-level domain is one (#901).
-		return fmt.Errorf("%q: host names only — an IP literal cannot be allowlisted", entry)
+		return refuse(entry, "host names only — an IP literal cannot be allowlisted")
 	}
 	return nil
 }
