@@ -300,7 +300,9 @@ func validHost(entry, host string) error {
 		// A wildcard would match nothing at the wall but everything a cloud
 		// environment reads it as (ADR-0056); the domain form says it here.
 		return refuse(entry, "no wildcards — write .example.com for a domain and everything under it")
-	case strings.ContainsAny(host, " \t\r\n@?#"):
+	case strings.ContainsAny(host, " \t\r\n@?#`\"'<>(),;"):
+		// The quotes, brackets and separators a paste brings along: kept, they
+		// make an entry no request can match.
 		return refuse(entry, "not a host name")
 	}
 	labels := strings.Split(strings.Trim(normalize(host), "."), ".")

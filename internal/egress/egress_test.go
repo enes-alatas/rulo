@@ -509,3 +509,13 @@ func TestAURLIsRefusedAsAURL(t *testing.T) {
 		}
 	}
 }
+
+// What a paste carries around a host, or between two, isn't part of a name:
+// stored with it, the entry would be listed and permit nothing.
+func TestAHostWithItsPunctuationIsRefused(t *testing.T) {
+	for _, entry := range []string{"`db.example.com`", "'db.example.com'", "\"db.example.com\"", "<db.example.com>", "(db.example.com)", "db.example.com;", "a.example.com,b.example.com"} {
+		if _, err := Canonical(entry); err == nil || !strings.Contains(err.Error(), "not a host name") {
+			t.Errorf("Canonical(%q) = %v, want it refused as no host name", entry, err)
+		}
+	}
+}
