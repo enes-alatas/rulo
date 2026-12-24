@@ -297,7 +297,7 @@ try {
   await gone(remove, 'the removed login')
 
   // Egress opens as a dialog from its summary (#971), and adding a host as a
-  // second one over it, whose hint carries a chip.
+  // second one over it.
   step = 'Egress'
   await page.getByRole('button', { name: 'Manage', exact: true }).click()
   const egress = page.getByRole('dialog', { name: 'Egress' })
@@ -323,15 +323,41 @@ try {
     throw new Error(`${step}: Add a host did not open on its Host field`)
   }
 
+  // A port of its own (#2023): one that is no port is refused on the page,
+  // and a host:port lands on the list under it.
+  await addHost.getByLabel('Host').fill('db.example.com:70000')
+  await addHost.getByRole('button', { name: 'Add', exact: true }).click()
+  await see(addHost.getByText('is not a port', { exact: false }), 'the refused port')
+  await addHost.getByLabel('Host').fill('db.example.com:5432')
+  await addHost.getByRole('button', { name: 'Add', exact: true }).click()
+  await gone(addHost, 'Add a host, once the host is added,')
+  await see(egress.getByText('db.example.com:5432', { exact: true }), 'the added host with its port')
+
+  // Settings → Cloud (#865): the guided setup turns the cloud listener on,
+  // for real, on a port beside the fixture hub's own, and checks an address
+  // that can't resolve, so the check names the stage it stopped at. The
+  // address goes in as Tailscale prints one, with a trailing slash and an
+  // upper-case letter, which the hub stores normalized.
+  step = 'Cloud'
+  await page.goto(base + '/settings')
+  await see(page.getByRole('heading', { name: 'Cloud', exact: true }), 'the Cloud section')
+  await page.getByRole('button', { name: 'Set up cloud loops' }).click()
+  const setup = page.getByRole('dialog', { name: 'Set up cloud loops' })
+  const cloudListen = `127.0.0.1:${Number(new URL(base).port) + 2}`
+  await setup.getByLabel('Listen on').fill(cloudListen)
+  await setup.getByRole('button', { name: 'Turn on' }).click()
+  await see(setup.getByText(`The cloud listener is on, at ${cloudListen}.`), 'the listener on')
+  await setup.getByRole('button', { name: 'Next' }).click()
   // A literal to type copies on a click (#870): the clipboard holds the
   // command afterwards, and the chip says so. This one sits in a modal
   // dialog, where the rest of the page is inert.
   step = 'copy chip'
-  const chip = addHost.getByRole('button', { name: 'Copy --egress-allow' })
+  const command = 'cloudflared tunnel login'
+  const chip = setup.getByRole('button', { name: `Copy ${command}` })
   await chip.click()
   await see(page.locator('.copyable.copied'), 'the copied chip')
   const copied = await page.evaluate(() => globalThis.navigator.clipboard.readText())
-  if (copied !== '--egress-allow') throw new Error(`${step}: the clipboard holds ${JSON.stringify(copied)}`)
+  if (copied !== command) throw new Error(`${step}: the clipboard holds ${JSON.stringify(copied)}`)
   // Over plain http on a LAN address there is no clipboard API, so the copy
   // goes through execCommand (#870): with writeText refused, the clipboard
   // still holds the command. Where execCommand refuses too, the click
@@ -351,7 +377,7 @@ try {
     throw new Error(`${step}: copying without the clipboard API took focus off the chip`)
   }
   const byCommand = await page.evaluate(() => globalThis.navigator.clipboard.readText())
-  if (byCommand !== '--egress-allow') {
+  if (byCommand !== command) {
     throw new Error(`${step}: without the clipboard API the clipboard holds ${JSON.stringify(byCommand)}`)
   }
   await sleep(1600)
@@ -361,27 +387,13 @@ try {
   await chip.click()
   const title = await chip.getAttribute('title')
   const selected = await page.evaluate(() => String(globalThis.getSelection()))
-  if (title !== 'Selected: press Ctrl+C' || selected !== '--egress-allow') {
+  if (title !== 'Selected: press Ctrl+C' || selected !== command) {
     throw new Error(
       `${step}: with no way to copy, the chip said ${JSON.stringify(title)} and selected ${JSON.stringify(selected)}`,
     )
   }
 
-  // Settings → Cloud (#865): the guided setup turns the cloud listener on,
-  // for real, on a port beside the fixture hub's own, and checks an address
-  // that can't resolve, so the check names the stage it stopped at. The
-  // address goes in as Tailscale prints one, with a trailing slash and an
-  // upper-case letter, which the hub stores normalized.
-  step = 'Cloud'
-  await page.goto(base + '/settings')
-  await see(page.getByRole('heading', { name: 'Cloud', exact: true }), 'the Cloud section')
-  await page.getByRole('button', { name: 'Set up cloud loops' }).click()
-  const setup = page.getByRole('dialog', { name: 'Set up cloud loops' })
-  const cloudListen = `127.0.0.1:${Number(new URL(base).port) + 2}`
-  await setup.getByLabel('Listen on').fill(cloudListen)
-  await setup.getByRole('button', { name: 'Turn on' }).click()
-  await see(setup.getByText(`The cloud listener is on, at ${cloudListen}.`), 'the listener on')
-  await setup.getByRole('button', { name: 'Next' }).click()
+  step = 'Cloud address'
   await setup.getByLabel('Public address').fill('https://Rulo.invalid/')
   await setup.getByRole('button', { name: 'Check', exact: true }).click()
   await see(setup.locator('.cloud-check .bad'), 'the stage the check stopped at')

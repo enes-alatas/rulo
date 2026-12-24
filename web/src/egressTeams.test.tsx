@@ -130,11 +130,11 @@ describe("adding and removing a team's host", () => {
     expect(scopeHosts(got, '')).toEqual(view().extra)
   })
 
-  it('refuses a port or an IP literal under a team as under All', async () => {
-    const refusal = { error: 'a port is set with --egress-allow', code: 'egress_host_invalid' }
+  it('passes on a refused entry under a team as under All', async () => {
+    const refusal = { error: "this would open the hub's own machine", code: 'egress_host_invalid' }
     for (const team of ['', 'docs']) {
       answer(400, refusal)
-      await expect(api.addEgressHost('pkg.example.dev:8443', team)).rejects.toEqual(
+      await expect(api.addEgressHost('host.docker.internal:8080', team)).rejects.toEqual(
         new ApiError(400, refusal.error, 'egress_host_invalid'),
       )
     }
