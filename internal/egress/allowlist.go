@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 // HostGroup is a run of built-in hosts and the one reason they are there,
@@ -304,6 +305,12 @@ func validHost(entry, host string) error {
 		// The quotes, brackets and separators a paste brings along: kept, they
 		// make an entry no request can match.
 		return refuse(entry, "not a host name")
+	case strings.Trim(host, ".") != "" && !strings.ContainsFunc(host, letterOrDigit):
+		// A pasted list's bullet, a lone hyphen or its like, which the page
+		// sends as an entry of its own (#2032). The whole host is judged, not
+		// each label, so an odd name a client could ask for still stands. A
+		// host of dots alone is left to the checks below, which say more.
+		return refuse(entry, "not a host name — it has no letter or digit")
 	}
 	labels := strings.Split(strings.Trim(normalize(host), "."), ".")
 	if strings.HasPrefix(strings.TrimSpace(host), ".") && len(labels) < 2 {
@@ -325,6 +332,10 @@ func validHost(entry, host string) error {
 		return refuse(entry, "host names only — an IP literal cannot be allowlisted")
 	}
 	return nil
+}
+
+func letterOrDigit(char rune) bool {
+	return unicode.IsLetter(char) || unicode.IsDigit(char)
 }
 
 // numericLabel reports whether label is a number as an IPv4 parser reads

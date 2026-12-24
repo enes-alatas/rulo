@@ -60,6 +60,8 @@ func TestValidateRejectsWhatWouldPermitNothing(t *testing.T) {
 		"example.com", "example.com:8080", "  api.github.com  ", ".example.com", "host.docker.internal:65535",
 		// a number short of the last label is a name, not an address (#901)
 		"1e100.net", "123.example.com", "0x7f.example.com", "example.0xg",
+		// an underscore or a hyphen beside a letter is part of a name (#2032)
+		"my_db.example.com", "my-db.example.com", "-.example.com",
 	} {
 		if err := Validate(entry); err != nil {
 			t.Errorf("Validate(%q) = %v, want nil", entry, err)
@@ -516,6 +518,16 @@ func TestAHostWithItsPunctuationIsRefused(t *testing.T) {
 	for _, entry := range []string{"`db.example.com`", "'db.example.com'", "\"db.example.com\"", "<db.example.com>", "(db.example.com)", "db.example.com;", "a.example.com,b.example.com"} {
 		if _, err := Canonical(entry); err == nil || !strings.Contains(err.Error(), "not a host name") {
 			t.Errorf("Canonical(%q) = %v, want it refused as no host name", entry, err)
+		}
+	}
+}
+
+// A pasted bulleted list sends its bullets as entries of their own. None is
+// a name, so each is refused, with a reason that says what it lacks (#2032).
+func TestAnEntryWithNoLetterOrDigitIsRefused(t *testing.T) {
+	for _, entry := range []string{"-", " - ", "--", "-:443", "*.-", ".-.-", "_", "•", "–"} {
+		if _, err := Canonical(entry); err == nil || !strings.Contains(err.Error(), "no letter or digit") {
+			t.Errorf("Canonical(%q) = %v, want it refused for having no letter or digit", entry, err)
 		}
 	}
 }
