@@ -307,7 +307,7 @@ jobs:
         run: make vet-darwin
       - name: golangci-lint
         if: needs.changes.outputs.unit == 'true'
-        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
         with:
           # Pinned, so a golangci-lint release can't turn main red on its own
           # (#738). Bump it when go.mod's toolchain moves: a binary built
