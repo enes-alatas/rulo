@@ -21,10 +21,6 @@ import (
 const (
 	egressPort = "3128"
 
-	// egressGatewayHost is the alias the proxy reaches the operator's machine
-	// by, and so the name a loop's hub traffic is addressed to (ADR-0026).
-	egressGatewayHost = "host.docker.internal"
-
 	// egressSpecKey labels a proxy container with the configuration it was
 	// created with, under both prefixes (labelFlags).
 	egressSpecKey = "egress.spec"
@@ -479,7 +475,7 @@ func (rt *Runtime) egressRunArgv(imageID string) []string {
 		"--name", rt.egressContainer(),
 		"--restart", "unless-stopped",
 		"--network", rt.egressNetwork(),
-		"--add-host", egressGatewayHost + ":host-gateway",
+		"--add-host", egress.GatewayHost + ":host-gateway",
 		// the relay's file holds the ingest key: in memory, never on disk
 		"--tmpfs", relayDir + ":rw,noexec,nosuid,nodev,size=1m,mode=0700",
 	}
@@ -514,7 +510,7 @@ func (rt *Runtime) EgressGateway() string {
 	if !rt.egressEnabled() || rt.mcpPort == "" {
 		return ""
 	}
-	return egressGatewayHost + ":" + rt.mcpPort
+	return egress.GatewayHost + ":" + rt.mcpPort
 }
 
 // egressSpecHash identifies the configuration a running proxy was created

@@ -83,9 +83,10 @@ func (server *Server) handleGetEgress(w http.ResponseWriter, r *http.Request) {
 	server.writeEgressView(w, r)
 }
 
-// handleAddEgressHost adds one host. A port is refused: these routes name
-// hosts, and a port beyond 80 and 443 stays a decision taken at the
-// terminal with --egress-allow. A host already listed changes nothing.
+// handleAddEgressHost adds one host, on 80 and 443 or on the one port the
+// entry names (#2022). The hub's own machine is refused, with a port or
+// without: a loop reaches the hub on the loop listener's port and no other
+// (#238). A host already listed changes nothing.
 func (server *Server) handleAddEgressHost(w http.ResponseWriter, r *http.Request) {
 	var req addEgressHostReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -97,9 +98,9 @@ func (server *Server) handleAddEgressHost(w http.ResponseWriter, r *http.Request
 		server.jsonErrCode(w, 400, codeEgressHostInvalid, "%v", err)
 		return
 	}
-	if egress.HasPort(entry) {
+	if egress.OpensGateway(entry) {
 		server.jsonErrCode(w, 400, codeEgressHostInvalid,
-			"%q: a host without a port; ports are set with `--egress-allow` when the hub starts", req.Host)
+			"%q: this would open the hub's own machine; loops reach the hub on its loop port already, and on no other", req.Host)
 		return
 	}
 	server.changeEgressHosts(w, r, req.Team, func(hosts []string) []string {
