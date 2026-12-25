@@ -253,7 +253,8 @@ func TestAUsersLoginsAreTheirsToSeeAndGoWithThem(t *testing.T) {
 // adaLoginToken is the synthetic access token of the login named ada.
 const adaLoginToken = "sk-ant-oat01-fixture-login-ada"
 
-// lastAuthorization is the Authorization header the stand-in last saw.
+// lastAuthorization is the Authorization header of the last model request
+// the stand-in saw.
 func lastAuthorization(fake *anthropicFake) string {
 	fake.Mu.Lock()
 	defer fake.Mu.Unlock()

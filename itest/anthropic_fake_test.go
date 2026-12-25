@@ -26,8 +26,9 @@ type anthropicFake struct {
 	*httptest.Server
 	Mu       sync.Mutex
 	Messages []apiMessage
-	// Authorizations is every request's Authorization header, admitted or
-	// not, so a test can tell which token a refused request carried.
+	// Authorizations is every model request's Authorization header, admitted
+	// or not, so a test can tell which token a refused request carried. The
+	// hub's own reads of the model lists are left out: they come at any time.
 	Authorizations []string
 	token          string
 }
@@ -44,9 +45,11 @@ func newAnthropicFake(t *testing.T, token string) *anthropicFake {
 
 func (fake *anthropicFake) serve(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
-	fake.Mu.Lock()
-	fake.Authorizations = append(fake.Authorizations, r.Header.Get("Authorization"))
-	fake.Mu.Unlock()
+	if r.URL.Path == "/v1/messages" {
+		fake.Mu.Lock()
+		fake.Authorizations = append(fake.Authorizations, r.Header.Get("Authorization"))
+		fake.Mu.Unlock()
+	}
 	if r.Header.Get("Authorization") != "Bearer "+fake.token {
 		w.WriteHeader(http.StatusUnauthorized)
 		_, _ = io.WriteString(w, `{"type":"error","error":{"type":"authentication_error","message":"invalid token"}}`)
