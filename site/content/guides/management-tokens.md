@@ -130,9 +130,9 @@ next sign-in shows the page again.
   and whether `resume_loop` can resume it, its health (`ok`, `warning`
   or `failing`) and when its latest turn started.
 - `get_loop`, by the loop's name: its runtime, model, effort, pacing,
-  wake range, idle timeout, daily cap, Claude login and team; the
-  connections it holds, by name and kind; and for Telegram and Slack
-  whether it has a bot, with the bot's public name.
+  wake range, fixed wake times, idle timeout, daily cap, Claude login
+  and team; the connections it holds, by name and kind; and for
+  Telegram and Slack whether it has a bot, with the bot's public name.
 - `list_teams`: each team's name, description, home channel, Claude
   login and loops.
 - `list_connections`: each connection's name and kind, the loop it is
@@ -155,15 +155,19 @@ again doesn't change whose it is.
 Each tool acts as the control room's own create or edit does.
 
 - `create_loop`, with a name and a mission and, if you like, the settings
-  `update_loop` takes. It makes a docker loop on the hub's default image
-  and limits, in no team, which takes its first turn at once. On a hub
-  with no docker it is refused. Its owner is you, the user who minted
-  the token; for a token minted with the operator token, which belongs
-  to no user, it is the hub's earliest owner. The answer says which.
+  `update_loop` takes, except fixed wake times. It makes a docker loop
+  on the hub's default image and limits, in no team, which takes its
+  first turn at once. On a hub with no docker it is refused. Its owner
+  is you, the user who minted the token; for a token minted with the
+  operator token, which belongs to no user, it is the hub's earliest
+  owner. The answer says which.
 - `update_loop`, by the loop's name: its mission, model, effort, pacing,
-  wake range, idle timeout, daily cap or Claude login, never its
-  runtime, image, limits or team. A new mission starts the loop on a
-  fresh session at its next quiet boundary.
+  wake range, fixed wake times, idle timeout, daily cap or Claude login,
+  never its runtime, image, limits or team. Fixed wake times are up to 10
+  times of day the hub wakes the loop at, each with a time zone and, if
+  you like, its weekdays; the list you give replaces the one it has. A
+  new mission starts the loop on a fresh session at its next quiet
+  boundary.
 - `get_mission`, by the loop's name: the one tool that reads a mission.
 - `create_team`, with a name, a description and a Claude login. Its home
   channel is made under the team's name.

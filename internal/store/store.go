@@ -528,9 +528,12 @@ type Loop struct {
 	MinWakeSec      int    `json:"min_wake_sec"`
 	MaxWakeSec      int    `json:"max_wake_sec"`
 	IdleTimeoutSec  int    `json:"idle_timeout_sec"`
-	Pacing          string `json:"pacing"`    // fixed|self
-	Effort          string `json:"effort"`    // ""|low|medium|high|xhigh|max
-	Subagents       string `json:"subagents"` // allowed|off
+	Pacing          string `json:"pacing"` // fixed|self
+	// FixedWakes are the times the hub wakes the loop at beside the wakes
+	// it asks for, never nil once read from the store (ADR-0026, #1898).
+	FixedWakes []FixedWake `json:"fixed_wakes"`
+	Effort     string      `json:"effort"`    // ""|low|medium|high|xhigh|max
+	Subagents  string      `json:"subagents"` // allowed|off
 	// DailyCapUSD is the loop's own daily USD cap, 0 for none (#652).
 	DailyCapUSD float64 `json:"daily_cap_usd"`
 	// ClaudeLogin is the Claude login the loop names as its own, "" for
@@ -1125,10 +1128,37 @@ type Event struct {
 }
 
 type ScheduleEntry struct {
-	LoopID     string `json:"loop_id"`
-	NextTickAt int64  `json:"next_tick_at"` // 0 = no tick scheduled (paused)
-	LastTickAt int64  `json:"last_tick_at"`
+	LoopID string `json:"loop_id"`
+	// NextTickAt is the wake the loop asked for or its interval gives, 0
+	// while it is paused. NextWakeAt counts its fixed wake times in too.
+	NextTickAt int64 `json:"next_tick_at"`
+	// FixedAt is when the next of its fixed wake times comes, 0 for a loop
+	// that has none or is paused.
+	FixedAt    int64 `json:"fixed_at"`
+	LastTickAt int64 `json:"last_tick_at"`
 }
+
+// NextWakeAt is the loop's next wake: its own or a fixed one, whichever
+// comes first, and 0 for neither.
+func (entry *ScheduleEntry) NextWakeAt() int64 {
+	if entry.NextTickAt == 0 || entry.FixedAt == 0 {
+		return max(entry.NextTickAt, entry.FixedAt)
+	}
+	return min(entry.NextTickAt, entry.FixedAt)
+}
+
+// FixedWake is a time of day an operator set for the hub to wake a loop
+// at, whatever the loop asked for (#1898).
+type FixedWake struct {
+	Time string `json:"time"` // HH:MM
+	Zone string `json:"zone"` // a tz database name, such as Europe/Berlin
+	// Days are the weekdays it comes on, WeekdayNames in week order; empty
+	// is every day.
+	Days []string `json:"days"`
+}
+
+// WeekdayNames are the names FixedWake.Days takes, in week order.
+var WeekdayNames = []string{"mon", "tue", "wed", "thu", "fri", "sat", "sun"}
 
 type InboxItem struct {
 	ID       int64  `json:"id"`
@@ -1169,6 +1199,8 @@ type LoopEdit struct {
 	MinWakeSec      *int
 	MaxWakeSec      *int
 	IdleTimeoutSec  *int
+	// FixedWakes replaces the loop's fixed wake times whole.
+	FixedWakes *[]FixedWake
 
 	// TGBotToken and TGBotUsername move together: the username is what the
 	// token's own GetMe answered, so writing one without the other would
@@ -1720,6 +1752,8 @@ type EventStore interface {
 
 type ScheduleStore interface {
 	Set(ctx context.Context, loopID string, nextTickAt int64) error
+	// SetFixed writes FixedAt alone, as Set writes NextTickAt alone.
+	SetFixed(ctx context.Context, loopID string, fixedAt int64) error
 	Get(ctx context.Context, loopID string) (*ScheduleEntry, error)
 	SetLastTick(ctx context.Context, loopID string, at int64) error
 	All(ctx context.Context) ([]*ScheduleEntry, error)

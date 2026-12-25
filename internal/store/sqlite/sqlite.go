@@ -251,7 +251,7 @@ const loopCols = `id, name, mission, model, workspace_mode, workspace_path, repo
 var loopReadCols = loopCols + `,
 	created_by, updated_by, doing, doing_at, hub_mcp_token_hash <> '', hub_mcp_token_hash,
 	cloud_allowlist_digest, cloud_allowlist_confirmed_at, cloud_check, cloud_script_digest, paused_by, COALESCE(team, ''),
-	background_running, background_ended, background_ended_by,
+	background_running, background_ended, background_ended_by, fixed_wakes,
 	COALESCE((SELECT claude_login FROM teams WHERE teams.name=loops.team), ''),
 	COALESCE(owner_user_id, ''), owner_dm_person,
 	` + ownerLinkCols("loops.owner_user_id")
@@ -286,7 +286,7 @@ type ownerLinks struct {
 // scanLoop reads a loops row, opening its sealed tokens.
 func (table loops) scanLoop(row interface{ Scan(...any) error }) (*store.Loop, error) {
 	var loopRecord store.Loop
-	var cloudRepos, cloudCheck, dmPerson string
+	var cloudRepos, cloudCheck, fixedWakes, dmPerson string
 	var links ownerLinks
 	err := row.Scan(&loopRecord.ID, &loopRecord.Name, &loopRecord.Mission, &loopRecord.Model, &loopRecord.WorkspaceMode, &loopRecord.WorkspacePath,
 		&loopRecord.RepoPath, &loopRecord.WorktreePath, &loopRecord.Branch, &loopRecord.TickIntervalSec, &loopRecord.MinWakeSec,
@@ -302,7 +302,7 @@ func (table loops) scanLoop(row interface{ Scan(...any) error }) (*store.Loop, e
 		&loopRecord.OwnerSlackUserID, &loopRecord.OwnerSlackDMChannel,
 		&loopRecord.CreatedBy, &loopRecord.UpdatedBy, &loopRecord.Doing, &loopRecord.DoingAt, &loopRecord.HasHubToken, &loopRecord.HubTokenHash,
 		&loopRecord.CloudAllowlistDigest, &loopRecord.CloudAllowlistConfirmedAt, &cloudCheck, &loopRecord.CloudScriptDigest, &loopRecord.PausedBy, &loopRecord.Team,
-		&loopRecord.BackgroundRunning, &loopRecord.BackgroundEnded, &loopRecord.BackgroundEndedBy, &loopRecord.TeamClaudeLogin,
+		&loopRecord.BackgroundRunning, &loopRecord.BackgroundEnded, &loopRecord.BackgroundEndedBy, &fixedWakes, &loopRecord.TeamClaudeLogin,
 		&loopRecord.OwnerUserID, &dmPerson,
 		&links.telegram, &links.telegramStatus, &links.slack, &links.slackStatus, &links.slackTeam)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -313,6 +313,12 @@ func (table loops) scanLoop(row interface{ Scan(...any) error }) (*store.Loop, e
 	}
 	if loopRecord.CloudRepos, err = decodeCloudRepos(cloudRepos); err != nil {
 		return nil, err
+	}
+	loopRecord.FixedWakes = []store.FixedWake{}
+	if fixedWakes != "" {
+		if err := json.Unmarshal([]byte(fixedWakes), &loopRecord.FixedWakes); err != nil {
+			return nil, fmt.Errorf("sqlite: a loop's fixed_wakes: %w", err)
+		}
 	}
 	if cloudCheck != "" {
 		loopRecord.CloudCheck = &store.CloudCheck{}
@@ -517,6 +523,13 @@ func (table loops) Edit(ctx context.Context, id string, edit store.LoopEdit) (*s
 	}
 	if edit.IdleTimeoutSec != nil {
 		set("idle_timeout_sec", *edit.IdleTimeoutSec)
+	}
+	if edit.FixedWakes != nil {
+		encoded, err := json.Marshal(*edit.FixedWakes)
+		if err != nil {
+			return nil, err
+		}
+		set("fixed_wakes", string(encoded))
 	}
 	if edit.TGBotToken != nil {
 		set("tg_bot_token", table.sealer.seal(*edit.TGBotToken))
@@ -1931,11 +1944,17 @@ func (table schedule) Set(ctx context.Context, loopID string, nextTickAt int64) 
 	return err
 }
 
+func (table schedule) SetFixed(ctx context.Context, loopID string, fixedAt int64) error {
+	_, err := table.db.ExecContext(ctx, `INSERT INTO schedule (loop_id, fixed_at) VALUES (?,?)
+		ON CONFLICT(loop_id) DO UPDATE SET fixed_at=excluded.fixed_at`, loopID, fixedAt)
+	return err
+}
+
 func (table schedule) Get(ctx context.Context, loopID string) (*store.ScheduleEntry, error) {
 	var entry store.ScheduleEntry
 	err := table.db.QueryRowContext(ctx,
-		`SELECT loop_id, next_tick_at, last_tick_at FROM schedule WHERE loop_id=?`, loopID).
-		Scan(&entry.LoopID, &entry.NextTickAt, &entry.LastTickAt)
+		`SELECT loop_id, next_tick_at, fixed_at, last_tick_at FROM schedule WHERE loop_id=?`, loopID).
+		Scan(&entry.LoopID, &entry.NextTickAt, &entry.FixedAt, &entry.LastTickAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, store.ErrNotFound
 	}
@@ -1951,7 +1970,7 @@ func (table schedule) SetLastTick(ctx context.Context, loopID string, at int64) 
 }
 
 func (table schedule) All(ctx context.Context) ([]*store.ScheduleEntry, error) {
-	rows, err := table.db.QueryContext(ctx, `SELECT loop_id, next_tick_at, last_tick_at FROM schedule`)
+	rows, err := table.db.QueryContext(ctx, `SELECT loop_id, next_tick_at, fixed_at, last_tick_at FROM schedule`)
 	if err != nil {
 		return nil, err
 	}
@@ -1959,7 +1978,7 @@ func (table schedule) All(ctx context.Context) ([]*store.ScheduleEntry, error) {
 	var out []*store.ScheduleEntry
 	for rows.Next() {
 		var entry store.ScheduleEntry
-		if err := rows.Scan(&entry.LoopID, &entry.NextTickAt, &entry.LastTickAt); err != nil {
+		if err := rows.Scan(&entry.LoopID, &entry.NextTickAt, &entry.FixedAt, &entry.LastTickAt); err != nil {
 			return nil, err
 		}
 		out = append(out, &entry)

@@ -1,6 +1,6 @@
 # ADR-0067: An operator's agent manages the hub through Spool's MCP server, with a scoped token
 
-Date: 2026-11-08 · Status: accepted (the operator decided on 2026-11-07 that Spool is manageable by agents through an MCP server of its own, with a first cut in 1.0, #1400; he answered the four open questions on 2026-11-08, in a direct message to Milo, recorded on #1408: items 2 and 5 as written, item 4's operator listener, item 2's narrower resume and item 3's 90-day default; he accepts the whole on merge of #1408, per the 2026-11-08 thread there) · Amended: 2026-11-08 (renamed: agent token → management token, `/agent/mcp` → `/manage/mcp`, the operator's decision on #1400); 2026-12-16 (item 7: a token is minted with scopes, and the MCP covers what an operator does except users, #1907); 2026-12-16 (item 7: a created loop's owner, surface by surface, #1912); 2026-12-17 (item 7: the team attach and `set_secret` refuse when they would reach a bare or a cloud loop, #1915); 2026-12-17 (item 7: the #1912 owner amendment superseded by ADR-0075 decision 4, #1926); 2026-12-17 (item 8: an agent gets a management token by its operator's sign-in, #1933) · Relates to: ADR-0026, ADR-0030, ADR-0046, ADR-0048, ADR-0056, ADR-0061
+Date: 2026-11-08 · Status: accepted (the operator decided on 2026-11-07 that Spool is manageable by agents through an MCP server of its own, with a first cut in 1.0, #1400; he answered the four open questions on 2026-11-08, in a direct message to Milo, recorded on #1408: items 2 and 5 as written, item 4's operator listener, item 2's narrower resume and item 3's 90-day default; he accepts the whole on merge of #1408, per the 2026-11-08 thread there) · Amended: 2026-11-08 (renamed: agent token → management token, `/agent/mcp` → `/manage/mcp`, the operator's decision on #1400); 2026-12-16 (item 7: a token is minted with scopes, and the MCP covers what an operator does except users, #1907); 2026-12-16 (item 7: a created loop's owner, surface by surface, #1912); 2026-12-17 (item 7: the team attach and `set_secret` refuse when they would reach a bare or a cloud loop, #1915); 2026-12-17 (item 7: the #1912 owner amendment superseded by ADR-0075 decision 4, #1926); 2026-12-17 (item 8: an agent gets a management token by its operator's sign-in, #1933); 2026-12-25 (item 7: `update_loop` sets a loop's fixed wake times, #1898) · Relates to: ADR-0026, ADR-0030, ADR-0046, ADR-0048, ADR-0056, ADR-0061
 
 ## Context
 
@@ -724,3 +724,7 @@ control room. The agent may be hosted anywhere, but the approval page is
 the control room's own, so on a hub whose control room is reached only
 on that machine or a home network, the approval works from there and
 fails from a phone away from it.
+
+**Amendment (2026-12-25, #1898):** item 7's `update_loop` also sets a
+loop's fixed wake times (ADR-0026), and `get_loop` returns them.
+`create_loop` doesn't take them.

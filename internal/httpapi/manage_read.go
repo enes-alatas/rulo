@@ -5,6 +5,8 @@ import (
 	"errors"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/enes-alatas/rulo/internal/store"
 )
 
 // The read scope's tools beyond list_loops (ADR-0067, #1911): a loop's
@@ -26,6 +28,8 @@ type manageLoopSettings struct {
 	MinWakeSec      int    `json:"min_wake_sec"`
 	MaxWakeSec      int    `json:"max_wake_sec"`
 	IdleTimeoutSec  int    `json:"idle_timeout_sec"`
+	// FixedWakes are the times the hub wakes the loop at beside its own.
+	FixedWakes []store.FixedWake `json:"fixed_wakes"`
 	// DailyCapUSD is 0 for no cap of the loop's own.
 	DailyCapUSD float64 `json:"daily_cap_usd"`
 	// ClaudeLogin is the login the loop names as its own, "" for none.
@@ -98,7 +102,7 @@ func (server *Server) addGetLoop(mcpServer *mcp.Server) {
 	mcp.AddTool(mcpServer, &mcp.Tool{
 		Name: "get_loop",
 		Description: "A loop's settings, by its name: runtime, model, effort, pacing, wake range, " +
-			"idle timeout, daily cap, Claude login and team; the connections it holds, by name and " +
+			"fixed wake times, idle timeout, daily cap, Claude login and team; the connections it holds, by name and " +
 			"kind; and for Telegram and Slack whether it has a bot, with the bot's public name. " +
 			"No mission, message or credential.",
 	}, server.getLoopTool())
@@ -136,7 +140,7 @@ func (server *Server) getLoopTool() func(context.Context, *mcp.CallToolRequest, 
 			Name: loopRecord.Name, Runtime: loopRecord.Runtime, Model: loopRecord.Model, Effort: loopRecord.Effort,
 			Pacing: loopRecord.Pacing, TickIntervalSec: loopRecord.TickIntervalSec,
 			MinWakeSec: loopRecord.MinWakeSec, MaxWakeSec: loopRecord.MaxWakeSec, IdleTimeoutSec: loopRecord.IdleTimeoutSec,
-			DailyCapUSD: loopRecord.DailyCapUSD, ClaudeLogin: loopRecord.ClaudeLogin, Team: loopRecord.Team,
+			FixedWakes: loopRecord.FixedWakes, DailyCapUSD: loopRecord.DailyCapUSD, ClaudeLogin: loopRecord.ClaudeLogin, Team: loopRecord.Team,
 			Connections: make([]manageHeldConn, 0, len(held)),
 			Chat: manageChatSurfaces{
 				Telegram: manageChatBot{Attached: loopRecord.TGBotToken != ""},

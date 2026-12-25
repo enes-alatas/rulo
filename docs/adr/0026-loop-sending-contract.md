@@ -1,6 +1,6 @@
 # ADR-0026: Loops send through a hub-served MCP tool
 
-Date: 2026-09-15 · Status: accepted (operator interview; implementation pending); the 2026-09-16 refusal of a non-owner's DM superseded by ADR-0049 · Amended: 2026-09-16 (`owner_dm` routing, twice); 2026-09-18 (undelivered sends); 2026-09-20 (item 1 is a Surface rule); 2026-09-22 (a resend names the failure it replaces); 2026-09-23 (item 1: `group` is a hub conversation); 2026-09-29 (`owner_dm` on Slack is opened, not captured); 2026-09-30 (item 2: `attach` sends a file); 2026-09-30 (item 2: Slack carries files); 2026-10-01 (item 1: `group` holds named channels); 2026-10-03 (a loop dismisses a lost send, and is reminded until it does); 2026-10-14 (item 3: a `[doing]` trailer says what the loop is working on); 2026-10-30 (item 5: a crashed turn's batch is said again, three attempts at most); 2026-11-08 (item 3: a fresh session starts with no doing, #1284); 2026-11-14 (dismissing a failed resend dismisses the chain, #1586); 2026-12-11 (the next-wake trailer takes a time of day, #1897); 2026-12-17 (`owner_dm` reaches a user's link, and its refusals, ADR-0075, #1926); 2026-12-18 (the answer names the loops the storm guard dropped, #1969)
+Date: 2026-09-15 · Status: accepted (operator interview; implementation pending); the 2026-09-16 refusal of a non-owner's DM superseded by ADR-0049 · Amended: 2026-09-16 (`owner_dm` routing, twice); 2026-09-18 (undelivered sends); 2026-09-20 (item 1 is a Surface rule); 2026-09-22 (a resend names the failure it replaces); 2026-09-23 (item 1: `group` is a hub conversation); 2026-09-29 (`owner_dm` on Slack is opened, not captured); 2026-09-30 (item 2: `attach` sends a file); 2026-09-30 (item 2: Slack carries files); 2026-10-01 (item 1: `group` holds named channels); 2026-10-03 (a loop dismisses a lost send, and is reminded until it does); 2026-10-14 (item 3: a `[doing]` trailer says what the loop is working on); 2026-10-30 (item 5: a crashed turn's batch is said again, three attempts at most); 2026-11-08 (item 3: a fresh session starts with no doing, #1284); 2026-11-14 (dismissing a failed resend dismisses the chain, #1586); 2026-12-11 (the next-wake trailer takes a time of day, #1897); 2026-12-17 (`owner_dm` reaches a user's link, and its refusals, ADR-0075, #1926); 2026-12-18 (the answer names the loops the storm guard dropped, #1969); 2026-12-25 (an operator sets fixed wake times, #1898)
 
 ## Context
 
@@ -453,3 +453,33 @@ addressed loop got the message, so an answer is unchanged for every send
 the guard lets through. The message is not refused: the loops it did
 reach have it, and the `storm_drop` event on the sender's timeline is
 kept beside the answer. What the guard counts is unchanged (#1971).
+
+**Amendment (2026-12-25, #1898): an operator can set fixed wake times.**
+The trailer leaves a loop's wakes to the loop, so an operator who wanted
+one awake at 07:00 each working day had to write that into its mission and
+trust it to ask every turn. An admin now gives any loop, self-paced or on
+an interval, up to 10 fixed wake times: a time of day, a time zone, and the
+weekdays it comes on, or every day. The operator approved the design on
+2026-12-25.
+
+- **A fixed time only adds a wake.** The loop's next wake is its own ask or
+  the next fixed time, whichever comes first. The hub keeps the two apart,
+  so editing or removing a fixed time leaves the wake the loop asked for,
+  and an ask never moves a fixed time.
+- **The loop's range does not bound it.** The shortest and longest wake
+  limit what the loop asks for, not what its operator sets.
+- **The loop is not told its fixed times** (the operator's decision on
+  2026-12-25). Its prompt is the same with them as without, and the turn
+  one starts reads as any other tick. If a wake has a job of its own, the
+  operator writes that in the mission.
+- **One that falls during a turn waits for it.** The next turn starts as
+  soon as that one ends, where an ordinary tick is dropped: the running
+  turn began before the time, so it can't stand in for it.
+- **Paused, capped or switched off, it is skipped,** as a tick is, and not
+  made up later. One that came due while the hub was down is: the loop is
+  woken once, within a minute of the start.
+- **Daylight saving follows the 2026-12-11 amendment's rule** for a loop's
+  own clock-time ask. The weekday is the one in the time's own zone.
+- **An agent can set them too,** with `update_loop` (ADR-0067 item 7),
+  under `configure`, which already sets the loop's wake range. `get_loop`
+  returns them.
