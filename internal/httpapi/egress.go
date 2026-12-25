@@ -47,6 +47,10 @@ type EgressWall interface {
 // the reason as the message for the form to show.
 const codeEgressHostInvalid = "egress_host_invalid"
 
+// codeEgressHostBuiltIn refuses a removal that names a host every docker
+// loop reaches whatever the lists say.
+const codeEgressHostBuiltIn = "egress_host_built_in"
+
 // gatewayReason is the built-in group the hub's own entry is shown in.
 const gatewayReason = "The hub: the loop's MCP tools and hooks reach Rulo on this one port of your machine, and on no other."
 
@@ -89,15 +93,16 @@ type addEgressHostReq struct {
 	Team string `json:"team,omitempty"`
 }
 
-// refusedEgressHost is one entry an add refused, as it was sent, and why,
-// the entry not repeated in the reason.
+// refusedEgressHost is one entry an add or a removal of many refused, as it
+// was sent, and why, the entry not repeated in the reason.
 type refusedEgressHost struct {
 	Host   string `json:"host"`
 	Reason string `json:"reason"`
 }
 
-// egressHostsRefusal answers an add with an entry the hub refuses: every
-// such entry, in the order sent, with Error saying the same in a sentence.
+// egressHostsRefusal answers an add or a removal of many with an entry the
+// hub refuses: every such entry, in the order sent, with Error saying the
+// same in a sentence.
 type egressHostsRefusal struct {
 	Error   string              `json:"error"`
 	Code    string              `json:"code"`
@@ -149,13 +154,13 @@ func (server *Server) handleAddEgressHost(w http.ResponseWriter, r *http.Request
 		writeJSON(w, 400, egressHostsRefusal{Error: message, Code: codeEgressHostInvalid, Refused: refused})
 		return
 	}
-	server.changeEgressHosts(w, r, req.Team, func(hosts []string) []string {
+	server.changeEgressHosts(w, r, req.Team, func(hosts []string) ([]string, *egressHostsRefusal) {
 		for _, entry := range entries {
 			if !slices.Contains(hosts, entry) {
 				hosts = append(hosts, entry)
 			}
 		}
-		return hosts
+		return hosts, nil
 	})
 }
 
@@ -181,24 +186,77 @@ func acceptEgressHost(host string) (string, error) {
 // nothing.
 func (server *Server) handleRemoveEgressHost(w http.ResponseWriter, r *http.Request) {
 	entry := r.PathValue("entry")
-	server.changeEgressHosts(w, r, r.URL.Query().Get("team"), func(hosts []string) []string {
-		// An entry stored as written goes as written. One with a * stored
-		// before the hub refused it now reads as the domain form (#972), and
-		// removing it must not take that rule in its place.
-		target := entry
-		if canonical, err := egress.Canonical(entry); err == nil && !slices.Contains(hosts, entry) {
-			target = canonical
+	server.changeEgressHosts(w, r, r.URL.Query().Get("team"), func(hosts []string) ([]string, *egressHostsRefusal) {
+		target := listedEgressHost(hosts, entry)
+		return slices.DeleteFunc(hosts, func(host string) bool { return host == target }), nil
+	})
+}
+
+// listedEgressHost is entry as hosts would hold it. An entry stored as
+// written is itself. One with a * stored before the hub refused it now reads
+// as the domain form (#972), and removing it must not take that rule in its
+// place.
+func listedEgressHost(hosts []string, entry string) string {
+	if canonical, err := egress.Canonical(entry); err == nil && !slices.Contains(hosts, entry) {
+		return canonical
+	}
+	return entry
+}
+
+type removeEgressHostsReq struct {
+	Hosts []string `json:"hosts"`
+	// Team removes the hosts from that team's list, "" from the hub's.
+	Team string `json:"team,omitempty"`
+}
+
+// handleRemoveEgressHosts removes many entries, as the view lists them, in
+// one change of the list (#2029). One not on the list is skipped: somebody
+// else removed it first. A built-in host is on no list, and naming one
+// refuses the whole removal; an admin's own entry for the same host goes.
+func (server *Server) handleRemoveEgressHosts(w http.ResponseWriter, r *http.Request) {
+	var req removeEgressHostsReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		server.jsonErr(w, 400, "bad json: %v", err)
+		return
+	}
+	if len(req.Hosts) == 0 {
+		server.jsonErr(w, 400, "name the hosts to remove in \"hosts\"")
+		return
+	}
+	builtIn := egress.DefaultHosts()
+	if server.Egress != nil {
+		builtIn = append(builtIn, server.Egress.EgressGateway())
+	}
+	server.changeEgressHosts(w, r, req.Team, func(hosts []string) ([]string, *egressHostsRefusal) {
+		gone := map[string]bool{}
+		var refused []refusedEgressHost
+		for _, entry := range req.Hosts {
+			target := listedEgressHost(hosts, entry)
+			if slices.Contains(builtIn, target) && !slices.Contains(hosts, target) {
+				refused = append(refused, refusedEgressHost{Host: entry, Reason: "built in, so it can't be removed"})
+				continue
+			}
+			gone[target] = true
 		}
-		return slices.DeleteFunc(hosts, func(host string) bool { return host == target })
+		if len(refused) > 0 {
+			names := make([]string, 0, len(refused))
+			for _, host := range refused {
+				names = append(names, host.Host)
+			}
+			return nil, &egressHostsRefusal{Code: codeEgressHostBuiltIn, Refused: refused,
+				Error: "no host was removed; built in, and always allowed: " + strings.Join(names, ", ")}
+		}
+		return slices.DeleteFunc(hosts, func(host string) bool { return gone[host] }), nil
 	})
 }
 
 // changeEgressHosts stores the list change makes of the current one, the
-// hub's or team's, and applies it. A list that didn't change is neither
-// stored nor applied, so its changed_at stays the moment it last did. A
-// failed apply still answers with the stored list: the proxy takes it at
-// the next wake, and until then the view's applied_at says it hasn't.
-func (server *Server) changeEgressHosts(w http.ResponseWriter, r *http.Request, team string, change func([]string) []string) {
+// hub's or team's, and applies it, or answers 400 with change's refusal. A
+// list that didn't change is neither stored nor applied, so its changed_at
+// stays the moment it last did. A failed apply still answers with the stored
+// list: the proxy takes it at the next wake, and until then the view's
+// applied_at says it hasn't.
+func (server *Server) changeEgressHosts(w http.ResponseWriter, r *http.Request, team string, change func([]string) ([]string, *egressHostsRefusal)) {
 	server.egressMu.Lock()
 	defer server.egressMu.Unlock()
 	if team != "" {
@@ -210,7 +268,11 @@ func (server *Server) changeEgressHosts(w http.ResponseWriter, r *http.Request, 
 		server.jsonErr(w, 500, "%v", err)
 		return
 	}
-	next := change(slices.Clone(hosts.Hosts))
+	next, refusal := change(slices.Clone(hosts.Hosts))
+	if refusal != nil {
+		writeJSON(w, 400, refusal)
+		return
+	}
 	if before := hosts.Hosts; !slices.Equal(next, before) {
 		hosts = store.EgressHosts{Hosts: next, ChangedAt: time.Now().UnixMilli()}
 		if err := storeEgressHosts(r.Context(), server.Store.Settings(), hosts); err != nil {
@@ -235,7 +297,7 @@ func (server *Server) applyHubEgress(ctx context.Context, hosts []string) {
 
 // changeTeamEgressHosts is changeEgressHosts for team's list; a team the
 // hub doesn't have is 404.
-func (server *Server) changeTeamEgressHosts(w http.ResponseWriter, r *http.Request, team string, change func([]string) []string) {
+func (server *Server) changeTeamEgressHosts(w http.ResponseWriter, r *http.Request, team string, change func([]string) ([]string, *egressHostsRefusal)) {
 	current, err := server.Store.Teams().Get(r.Context(), team)
 	if errors.Is(err, store.ErrNotFound) {
 		server.jsonErrCode(w, 404, codeTeamNotFound, "team %q not found", team)
@@ -245,7 +307,11 @@ func (server *Server) changeTeamEgressHosts(w http.ResponseWriter, r *http.Reque
 		server.jsonErr(w, 500, "%v", err)
 		return
 	}
-	next := change(slices.Clone(current.Egress.Hosts))
+	next, refusal := change(slices.Clone(current.Egress.Hosts))
+	if refusal != nil {
+		writeJSON(w, 400, refusal)
+		return
+	}
 	if !slices.Equal(next, current.Egress.Hosts) {
 		hosts := store.EgressHosts{Hosts: next, ChangedAt: time.Now().UnixMilli()}
 		if _, err := server.Store.Teams().Edit(r.Context(), team, store.TeamEdit{Egress: &hosts}); err != nil {

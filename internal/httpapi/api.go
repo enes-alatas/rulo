@@ -339,6 +339,7 @@ func (server *Server) routes() *routeMux {
 	mux.HandleFunc("GET /api/settings/egress", server.handleGetEgress)
 	mux.HandleFunc("POST /api/settings/egress/hosts", server.handleAddEgressHost)
 	mux.HandleFunc("DELETE /api/settings/egress/hosts/{entry}", server.handleRemoveEgressHost)
+	mux.HandleFunc("POST /api/settings/egress/hosts/remove", server.handleRemoveEgressHosts)
 	mux.HandleFunc("GET /api/egress-requests", server.handleListEgressRequests)
 	mux.HandleFunc("GET /api/egress-requests/{id}", server.handleGetEgressRequest)
 	mux.HandleFunc("POST /api/egress-requests/{id}/allow", server.handleAllowEgressRequest)

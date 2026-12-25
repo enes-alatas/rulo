@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -328,6 +329,56 @@ func TestEgressHostsAddManyAtOnce(t *testing.T) {
 	// neither field names a host
 	if resp, body := hub.do("POST", "/api/settings/egress/hosts", map[string]any{"hosts": []string{}}); resp.StatusCode != http.StatusBadRequest {
 		t.Errorf("an add with no host = %d %s, want 400", resp.StatusCode, body)
+	}
+}
+
+// One request removes many hosts from the hub's list or a team's, and no
+// other list. A host already gone is skipped, and a built-in one refuses the
+// whole removal, unless an admin listed it too (#2029).
+func TestEgressHostsRemoveManyAtOnce(t *testing.T) {
+	t.Parallel()
+	hub := startServerArgs(t, t.TempDir(), "--runtime", "bare")
+	hub.mustJSON("POST", "/api/teams", map[string]string{"name": "red"}, nil)
+	hub.mustJSON("POST", "/api/teams", map[string]string{"name": "blue"}, nil)
+	all := []string{"a.example", ".b.example", "c.example:5432", "d.example"}
+	for _, team := range []string{"", "red", "blue"} {
+		hub.mustJSON("POST", "/api/settings/egress/hosts", map[string]any{"hosts": all, "team": team}, nil)
+	}
+	want := func(when string, hubs, red, blue []string) {
+		t.Helper()
+		lists := hub.egressLists()
+		for i, list := range [][2][]string{{lists.Extra, hubs}, {lists.Teams[0].Extra, red}, {lists.Teams[1].Extra, blue}} {
+			if !slices.Equal(list[0], list[1]) {
+				t.Errorf("%s: list %d of the hub's, red's and blue's = %q, want %q", when, i, list[0], list[1])
+			}
+		}
+	}
+
+	const remove = "/api/settings/egress/hosts/remove"
+	hub.mustJSON("POST", remove, map[string]any{"hosts": []string{"a.example", "*.B.example", "c.example:5432"}}, nil)
+	want("after three left the hub's list", []string{"d.example"}, all, all)
+	hub.mustJSON("POST", remove, map[string]any{"hosts": []string{"a.example", "d.example"}, "team": "red"}, nil)
+	want("after two left red's", []string{"d.example"}, []string{".b.example", "c.example:5432"}, all)
+	hub.mustJSON("POST", remove, map[string]any{"hosts": []string{"a.example", "c.example:5432"}, "team": "red"}, nil)
+	want("after one that was gone and one that wasn't", []string{"d.example"}, []string{".b.example"}, all)
+
+	resp, body := hub.do("POST", remove, map[string]any{"hosts": []string{"d.example", "GitHub.com"}})
+	var refusal struct {
+		Code    string
+		Refused []struct{ Host, Reason string }
+	}
+	if err := json.Unmarshal(body, &refusal); err != nil || resp.StatusCode != http.StatusBadRequest ||
+		refusal.Code != "egress_host_built_in" || len(refusal.Refused) != 1 || refusal.Refused[0].Host != "GitHub.com" {
+		t.Errorf("removing a built-in host = %d %s, want 400 naming it", resp.StatusCode, body)
+	}
+	want("after the refusal", []string{"d.example"}, []string{".b.example"}, all)
+	hub.mustJSON("POST", "/api/settings/egress/hosts", map[string]string{"host": "github.com"}, nil)
+	hub.mustJSON("POST", remove, map[string]any{"hosts": []string{"github.com"}}, nil)
+	want("after an admin's own entry for a built-in host went", []string{"d.example"}, []string{".b.example"}, all)
+
+	hub.wantRefusal("POST", remove, map[string]any{"hosts": []string{"a.example"}, "team": "green"}, 404, "team_not_found")
+	if resp, body := hub.do("POST", remove, map[string]any{"hosts": []string{}}); resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("a removal with no host = %d %s, want 400", resp.StatusCode, body)
 	}
 }
 

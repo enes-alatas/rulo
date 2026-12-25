@@ -139,8 +139,8 @@ func TestALoopsMoveWaitsForATeamHostChange(t *testing.T) {
 	}
 }
 
-// Many hosts in one add reach the proxy as one new list, and an add that is
-// refused or changes nothing hands it none (#2028).
+// Many hosts in one add or removal reach the proxy as one new list, and one
+// that is refused or changes nothing hands it none (#2028, #2029).
 func TestManyEgressHostsReachTheProxyOnce(t *testing.T) {
 	db, err := sqlitetest.Open(t.TempDir())
 	if err != nil {
@@ -149,21 +149,26 @@ func TestManyEgressHostsReachTheProxyOnce(t *testing.T) {
 	t.Cleanup(func() { db.Close() })
 	wall := &copyingWall{}
 	server := &Server{Store: db, Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Egress: wall}
-	for _, add := range []struct {
+	for _, change := range []struct {
+		handle http.HandlerFunc
 		body   string
 		status int
 	}{
-		{`{"hosts":["a.example","b.example","c.example"]}`, http.StatusOK},
-		{`{"hosts":["c.example","a.example"]}`, http.StatusOK},
-		{`{"hosts":["d.example","10.0.0.1"]}`, http.StatusBadRequest},
+		{server.handleAddEgressHost, `{"hosts":["a.example","b.example","c.example"]}`, http.StatusOK},
+		{server.handleAddEgressHost, `{"hosts":["c.example","a.example"]}`, http.StatusOK},
+		{server.handleAddEgressHost, `{"hosts":["d.example","10.0.0.1"]}`, http.StatusBadRequest},
+		{server.handleRemoveEgressHosts, `{"hosts":["a.example","github.com"]}`, http.StatusBadRequest},
+		{server.handleRemoveEgressHosts, `{"hosts":["a.example","c.example"]}`, http.StatusOK},
+		{server.handleRemoveEgressHosts, `{"hosts":["a.example","c.example"]}`, http.StatusOK},
 	} {
 		recorder := httptest.NewRecorder()
-		server.handleAddEgressHost(recorder, httptest.NewRequest("POST", "/api/settings/egress/hosts", strings.NewReader(add.body)))
-		if recorder.Code != add.status {
-			t.Fatalf("%s answered %d %s, want %d", add.body, recorder.Code, recorder.Body, add.status)
+		change.handle(recorder, httptest.NewRequest("POST", "/", strings.NewReader(change.body)))
+		if recorder.Code != change.status {
+			t.Fatalf("%s answered %d %s, want %d", change.body, recorder.Code, recorder.Body, change.status)
 		}
 	}
-	if len(wall.fleetCopies) != 1 || !slices.Equal(wall.fleetCopies[0], []string{"a.example", "b.example", "c.example"}) {
-		t.Errorf("lists handed to the proxy = %q, want one with all three", wall.fleetCopies)
+	want := [][]string{{"a.example", "b.example", "c.example"}, {"b.example"}}
+	if !slices.EqualFunc(wall.fleetCopies, want, slices.Equal) {
+		t.Errorf("lists handed to the proxy = %q, want %q", wall.fleetCopies, want)
 	}
 }
