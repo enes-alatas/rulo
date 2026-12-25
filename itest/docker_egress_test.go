@@ -290,8 +290,11 @@ func dockerEgressHostsApplyLive(t *testing.T) {
 		t.Fatalf("an added host must pass the allowlist with no restart, got:\n%s", through.ResultText)
 	}
 
+	// three hosts go in one request (#2029)
+	three := map[string]any{"hosts": []string{"one.spool-itest.invalid", "pkg.spool-itest.invalid", "two.spool-itest.invalid"}}
+	s.mustJSON("POST", "/api/settings/egress/hosts", three, nil)
 	var removed egressView
-	s.mustJSON("DELETE", "/api/settings/egress/hosts/pkg.spool-itest.invalid", nil, &removed)
+	s.mustJSON("POST", "/api/settings/egress/hosts/remove", three, &removed)
 	if len(removed.Extra) != 0 {
 		t.Fatalf("view after the remove = %+v, want no extra hosts", removed)
 	}
