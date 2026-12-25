@@ -3,6 +3,7 @@
 package itest
 
 import (
+	"errors"
 	"net"
 	"os"
 	"os/exec"
@@ -79,6 +80,30 @@ func TestAMistypedSubcommandIsRefused(t *testing.T) {
 				t.Errorf("stderr does not name the offending argument:\n%s", out)
 			}
 		})
+	}
+}
+
+// A --public-url no link can be built from stops the hub before it opens a
+// fleet, and stderr says what is wrong with it (#2049).
+func TestAMalformedPublicURLIsRefused(t *testing.T) {
+	t.Parallel()
+	for value, why := range map[string]string{
+		"rulo.example.com":              "http or https",
+		"ftp://rulo.example.com":        "http or https",
+		"https://:8443":                 "a host",
+		"https://rulo.example.com/room": "no path",
+	} {
+		home := t.TempDir()
+		cmd := exec.Command(filepath.Join(repoRoot(t), "bin", "rulo"), "--public-url", value)
+		cmd.Env = append(os.Environ(), "HOME="+home)
+		out, err := cmd.CombinedOutput()
+		var exit *exec.ExitError
+		if !errors.As(err, &exit) || exit.ExitCode() != 2 || !strings.Contains(string(out), "--public-url: ") || !strings.Contains(string(out), why) {
+			t.Errorf("--public-url %s: %v, want exit 2 saying %q; output:\n%s", value, err, why, out)
+		}
+		if left, _ := os.ReadDir(home); len(left) != 0 {
+			t.Errorf("--public-url %s: the refused hub left %v in its home", value, left)
+		}
 	}
 }
 

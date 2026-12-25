@@ -79,7 +79,8 @@ Group=rulo
 SupplementaryGroups=docker
 WorkingDirectory=/home/rulo
 ExecStart=/opt/rulo/bin/rulo --data-dir /home/rulo/.rulo \
-    --listen 127.0.0.1:8080 --trusted-host rulo.example.com
+    --listen 127.0.0.1:8080 --trusted-host rulo.example.com \
+    --public-url https://rulo.example.com
 Restart=on-failure
 RestartSec=5
 # The hub drains HTTP for up to 10s, then stops each loop's claude.
@@ -103,6 +104,9 @@ WantedBy=multi-user.target
 - `--trusted-host` names the proxy's host. Without it, the hub's Host and
   Origin checks refuse every request the proxy forwards, with
   `unexpected Host` and a 403. That is the guard working, not a bug.
+- `--public-url` is the address you open the control room at. A loop that
+  asks for an egress host sends its owner a link built from it. Without it,
+  the loop points at **Settings → Egress** instead.
 - `Restart=on-failure` covers a hub that cannot bind or open its database:
   each exits non-zero, so systemd sees the failure and retries.
 - The hardening lines take nothing the hub uses. It writes only under its

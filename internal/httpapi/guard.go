@@ -299,6 +299,9 @@ func (server *Server) originAllowed(origin string) bool {
 	return server.hostAllowed(rest)
 }
 
+// AnswersTo reports whether the control room can be opened at origin.
+func (server *Server) AnswersTo(origin string) bool { return server.originAllowed(origin) }
+
 func isWildcardHost(host string) bool {
 	return host == "" || host == "0.0.0.0" || host == "::"
 }

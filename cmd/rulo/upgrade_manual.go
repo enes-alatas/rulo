@@ -293,7 +293,7 @@ func (up *upgrader) argvOfDefault(ctx context.Context, pid int) ([]string, error
 // test holds in step with it.
 var (
 	hubValueFlags = []string{
-		"listen", "mcp-listen", "mcp-port", "cloud-listen", "trusted-host", "data-dir",
+		"listen", "mcp-listen", "mcp-port", "cloud-listen", "trusted-host", "public-url", "data-dir",
 		"claude-bin", "hook-bin", "langfuse-env", "github-bin", "runtime", "workstation-image", "egress-image",
 		"egress-allow", "workstation-health-sec", "problem-down-grace-sec", "exit-grace-sec", "background-hold-sec",
 		"telegram-api-base", "slack-api-base", "cloud-api-base", "github-api-base",

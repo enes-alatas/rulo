@@ -63,6 +63,39 @@ func TestOnlyALoopBehindTheWallIsOfferedTheEgressTool(t *testing.T) {
 	}
 }
 
+// On a hub started with --public-url the answer carries the link to the
+// request's page, and without it none (#2049).
+func TestTheEgressToolLinksToTheRequest(t *testing.T) {
+	t.Parallel()
+	linked := startServerArgs(t, t.TempDir(), "--runtime", "bare", "--public-url", "https://Rulo.example.com/")
+	if !linked.logged("name the host with --trusted-host too") {
+		t.Error("the hub said nothing of a --public-url its control room refuses")
+	}
+	unlinked := startEgressHub(t)
+	for _, row := range []struct {
+		hub  *server
+		page string
+	}{{linked, "https://rulo.example.com/egress-requests/"}, {unlinked, ""}} {
+		row.hub.dockerLoops("", "gardener", "mason")
+		for _, ask := range []struct{ loop, outcome string }{{"gardener", "created"}, {"mason", "joined"}} {
+			session := mcpSessionAt(t, row.hub.mcpURL, hubMCPToken(t, row.hub, ask.loop))
+			outcome, next := requestHost(t, session, map[string]any{"host": "pkg.example.dev", "reason": "to build"})
+			if outcome != ask.outcome {
+				t.Fatalf("%s's ask = %s, %q; want %s", ask.loop, outcome, next, ask.outcome)
+			}
+			if row.page == "" {
+				if !strings.Contains(next, "Settings → Egress") || strings.Contains(next, "://") {
+					t.Errorf("%s with no public url: %q, want Settings → Egress and no link", outcome, next)
+				}
+				continue
+			}
+			if link := row.page + row.hub.egressRequests("pending")[0].ID; !strings.Contains(next, " "+link+" ") {
+				t.Errorf("%s: %q, want the link %s", outcome, next, link)
+			}
+		}
+	}
+}
+
 // A docker loop's call makes a request an admin finds, and the answer says
 // where that is decided. Every other answer says which it is and what to do,
 // and makes no request (#2044).
