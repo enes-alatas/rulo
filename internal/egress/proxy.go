@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 )
@@ -249,14 +250,26 @@ func (proxy *Proxy) isLangfuse(host string) bool {
 	if proxy.relay == nil {
 		return false
 	}
+	return IsLangfuseHost(host, proxy.relay.Current().Langfuse)
+}
+
+// IsLangfuseHost reports whether host is one of langfuse, the hosts the
+// hub's settings reach Langfuse at, or the compose profile's container.
+func IsLangfuseHost(host string, langfuse []string) bool {
 	host = normalize(host)
-	if host == relayComposeHost {
-		return true
-	}
-	for _, langfuse := range proxy.relay.Current().Langfuse {
-		if normalize(langfuse) == host {
-			return true
+	return host == relayComposeHost || slices.ContainsFunc(langfuse, func(named string) bool {
+		return normalize(named) == host
+	})
+}
+
+// LangfuseHosts is the hosts of the addresses the hub's settings reach
+// Langfuse at, each once.
+func LangfuseHosts(addresses ...string) []string {
+	var hosts []string
+	for _, address := range addresses {
+		if parsed, err := url.Parse(address); err == nil && parsed.Hostname() != "" && !slices.Contains(hosts, parsed.Hostname()) {
+			hosts = append(hosts, parsed.Hostname())
 		}
 	}
-	return false
+	return hosts
 }
