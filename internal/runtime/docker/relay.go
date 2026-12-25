@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
-	"net/url"
 	"slices"
 	"strings"
 
@@ -164,11 +163,7 @@ func relayFile(settings RelaySettings, addresses, names map[string]string) egres
 	if settings.Upstream != "" && settings.Authorization != "" {
 		file.Upstream, file.Authorization = settings.Upstream, settings.Authorization
 	}
-	for _, address := range []string{settings.Upstream, settings.ReadAddress} {
-		if parsed, err := url.Parse(address); err == nil && parsed.Hostname() != "" && !slices.Contains(file.Langfuse, parsed.Hostname()) {
-			file.Langfuse = append(file.Langfuse, parsed.Hostname())
-		}
-	}
+	file.Langfuse = egress.LangfuseHosts(settings.Upstream, settings.ReadAddress)
 	if file.Upstream == "" {
 		return file
 	}
