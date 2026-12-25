@@ -413,3 +413,30 @@ func dockerTeamEgressHosts(t *testing.T) {
 	hub.mustJSON("DELETE", "/api/settings/egress/hosts/"+target+"?team=red", nil, &view)
 	wantStatus("wsred", "403 Forbidden", "once red's host is removed")
 }
+
+// An admin allows a host two loops of a team asked for, and each is woken
+// and told it is open: the one whose turn requests it gets through (#2046).
+// An allowed host that doesn't resolve answers 502, a refused one 403.
+func dockerAllowedLoopReachesItsHost(t *testing.T) {
+	hub := startDockerServer(t, t.TempDir())
+	hub.mustJSON("POST", "/api/teams", map[string]any{"name": "red"}, nil)
+	for _, name := range []string{"wsasks", "wsjoins"} {
+		hub.createLoop(name, map[string]any{"team": "red"})
+		cleanupWorkstation(t, hub.loop(name).ID)
+	}
+	const host = "asked.spool-itest.invalid"
+	hub.scriptLoop("wsasks", "!get http://"+host+"/\n")
+	hub.waitTurn("wsjoins", 90*time.Second, func(turn) bool { return true })
+	hub.message("wsasks", "reach out")
+	hub.waitTurn("wsasks", 90*time.Second, func(done turn) bool { return strings.Contains(done.ResultText, "403 Forbidden") })
+
+	id := hub.askEgress("wsasks", host, "to build", "created").Request
+	hub.askEgress("wsjoins", host, "to build too", "joined")
+	hub.mustJSON("POST", "/api/egress-requests/"+id+"/allow", map[string]string{"for": "team"}, nil)
+
+	// nothing else speaks to either loop, so the decision is what woke it
+	hub.waitTurn("wsasks", 90*time.Second, func(done turn) bool { return strings.Contains(done.ResultText, "502 Bad Gateway") })
+	hub.waitTurn("wsjoins", 90*time.Second, func(done turn) bool {
+		return strings.Contains(done.ResultText, "- "+host+": allowed by operator. It is open now.")
+	})
+}

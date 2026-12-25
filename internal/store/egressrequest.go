@@ -64,6 +64,20 @@ type EgressRequestLoop struct {
 	ToldAt      int64
 }
 
+// EgressOutcome is what came of one loop's ask, which it has not been told.
+type EgressOutcome struct {
+	RequestID string
+	Host      string
+	// State is allowed or rejected, or withdrawn for a loop that left the
+	// request, whatever became of it since.
+	State string
+	// By is who decided, "" for a withdrawal.
+	By   string
+	Note string
+	// At is when it was decided or withdrawn.
+	At int64
+}
+
 // EgressAsk is one loop asking for a host.
 type EgressAsk struct {
 	LoopID string
@@ -118,6 +132,12 @@ type EgressRequestStore interface {
 	// Cover marks the pending requests among ids allowed, for a host an
 	// admin put on a list by hand.
 	Cover(ctx context.Context, ids []string, decision EgressDecision) error
+	// Untold returns what came of the loop's asks that it has not been told,
+	// oldest first.
+	Untold(ctx context.Context, loopID string) ([]EgressOutcome, error)
+	// MarkTold records that the loop was told of outcomes. One that has
+	// changed since Untold returned it stays untold.
+	MarkTold(ctx context.Context, loopID string, outcomes []EgressOutcome, at int64) error
 	// Sources names the request each host on a list came from: the hub's
 	// for "", or the team's.
 	Sources(ctx context.Context, team string) (map[string]string, error)

@@ -547,6 +547,9 @@ func main() {
 		DataDir:                   *dataDir,
 		CloudGate:                 cloudGate,
 		GitHubHelpers:             githubHelpers,
+		EgressReach: func(ctx context.Context, loopRecord *store.Loop, host string) loop.EgressReach {
+			return httpapi.EgressReach(ctx, rdb, dockerRuntime, loopRecord, host)
+		},
 		SecretsChanged: func(ctx context.Context) {
 			if err := redactor.Refresh(ctx); err != nil {
 				log.Error("reload secrets for redaction", "err", err)

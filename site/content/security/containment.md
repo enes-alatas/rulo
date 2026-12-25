@@ -25,7 +25,7 @@ on top of the hub's. Pick the team at the top of the same dialog to see and
 edit them.
 A loop that is refused a host can ask for it: its `request_egress_host` tool
 keeps the host and the loop's reason as a request, and the loop tells its owner.
-The host stays closed until an admin allows it.
+The host stays closed until an admin allows it, and the decision wakes the loop.
 An http MCP server you attach to a loop is reached through the hub, which adds
 its credential, so the loop calls the server without ever holding its secret.
 It cannot reach your control room API, your files, or the rest of your network.

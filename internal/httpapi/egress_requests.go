@@ -182,11 +182,15 @@ type egressLists struct {
 }
 
 func (server *Server) egressLists(ctx context.Context) (egressLists, error) {
-	hosts, err := server.egressHosts(ctx)
+	return loadEgressLists(ctx, server.Store)
+}
+
+func loadEgressLists(ctx context.Context, from store.Store) (egressLists, error) {
+	hosts, _, err := loadEgressHosts(ctx, from.Settings())
 	if err != nil {
 		return egressLists{}, err
 	}
-	teams, err := server.Store.Teams().List(ctx)
+	teams, err := from.Teams().List(ctx)
 	if err != nil {
 		return egressLists{}, err
 	}
@@ -201,6 +205,35 @@ func (server *Server) egressLists(ctx context.Context) (egressLists, error) {
 // judged as the proxy judges it: by host and port, across every list.
 func (lists egressLists) covers(team, entry string) bool {
 	return egress.New(slices.Concat(egress.DefaultHosts(), lists.hub, lists.teams[team])).Covers(entry)
+}
+
+// EgressReach is whether wall lets the loop through to entry, a host an
+// admin allowed it (loop.Deps.EgressReach). A list it can't read counts as
+// not applied: the loop is told its host may still be closed.
+func EgressReach(ctx context.Context, from store.Store, wall EgressWall, asking *store.Loop, entry string) loop.EgressReach {
+	if !wall.EgressEnabled() {
+		return loop.EgressOpen
+	}
+	lists, err := loadEgressLists(ctx, from)
+	if err != nil {
+		return loop.EgressNotApplied
+	}
+	current, err := from.Loops().Get(ctx, asking.ID)
+	if err != nil {
+		return loop.EgressNotApplied
+	}
+	if !lists.covers(current.Team, entry) {
+		return loop.EgressDelisted
+	}
+	applied := egress.DefaultHosts()
+	if !wall.FleetEgressApplied().IsZero() {
+		applied = append(applied, lists.hub...)
+	}
+	teams, _ := wall.TeamEgressApplied()
+	if !egress.New(append(applied, teams[asking.ID]...)).Covers(entry) {
+		return loop.EgressNotApplied
+	}
+	return loop.EgressOpen
 }
 
 // coveredRequests is the pending requests the lists already answer, but
@@ -258,8 +291,27 @@ func (server *Server) coverEgressRequests(ctx context.Context, by string) error 
 		if err := server.Store.EgressRequests().Cover(ctx, covered, store.EgressDecision{By: by, At: at, For: step.allowedFor}); err != nil {
 			return err
 		}
+		server.egressDecided(ctx, covered)
 	}
 	return nil
+}
+
+// egressDecided wakes the loops that asked in the requests ids names, which
+// an admin has just allowed or rejected, to be told (#2046). A failure is
+// logged: the outcome is stored, and a loop's next turn tells it anyway.
+func (server *Server) egressDecided(ctx context.Context, ids []string) {
+	for _, id := range ids {
+		request, err := server.Store.EgressRequests().Get(ctx, id)
+		if err != nil {
+			server.Log.Warn("an egress request was decided, but its loops are not woken", "request", id, "err", err)
+			continue
+		}
+		for _, asking := range request.Loops {
+			if asking.WithdrawnAt == 0 {
+				server.Manager.EgressDecided(asking.LoopID)
+			}
+		}
+	}
 }
 
 type egressAskReq struct {
@@ -410,6 +462,7 @@ func (server *Server) handleAllowEgressRequest(w http.ResponseWriter, r *http.Re
 	}
 	server.egressMu.Lock()
 	defer server.egressMu.Unlock()
+	r = outlivingPage(r)
 	server.writeEgressRequest(w, r, server.allowEgressRequest(r, req.For))
 }
 
@@ -439,6 +492,8 @@ func (server *Server) allowEgressRequest(r *http.Request, allowFor string) error
 		By: authorOf(r, ""), At: time.Now().UnixMilli(), For: allowFor, Covered: covered}); err != nil {
 		return err
 	}
+	// once the proxy has the list, so the loops are told of an open host
+	defer server.egressDecided(ctx, append(covered, request.ID))
 	if allowFor == store.EgressForTeam {
 		server.applyTeamEgress(ctx)
 		return nil
@@ -466,8 +521,13 @@ func (server *Server) handleRejectEgressRequest(w http.ResponseWriter, r *http.R
 		server.jsonErrCode(w, http.StatusBadRequest, codeEgressRequestInvalid, "the note is too long: at most 300 characters")
 		return
 	}
-	server.writeEgressRequest(w, r, server.Store.EgressRequests().Reject(r.Context(), r.PathValue("id"),
-		store.EgressDecision{By: authorOf(r, ""), At: time.Now().UnixMilli(), Note: note}))
+	r = outlivingPage(r)
+	id := r.PathValue("id")
+	err := server.Store.EgressRequests().Reject(r.Context(), id, store.EgressDecision{By: authorOf(r, ""), At: time.Now().UnixMilli(), Note: note})
+	if err == nil {
+		server.egressDecided(r.Context(), []string{id})
+	}
+	server.writeEgressRequest(w, r, err)
 }
 
 // handleReopenEgressRequest makes a rejected request pending again. One
@@ -475,6 +535,7 @@ func (server *Server) handleRejectEgressRequest(w http.ResponseWriter, r *http.R
 func (server *Server) handleReopenEgressRequest(w http.ResponseWriter, r *http.Request) {
 	server.egressMu.Lock()
 	defer server.egressMu.Unlock()
+	r = outlivingPage(r)
 	err := server.Store.EgressRequests().Reopen(r.Context(), r.PathValue("id"))
 	if err == nil {
 		err = server.coverEgressRequests(r.Context(), authorOf(r, ""))

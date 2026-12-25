@@ -108,6 +108,10 @@ const (
 	// command's exit wakes the loop only while the process lives (#1709).
 	// Four hours, the longest next-wake a loop may ask for.
 	backgroundHold = 4 * time.Hour
+	// egressDecidedWait is how long after an admin decides on a loop's
+	// egress request the loop is woken, so that the next decisions of the
+	// same sitting ride with it (#2046).
+	egressDecidedWait = 10 * time.Second
 
 	defaultHealthInterval = 45 * time.Second
 	healthCheckTimeout    = 10 * time.Second
@@ -206,6 +210,10 @@ type Deps struct {
 	// loop's hub token, so the redactor learns it. Nil in tests that do not
 	// care.
 	SecretsChanged func(ctx context.Context)
+	// EgressReach says whether the egress wall lets a loop through to a host
+	// an admin allowed it. Nil in tests that do not care, where every
+	// allowed host is open.
+	EgressReach func(ctx context.Context, loopRecord *store.Loop, host string) EgressReach
 	// DataDir is the hub's data directory, where a rehomed loop's
 	// auto-memory waits for its workstation (#624). "" carries none.
 	DataDir string
@@ -438,6 +446,13 @@ type Actor struct {
 	pollNote     *Envelope
 	pollVoteIDs  []int64
 	pollCloseIDs []int64
+	// What came of the loop's egress asks, which the next turn tells it of:
+	// collected and marked as the reactions are (ADR-0028).
+	egressOutcomes []store.EgressOutcome
+	// egressTimer runs from the first decision on the loop's egress asks to
+	// the wake that tells it, egressWaking while it does.
+	egressTimer  *time.Timer
+	egressWaking bool
 	// The news that the last turn's clock-time ask was not woken as
 	// written, which the next turn tells the loop, and whether a turn has
 	// carried it: spent when that turn completes (#1897). Held in memory
@@ -523,6 +538,8 @@ func NewActor(deps Deps, loopRecord *store.Loop) *Actor {
 	actor.usageLimitTimer.Stop()
 	actor.releaseTimer = time.NewTimer(time.Hour)
 	actor.releaseTimer.Stop()
+	actor.egressTimer = time.NewTimer(time.Hour)
+	actor.egressTimer.Stop()
 	actor.armDailyCap()
 	actor.loadProblems()
 	// a hub stopped mid-turn left turn_stuck open: no turn runs yet, so
@@ -659,6 +676,10 @@ func stoppedIsDone(err error) error {
 // so in its state, and is let go if its own login's cap lifted (ADR-0047).
 func (actor *Actor) CapChanged() { actor.send(cmd{kind: "cap"}) }
 
+// EgressDecided tells the loop an admin decided on a host it asked for: it
+// wakes shortly, once for decisions made close together (ADR-0028).
+func (actor *Actor) EgressDecided() { actor.send(cmd{kind: "egress"}) }
+
 // TokenChanged tells a cloud loop Rotate token minted it a hub token, or a
 // move to another Claude login revoked it: it takes the store's word, and
 // wakes if the want of one held it (ADR-0061, #1078).
@@ -734,6 +755,7 @@ func (actor *Actor) run() {
 	// a send_failed problem a previous hub opened had its wake then
 	actor.sendWoken = actor.hasProblem(store.SymptomSendFailed)
 	actor.watchSends()
+	actor.resumeEgressWake(context.Background())
 	for {
 		select {
 		case command := <-actor.cmds:
@@ -776,6 +798,11 @@ func (actor *Actor) run() {
 			actor.usageLimitReset()
 		case <-actor.releaseTimer.C:
 			actor.releaseDue()
+		case <-actor.egressTimer.C:
+			actor.egressWaking = false
+			// as a message would come, so one that finds the loop paused or
+			// capped waits for it
+			actor.handleCmd(cmd{kind: "deliver", env: EgressDecidedWake()})
 		}
 		actor.noteOwed()
 	}
@@ -821,6 +848,8 @@ func (actor *Actor) handleCmd(command cmd) {
 		actor.pump()
 	case "sends":
 		actor.watchSends()
+	case "egress":
+		actor.egressDecided()
 	case "cap":
 		actor.capChanged()
 	case "token":
@@ -1504,16 +1533,69 @@ func (actor *Actor) collectPolls(ctx context.Context) {
 	actor.pollNote, actor.pollVoteIDs, actor.pollCloseIDs = &env, voteIDs, closeIDs
 }
 
+// collectEgressOutcomes gathers what came of the loop's egress asks that it
+// has not been told of, for the next turn to carry (ADR-0028). Read before
+// every turn, as reactions are.
+func (actor *Actor) collectEgressOutcomes(ctx context.Context) {
+	outcomes, err := actor.deps.Store.EgressRequests().Untold(ctx, actor.loop.ID)
+	if err != nil {
+		// Not worth a turn: the rows stay untold and the next turn tries
+		// again.
+		actor.log().Error("collect egress outcomes", "err", err)
+	}
+	actor.egressOutcomes = outcomes
+}
+
+// egressNote tells the loop what came of its egress asks, nil when there is
+// nothing to tell. It is written as the turn starts, not when the outcomes
+// are collected: the wake in between may be what hands the proxy the list.
+func (actor *Actor) egressNote() *Envelope {
+	if len(actor.egressOutcomes) == 0 {
+		return nil
+	}
+	told := make([]ToldEgress, 0, len(actor.egressOutcomes))
+	for _, outcome := range actor.egressOutcomes {
+		reach := EgressOpen
+		if outcome.State == store.EgressRequestAllowed && actor.deps.EgressReach != nil {
+			reach = actor.deps.EgressReach(context.Background(), &actor.loop, outcome.Host)
+		}
+		told = append(told, ToldEgress{EgressOutcome: outcome, Reach: reach})
+	}
+	env := EgressEnvelope(time.Now(), told)
+	return &env
+}
+
+// egressDecided wakes the loop egressDecidedWait after the first decision it
+// has not been told of, so an admin going through its requests wakes it
+// once.
+func (actor *Actor) egressDecided() {
+	if !actor.egressWaking {
+		actor.egressWaking = true
+		actor.egressTimer.Reset(egressDecidedWait)
+	}
+}
+
+// resumeEgressWake gives a loop the wake a hub that stopped still owed it.
+func (actor *Actor) resumeEgressWake(ctx context.Context) {
+	actor.collectEgressOutcomes(ctx)
+	if slices.ContainsFunc(actor.egressOutcomes, func(outcome store.EgressOutcome) bool {
+		return outcome.State != store.EgressRequestWithdrawn
+	}) {
+		actor.egressDecided()
+	}
+}
+
 // hasWork reports whether the inbox holds anything to start a turn on. It
-// collects the reactions, votes and failed sends the turn would carry
-// first, and drops the wakes that came for one when none is left to tell: a reaction
-// removed before the loop heard of it is never told (ADR-0040), and a
-// wake with nothing to say is no turn.
+// collects the reactions, votes, egress outcomes and failed sends the turn
+// would carry first, and drops the wakes that came for one when none is left
+// to tell: a reaction removed before the loop heard of it is never told
+// (ADR-0040), and a wake with nothing to say is no turn.
 func (actor *Actor) hasWork() bool {
 	actor.collectReactions(context.Background())
 	actor.collectPolls(context.Background())
+	actor.collectEgressOutcomes(context.Background())
 	actor.collectSendFailures(context.Background())
-	if actor.reactionNote == nil && actor.pollNote == nil && actor.sendFailure == nil {
+	if actor.reactionNote == nil && actor.pollNote == nil && actor.sendFailure == nil && len(actor.egressOutcomes) == 0 {
 		actor.inbox = slices.DeleteFunc(actor.inbox, Envelope.wakeOnly)
 	}
 	return len(actor.inbox) > 0
@@ -1730,44 +1812,22 @@ func (actor *Actor) sendBatch(batch []Envelope) {
 	// redelivered from, and the notes below are re-prepended then from the
 	// fields that still hold them.
 	actor.currentBatch = batch
-	if actor.sendFailure != nil && !actor.handoffTurn {
-		// ahead of the wake's own envelopes: a loop should know what it
-		// failed to say before it decides what to say next (#154). Never on
-		// a handoff turn — that session is ending, and news it cannot act on
-		// would be spent on it; the field keeps it for the successor.
-		batch = append([]Envelope{*actor.sendFailure}, batch...)
-	}
-	if actor.reactionNote != nil && !actor.handoffTurn {
-		// after the lost sends and before the work, as news about what the
-		// loop already said; withheld from a handoff turn like that news
-		at := 0
-		if actor.sendFailure != nil {
-			at = 1
-		}
-		batch = slices.Insert(batch, at, *actor.reactionNote)
-	}
-	if actor.pollNote != nil && !actor.handoffTurn {
-		// after the reactions, as news about what the loop asked
-		at := 0
-		if actor.sendFailure != nil {
-			at++
-		}
-		if actor.reactionNote != nil {
-			at++
-		}
-		batch = slices.Insert(batch, at, *actor.pollNote)
-	}
-	if actor.wakeNote != nil && !actor.handoffTurn {
-		// after the other news and before the work: how the loop's own
-		// last ask was taken, so it can ask again at the end of this turn
-		at := 0
-		for _, note := range []*Envelope{actor.sendFailure, actor.reactionNote, actor.pollNote} {
+	if !actor.handoffTurn {
+		// Ahead of the wake's own envelopes: a loop should know what it
+		// failed to say before it decides what to say next (#154), then what
+		// came of what it did say and asked for, and last how its own ask
+		// for a wake was taken, so it can ask again at the end of this turn.
+		// Never on a handoff turn: that session is ending, and news it
+		// cannot act on would be spent on it; the fields keep it for the
+		// successor.
+		var notes []Envelope
+		for _, note := range []*Envelope{actor.sendFailure, actor.reactionNote, actor.pollNote, actor.egressNote(), actor.wakeNote} {
 			if note != nil {
-				at++
+				notes = append(notes, *note)
 			}
 		}
-		batch = slices.Insert(batch, at, *actor.wakeNote)
-		actor.wakeNoteCarried = true
+		actor.wakeNoteCarried = actor.wakeNoteCarried || actor.wakeNote != nil
+		batch = append(notes, batch...)
 	}
 
 	texts := make([]string, 0, len(batch))
@@ -1779,7 +1839,7 @@ func (actor *Actor) sendBatch(batch []Envelope) {
 		}
 		answering = answering || env.FromLoop
 		if env.wakeOnly() {
-			// it woke the loop for a reaction or vote, which the notes above tell
+			// it woke the loop for news the notes above tell
 			continue
 		}
 		texts = append(texts, env.Text)
@@ -2381,6 +2441,12 @@ func (actor *Actor) notesTold() {
 			actor.log().Error("mark poll closes told", "err", err)
 		}
 		actor.pollNote, actor.pollVoteIDs, actor.pollCloseIDs = nil, nil, nil
+	}
+	if len(actor.egressOutcomes) > 0 {
+		if err := actor.deps.Store.EgressRequests().MarkTold(context.Background(), actor.loop.ID, actor.egressOutcomes, now()); err != nil {
+			actor.log().Error("mark egress outcomes told", "err", err)
+		}
+		actor.egressOutcomes = nil
 	}
 	if actor.promptDelta != "" {
 		// the hash the note earned becomes the one later wakes compare

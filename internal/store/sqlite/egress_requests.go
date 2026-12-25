@@ -298,6 +298,44 @@ func (table egressRequests) Reopen(ctx context.Context, id string) error {
 	})
 }
 
+// egressOutcomeAt is when one loop's part in a request came to what it is:
+// when the loop left it, or when it was decided.
+const egressOutcomeAt = `CASE WHEN withdrawn_at>0 THEN withdrawn_at ELSE (SELECT decided_at FROM egress_requests WHERE id=request_id) END`
+
+func (table egressRequests) Untold(ctx context.Context, loopID string) ([]store.EgressOutcome, error) {
+	rows, err := table.db.QueryContext(ctx, `SELECT id, host, state, decided_by, note, withdrawn_at, `+egressOutcomeAt+` AS outcome_at
+		FROM egress_request_loops JOIN egress_requests ON id=request_id
+		WHERE loop_id=? AND told_at=0 AND (withdrawn_at>0 OR state IN ('allowed', 'rejected'))
+		ORDER BY outcome_at, asked_at`, loopID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var outcomes []store.EgressOutcome
+	for rows.Next() {
+		var outcome store.EgressOutcome
+		var withdrawnAt int64
+		if err := rows.Scan(&outcome.RequestID, &outcome.Host, &outcome.State, &outcome.By, &outcome.Note, &withdrawnAt, &outcome.At); err != nil {
+			return nil, err
+		}
+		if withdrawnAt > 0 {
+			outcome.State, outcome.By, outcome.Note = store.EgressRequestWithdrawn, "", ""
+		}
+		outcomes = append(outcomes, outcome)
+	}
+	return outcomes, rows.Err()
+}
+
+func (table egressRequests) MarkTold(ctx context.Context, loopID string, outcomes []store.EgressOutcome, at int64) error {
+	for _, outcome := range outcomes {
+		if _, err := table.db.ExecContext(ctx, `UPDATE egress_request_loops SET told_at=?
+			WHERE request_id=? AND loop_id=? AND `+egressOutcomeAt+`=?`, at, outcome.RequestID, loopID, outcome.At); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // egressListWhere picks the requests that put a host on the team's list, or
 // the hub's for "", ?1.
 const egressListWhere = `listed=1 AND ((?1='' AND allowed_for='hub') OR (?1<>'' AND allowed_for='team' AND team=?1))`
