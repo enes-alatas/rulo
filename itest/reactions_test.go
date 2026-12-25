@@ -283,6 +283,57 @@ func TestAReactionRidesWithTheNextTurn(t *testing.T) {
 	}
 }
 
+// leaveTwoCommands makes the sleeping loop's next turn leave a command
+// running whose exit starts a turn that leaves another, so two turns of the
+// CLI's own follow it, 4 and 8 seconds on. It returns once the loop has
+// taken the first turn.
+func (hub *server) leaveTwoCommands(loop string) {
+	hub.t.Helper()
+	taken := len(hub.completed(loop))
+	hub.setLoopEnv(loop, "FAKECLAUDE_SCRIPT", strings.Repeat("!echo\n", taken)+"!bg 4 started a watch\n!bg 4 started the next\n!echo\n")
+	hub.message(loop, "keep watch")
+	hub.waitTurn(loop, 30*time.Second, func(done turn) bool { return strings.Contains(done.ResultText, "started a watch") })
+}
+
+// waitTwoCommands waits for the two turns leaveTwoCommands leads to.
+func (hub *server) waitTwoCommands(loop string) {
+	hub.t.Helper()
+	hub.waitTurn(loop, 20*time.Second, func(done turn) bool {
+		return done.Trigger == "background" && strings.Contains(done.ResultText, "started the next")
+	})
+	hub.waitTurn(loop, 20*time.Second, func(done turn) bool {
+		return done.Trigger == "background" && !strings.Contains(done.ResultText, "started the next")
+	})
+}
+
+// A turn the CLI starts itself on a command's exit carries no notes, so it
+// tells the loop of no reaction: the next turn of the hub's does (#2046).
+func TestACommandsTurnSpendsNoReaction(t *testing.T) {
+	t.Parallel()
+	operator := user{ID: 9595, First: "Operator", Username: "operator"}
+	srv, tg := startTelegramFleet(t, operator)
+	alpha := mcpSession(t, srv, hubMCPToken(t, srv, "alpha"))
+	const post = "@beta the build is green"
+	if res := callSend(t, alpha, map[string]any{"destination": "channel:fleet", "text": post}); res.IsError {
+		t.Fatalf("send refused: %s", resultText(res))
+	}
+	sent := tg.waitSentFrom(t, groupChatID, "alpha", post)
+	srv.waitForMessage(post)
+	messageID := srv.activityWith(post)[0].ID
+	srv.waitState("alpha", "asleep", 60*time.Second)
+
+	srv.leaveTwoCommands("alpha")
+	tg.react("alpha", groupChatID, sent.MessageID, operator, nil, []string{"👍"})
+	srv.waitReactions(messageID, "telegram:"+strconv.FormatInt(operator.ID, 10)+" 👍")
+	srv.waitTwoCommands("alpha")
+
+	srv.message("alpha", "anything new")
+	next := srv.waitTurn("alpha", 30*time.Second, func(done turn) bool { return strings.Contains(done.ResultText, "anything new") })
+	if !strings.Contains(next.ResultText, "reacted 👍") {
+		t.Fatalf("a command's turn spent the reaction it never told:\n%s", next.ResultText)
+	}
+}
+
 // The owner's reaction to the loop's message in their private chat wakes
 // the loop, as a message from them would. The turn it starts is the
 // reaction line alone (ADR-0040).

@@ -37,11 +37,11 @@ func usageLimitResetKnown(resets, at int64) bool {
 // can tell when the limit has reset; a guessed retry would only be refused
 // again. The refused batch's messages go back to the front of the queue.
 // Its ticks and the notes it carried are in the session already, so they
-// count as told (#1977): said again after the lift, the loop read the same
-// tick twice, or once per refusal when the limit refused it again. The
-// turn after the lift gets a note only when there is news since, a
-// standing-instructions note only when the instructions changed again
-// meanwhile, rendered as they are then.
+// count as told (#1977), the notes by finishTurn: said again after the
+// lift, the loop read the same tick twice, or once per refusal when the
+// limit refused it again. The turn after the lift gets a note only when
+// there is news since, a standing-instructions note only when the
+// instructions changed again meanwhile, rendered as they are then.
 func (actor *Actor) holdForUsageLimit(resets int64) {
 	at := now()
 	actor.wasCapped = true
@@ -61,7 +61,6 @@ func (actor *Actor) holdForUsageLimit(resets int64) {
 			"resets", resets)
 		actor.openProblem(surface.ProblemNotice{Symptom: store.SymptomUsageLimit, Since: at})
 	}
-	actor.notesTold()
 	refused := slices.DeleteFunc(slices.Clone(actor.currentBatch), func(env Envelope) bool { return env.Trigger == store.TriggerTick })
 	actor.inbox = latestTickOnly(append(refused, actor.inbox...))
 	actor.drainRefusedProcess()
