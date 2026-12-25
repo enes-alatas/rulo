@@ -421,6 +421,34 @@ try {
     throw new Error(`${step}: the request was still listed 5s after its host was added`)
   })
 
+  // Many hosts go at once (#2060): Select all takes those the filter shows,
+  // one unticked stays, and one confirmation naming them sends one request.
+  step = 'Egress, removing many'
+  const hosts = egress.locator('.egress-extra.egress-list').last()
+  const box = (host) => egress.getByLabel(`Select ${host}`, { exact: true })
+  await egress.getByLabel('Filter your hosts').fill('example.com')
+  await egress.getByLabel('Select all shown').check()
+  await box('db.example.com:5432').uncheck()
+  const going = ['one.example.com', 'two.example.com', 'metrics.example.com:9090']
+  let confirmation = ''
+  page.once('dialog', (dialog) => {
+    confirmation = dialog.message()
+    void dialog.accept()
+  })
+  const removals = []
+  const onRequest = (request) => request.url().includes('/egress/hosts') && removals.push(request.url())
+  page.on('request', onRequest)
+  await egress.getByRole('button', { name: 'Remove 3 selected' }).click()
+  for (const host of going) {
+    await gone(hosts.getByText(host, { exact: true }), `the removed ${host}`)
+    if (!confirmation.includes(host)) throw new Error(`${step}: the confirmation did not name ${host}`)
+  }
+  page.off('request', onRequest)
+  if (removals.length !== 1) throw new Error(`${step}: ${removals.length} requests for one removal`)
+  await egress.getByLabel('Filter your hosts').fill('')
+  for (const host of ['db.example.com:5432', 'index.crates.io'])
+    await see(hosts.getByText(host, { exact: true }), `${host}, which was not selected,`)
+
   // Settings → Cloud (#865): the guided setup turns the cloud listener on,
   // for real, on a port beside the fixture hub's own, and checks an address
   // that can't resolve, so the check names the stage it stopped at. The

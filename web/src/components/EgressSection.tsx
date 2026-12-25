@@ -12,6 +12,8 @@ import {
   scopeHosts,
   scopeRequests,
   splitHosts,
+  tickAll,
+  tickedHosts,
 } from '../egress'
 import { Copyable } from './Copyable'
 import { EgressRequests, useEgressRequests } from './EgressRequests'
@@ -60,6 +62,9 @@ export function EgressSection() {
     </section>
   )
 }
+
+// What busy holds while the ticked hosts go; no entry has a space.
+const REMOVING_TICKED = 'the ticked hosts'
 
 function useEgress() {
   return useQuery({
@@ -127,6 +132,7 @@ export function EgressDialog({ onClose, opensOn = '' }: { onClose: () => void; o
   const [adding, setAdding] = useState(false)
   const [builtInOpen, setBuiltInOpen] = useState(false)
   const [added, setAdded] = useState<string[]>([])
+  const [ticked, setTicked] = useState<string[]>([])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState('')
 
@@ -138,10 +144,12 @@ export function EgressDialog({ onClose, opensOn = '' }: { onClose: () => void; o
   const requests = scopeRequests(data, shown)
   const extra = filterHosts(hosts, filter)
   const filtered = extra.length !== hosts.length
+  const going = tickedHosts(ticked, extra)
   const pick = (next: string) => {
     setScope(next)
     setFilter('')
     setAdded([])
+    setTicked([])
     setError('')
   }
 
@@ -152,6 +160,27 @@ export function EgressDialog({ onClose, opensOn = '' }: { onClose: () => void; o
     setError('')
     try {
       qc.setQueryData(['egress'], await api.removeEgressHost(h, shown))
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const removeTicked = async () => {
+    const who = shown ? `Team ${shown}'s loops lose` : 'Loops lose'
+    const names = going.join('\n')
+    if (
+      !confirm(
+        `Remove ${plural(going.length, 'host')}?\n\n${names}\n\n${who} them within a few seconds, mid-turn included.`,
+      )
+    )
+      return
+    setBusy(REMOVING_TICKED)
+    setError('')
+    try {
+      qc.setQueryData(['egress'], await api.removeEgressHosts(going, shown))
+      setTicked([])
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -226,20 +255,51 @@ export function EgressDialog({ onClose, opensOn = '' }: { onClose: () => void; o
       ) : extra.length === 0 ? (
         <div className="egress-none">None of yours match.</div>
       ) : (
-        <div className="egress-extra egress-list">
-          {extra.map((h) => (
-            <Row key={h} host={h} added={added.includes(h)} scrollTo={h === added[0]}>
-              {requests[h] && (
-                <Link className="egress-from" to={`/egress-requests/${requests[h]}`}>
-                  from a request
-                </Link>
+        <>
+          {extra.length > 1 && (
+            <div className="egress-ticks">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={going.length === extra.length}
+                  disabled={busy !== ''}
+                  onChange={() => setTicked(tickAll(ticked, extra))}
+                />
+                Select all{filtered && ' shown'}
+              </label>
+              {going.length > 0 && (
+                <button className="btn sm danger" disabled={busy !== ''} onClick={removeTicked}>
+                  {busy === REMOVING_TICKED ? 'Removing…' : `Remove ${going.length} selected`}
+                </button>
               )}
-              <button className="btn sm danger" disabled={busy !== ''} onClick={() => remove(h)}>
-                {busy === h ? 'Removing…' : 'Remove'}
-              </button>
-            </Row>
-          ))}
-        </div>
+            </div>
+          )}
+          <div className="egress-extra egress-list">
+            {extra.map((h) => (
+              <Row key={h} host={h} added={added.includes(h)} scrollTo={h === added[0]}>
+                {hosts.length > 1 && (
+                  <input
+                    type="checkbox"
+                    aria-label={`Select ${h}`}
+                    checked={ticked.includes(h)}
+                    disabled={busy !== ''}
+                    onChange={() =>
+                      setTicked(ticked.includes(h) ? ticked.filter((host) => host !== h) : [...ticked, h])
+                    }
+                  />
+                )}
+                {requests[h] && (
+                  <Link className="egress-from" to={`/egress-requests/${requests[h]}`}>
+                    from a request
+                  </Link>
+                )}
+                <button className="btn sm danger" disabled={busy !== ''} onClick={() => remove(h)}>
+                  {busy === h ? 'Removing…' : 'Remove'}
+                </button>
+              </Row>
+            ))}
+          </div>
+        </>
       )}
       {!shown && data.flag && (
         <div className="egress-note">

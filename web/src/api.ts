@@ -2297,6 +2297,12 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ hosts, ...(team && { team }) }),
     }),
+  // Many hosts off a list in one change (#2029); one already gone is skipped.
+  removeEgressHosts: (hosts: string[], team = '') =>
+    req<EgressView>('/api/settings/egress/hosts/remove', {
+      method: 'POST',
+      body: JSON.stringify({ hosts, ...(team && { team }) }),
+    }),
   // One request, for an admin (#2045). A decision answers the request as it
   // then stands; one already decided is 409 `egress_request_decided`, but a
   // rejected one can still be allowed.
