@@ -64,14 +64,27 @@ func (server *Server) requestEgressHost(caller *store.Loop) func(context.Context
 			// an error, as send_message's refusals are, so the loop corrects it
 			return nil, askEgressOut{}, fmt.Errorf("refused, and nothing was asked: %s", answer.Reason)
 		}
-		return nil, askEgressOut{Outcome: answer.Outcome, Host: answer.Host, Next: nextAfterAsk(answer)}, nil
+		return nil, askEgressOut{Outcome: answer.Outcome, Host: answer.Host, Next: nextAfterAsk(answer, server.egressRequestLink(answer.Request))}, nil
 	}
 }
 
-// nextAfterAsk tells a loop what to do about the answer to its ask.
-func nextAfterAsk(answer egressAskAnswer) string {
-	const pending = "An admin decides, in the control room under Settings → Egress. Tell your owner so with " +
-		"send_message, naming the host and why you need it. The host stays closed until it is allowed: " +
+// egressRequestLink is the page where an admin decides the request, or ""
+// on a hub started without --public-url.
+func (server *Server) egressRequestLink(id string) string {
+	if server.PublicURL == "" {
+		return ""
+	}
+	return server.PublicURL + "/egress-requests/" + id
+}
+
+// nextAfterAsk tells a loop what to do about the answer to its ask. link is
+// the request's page, "" when the hub can't name it.
+func nextAfterAsk(answer egressAskAnswer, link string) string {
+	pending := "An admin decides, in the control room under Settings → Egress. Tell your owner so with send_message, "
+	if link != "" {
+		pending = "The request is at " + link + " and an admin decides there. Send your owner that link with send_message, "
+	}
+	pending += "naming the host and why you need it. The host stays closed until it is allowed: " +
 		"carry on with what doesn't need it, and don't ask again."
 	switch answer.Outcome {
 	case store.EgressAskCreated:

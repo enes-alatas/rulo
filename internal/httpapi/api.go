@@ -127,6 +127,10 @@ type Server struct {
 	// one the hub cannot guess and must not accept blindly. Each entry is a
 	// host, optionally with a port.
 	TrustedHosts []string
+	// PublicURL is the address people open the control room at, from
+	// --public-url, as OriginOf reads it. A link the hub hands out is built
+	// from it. "" when the operator named none: the hub can't tell.
+	PublicURL string
 	// Egress is the docker runtime's egress wall, which the operator's
 	// extra hosts are applied to (#542). Nil on a hub that wires none: the
 	// list is still stored and served, and applies to nothing.

@@ -158,19 +158,29 @@ func (server *Server) handlePutManageSignIn(w http.ResponseWriter, r *http.Reque
 // one the operator listener answers to: the approval page has to be
 // reached where a session is.
 func (server *Server) controlRoomOrigin(raw string) (string, error) {
+	origin, err := OriginOf(raw)
+	if err != nil {
+		return "", err
+	}
+	if !server.originAllowed(origin) {
+		return "", fmt.Errorf("address %q is not one this hub's control room answers to; switch it on from the control room's own address, or name it with --trusted-host", raw)
+	}
+	return origin, nil
+}
+
+// OriginOf reads raw as an address a control room can have: http
+// or https and a host, with nothing after it but a "/". Whether this hub
+// answers to it is Server.AnswersTo.
+func OriginOf(raw string) (string, error) {
 	raw = strings.TrimSuffix(strings.TrimSpace(raw), "/")
 	parsed, err := url.Parse(raw)
-	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
+	if err != nil || parsed.Hostname() == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
 		return "", fmt.Errorf("address %q: give the control room's address, as http or https and a host", raw)
 	}
 	if parsed.User != nil || parsed.Path != "" || parsed.RawQuery != "" || parsed.Fragment != "" || parsed.Opaque != "" {
 		return "", fmt.Errorf("address %q: the address alone, with no path, query or user", raw)
 	}
-	origin := parsed.Scheme + "://" + strings.ToLower(parsed.Host)
-	if !server.originAllowed(origin) {
-		return "", fmt.Errorf("address %q is not one this hub's control room answers to; switch it on from the control room's own address, or name it with --trusted-host", raw)
-	}
-	return origin, nil
+	return parsed.Scheme + "://" + strings.ToLower(parsed.Host), nil
 }
 
 // manageIssuer is the issuer of the listener r came in on: the cloud

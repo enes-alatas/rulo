@@ -108,6 +108,7 @@ func main() {
 	mcpPortFlag := flag.String("mcp-port", "8081", "port of the loop listener when --mcp-listen is unset")
 	cloudListen := flag.String("cloud-listen", "", "address to serve the cloud listener on, which loops in Claude Code cloud sessions reach over the internet through a tunnel or TLS proxy in front of it (ADR-0056). Unset: off. A port alone binds loopback")
 	trustedHosts := flag.String("trusted-host", "", "comma-separated Host/Origin names this hub also answers to, each \"host\" or \"host:port\" — for a hub reached through a proxy under that proxy's name (ADR-0030)")
+	publicURLFlag := flag.String("public-url", "", "the address people open the control room at, such as https://rulo.example.com, which the link to a loop's egress request is built from; unset: the loop points at Settings → Egress instead")
 	defaultDir, defaultDirNote := datadir.Default()
 	dataDir := flag.String("data-dir", defaultDir, "directory for the database, loop homes and worktrees; unset: ~/.rulo, or ~/.spool when only that one exists")
 	claudeBin := flag.String("claude-bin", "claude", "path to the claude binary (bare runtime)")
@@ -156,6 +157,12 @@ func main() {
 	cloudAPI, err := claudeAPIBase(*cloudAPIFlag)
 	if err != nil {
 		usageError("--cloud-api-base: %v", err)
+	}
+	publicURL := ""
+	if *publicURLFlag != "" {
+		if publicURL, err = httpapi.OriginOf(*publicURLFlag); err != nil {
+			usageError("--public-url: %v", err)
+		}
 	}
 	if err := httpapi.HTTPSOrLoopback(*promptsChatFlag); err != nil {
 		usageError("--prompts-chat-base: %v", err)
@@ -750,6 +757,7 @@ func main() {
 		OperatorToken: operatorToken,
 		ListenAddr:    apiAddr,
 		TrustedHosts:  splitList(*trustedHosts),
+		PublicURL:     publicURL,
 		Egress:        dockerRuntime,
 		TraceRelay: func(ctx context.Context, langfuse store.Langfuse) error {
 			return dockerRuntime.SetRelay(ctx, relaySettings(langfuse))
@@ -769,6 +777,11 @@ func main() {
 		EgressFlag:           egressFlag(allowEntries),
 		Log:                  log,
 		WebFS:                web.Dist(),
+	}
+
+	if publicURL != "" && !api.AnswersTo(publicURL) {
+		log.Warn("the control room refuses requests that name --public-url's host, so links to it may not open; name the host with --trusted-host too",
+			"public_url", publicURL)
 	}
 
 	srv := httpapi.OperatorHTTPServer(redact.HTTP(api.Handler(), redactor))
