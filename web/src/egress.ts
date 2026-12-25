@@ -66,6 +66,20 @@ export function portError(entry: string): string | undefined {
     : 'Give a port after the colon, a number from 1 to 65535, or leave the colon out.'
 }
 
+// The hosts a removal of the ticked ones takes (#2060): those the list shows.
+// One ticked and then hidden by the filter stays, since the admin can't see it
+// go.
+export function tickedHosts(ticked: string[], shown: string[]): string[] {
+  return shown.filter((host) => ticked.includes(host))
+}
+
+// The ticks after Select all: every host the list shows, or, when they all
+// were, none of them. A tick the filter hides is left as it is.
+export function tickAll(ticked: string[], shown: string[]): string[] {
+  const hidden = ticked.filter((host) => !shown.includes(host))
+  return tickedHosts(ticked, shown).length === shown.length ? hidden : [...hidden, ...shown]
+}
+
 // The entries in what was typed or pasted: separated by new lines, commas or
 // spaces.
 export function splitHosts(text: string): string[] {
