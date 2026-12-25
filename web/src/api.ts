@@ -106,6 +106,9 @@ export interface LoopView {
   min_wake_sec: number
   max_wake_sec: number
   idle_timeout_sec: number
+  // The times the operator set for the hub to wake the loop at (#1898).
+  // Absent from a hub too old to keep any.
+  fixed_wakes?: FixedWake[]
   pacing: 'fixed' | 'self'
   effort: string
   // Whether a turn may spawn subagents (#855): 'off' denies Claude Code's
@@ -1024,6 +1027,16 @@ export interface RefusedHost {
   reason: string
 }
 
+export type Weekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun'
+
+// One time of day the hub wakes a loop at, whatever the loop asked for
+// (#1898). No days means every day.
+export interface FixedWake {
+  time: string
+  days?: Weekday[]
+  zone: string
+}
+
 // A request docker loops made for a host past the egress wall (#2043),
 // mirrored from egressRequestView in internal/httpapi/egress_requests.go:
 // loops of one team that ask for the same host share it, each with its own
@@ -1773,7 +1786,7 @@ export const api = {
     req<LoopFigures>(`/api/loops/${name}/figures?window=${window}`),
   createLoop: (body: CreateLoopReq) =>
     req<LoopView>('/api/loops', { method: 'POST', body: JSON.stringify(body) }),
-  patchLoop: (name: string, body: Partial<CreateLoopReq>) =>
+  patchLoop: (name: string, body: Partial<CreateLoopReq> & { fixed_wakes?: FixedWake[] }) =>
     req<PatchLoopResp>(`/api/loops/${name}`, { method: 'PATCH', body: JSON.stringify(body) }),
   deleteLoop: (name: string, removeWorktree: boolean) =>
     req<{ deleted: boolean }>(`/api/loops/${name}?remove_worktree=${removeWorktree ? 1 : 0}`, {

@@ -78,6 +78,7 @@ import { LoopTeam } from '../components/LoopTeam'
 import { LoopControls } from '../components/LoopControls'
 import { BotTokenForm, SlackStep, SlackTokenForm } from '../components/SurfaceAttach'
 import { Marked } from '../components/Marked'
+import { FixedWakes } from '../components/FixedWakes'
 import { LoopLogin } from '../components/LoopLogin'
 
 function Countdown({ at }: { at: number }) {
@@ -2102,6 +2103,7 @@ export default function LoopDetail() {
                 />
               </div>
             )}
+            <FixedWakes key={loop.name} loop={loop} />
           </div>
 
           <LoopControls loop={loop} />

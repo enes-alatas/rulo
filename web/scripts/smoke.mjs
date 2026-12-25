@@ -449,6 +449,60 @@ try {
   for (const host of ['db.example.com:5432', 'index.crates.io'])
     await see(hosts.getByText(host, { exact: true }), `${host}, which was not selected,`)
 
+  // A loop's fixed wake times (#2064): one the hub refuses keeps what was
+  // typed under its reason, then one is added, changed and removed. Another
+  // set while the form is open is kept, and one removed meanwhile is not
+  // changed. The hour is half a day away, so the hub wakes nothing meanwhile.
+  step = 'fixed wake times'
+  await page.goto(base + '/loops/gardener')
+  const wakes = page.locator('.fixed-wakes')
+  const wakeForm = page.locator('dialog.fixed-wake-dialog')
+  const hour = String((new Date().getUTCHours() + 12) % 24).padStart(2, '0')
+  await wakes.getByRole('button', { name: 'Add a fixed wake time' }).click()
+  await wakeForm.getByLabel('Time', { exact: true }).fill(`${hour}:15`)
+  await wakeForm.getByLabel('Time zone').fill('Europe/Nowhere')
+  for (const day of ['Sat', 'Sun']) await wakeForm.getByRole('button', { name: day, exact: true }).click()
+  await wakeForm.getByRole('button', { name: 'Add', exact: true }).click()
+  await see(wakeForm.getByText('no time zone called "Europe/Nowhere"', { exact: false }), "the hub's reason")
+  if ((await wakeForm.getByLabel('Time', { exact: true }).inputValue()) !== `${hour}:15`)
+    throw new Error(`${step}: a refused time did not keep what was typed`)
+  await wakeForm.getByLabel('Time zone').fill('UTC')
+  await wakeForm.getByRole('button', { name: 'Add', exact: true }).click()
+  await gone(wakeForm, 'the form, once the time is added,')
+  const added = wakes.locator('.fixed-wake', { hasText: `${hour}:15` })
+  await see(added.getByText('Mon–Fri', { exact: true }), 'the added time with its days')
+  const setElsewhere = (fixed_wakes) =>
+    page.evaluate(async (body) => {
+      const answer = await globalThis.fetch('/api/loops/gardener', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body,
+      })
+      if (!answer.ok) throw new Error(`setting the fixed wakes elsewhere: ${answer.status}`)
+    }, JSON.stringify({ fixed_wakes }))
+  const other = { time: `${hour}:30`, zone: 'UTC', days: [] }
+  await added.click()
+  await setElsewhere([other, { time: `${hour}:15`, zone: 'UTC', days: ['mon', 'tue', 'wed', 'thu', 'fri'] }])
+  await wakeForm.getByLabel('Time', { exact: true }).fill(`${hour}:45`)
+  await wakeForm.getByRole('button', { name: 'Save', exact: true }).click()
+  const moved = wakes.locator('.fixed-wake', { hasText: `${hour}:45` })
+  await see(moved.getByText('Mon–Fri', { exact: true }), 'the changed time')
+  await gone(added, 'the time it had before')
+  const kept = wakes.locator('.fixed-wake', { hasText: other.time })
+  await see(kept, 'the time set elsewhere meanwhile')
+  await moved.click()
+  await wakeForm.getByRole('button', { name: 'Remove', exact: true }).click()
+  await gone(moved, 'the removed time')
+  await kept.click()
+  await setElsewhere([])
+  await wakeForm.getByRole('button', { name: 'Save', exact: true }).click()
+  await see(
+    wakeForm.getByText('changed or removed while the form was open', { exact: false }),
+    'why it was not saved',
+  )
+  await wakeForm.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await gone(wakes.locator('.fixed-wake'), 'the time removed elsewhere')
+
   // Settings → Cloud (#865): the guided setup turns the cloud listener on,
   // for real, on a port beside the fixture hub's own, and checks an address
   // that can't resolve, so the check names the stage it stopped at. The
