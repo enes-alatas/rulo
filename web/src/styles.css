@@ -5144,6 +5144,79 @@ textarea {
   align-self: flex-start;
   margin-top: 4px;
 }
+/* the operator's fixed wake times (#2064), under the pace */
+.fixed-wakes {
+  margin-top: 12px;
+}
+.side-panel .fixed-wakes-head {
+  align-items: center;
+}
+.fixed-wakes-head .panel-action {
+  color: var(--text);
+}
+.fixed-wake {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  width: 100%;
+  padding: 5px 0;
+  border: 0;
+  border-top: 1px solid var(--hairline);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-small);
+  text-align: left;
+}
+.fixed-wake b {
+  font-family: var(--mono);
+  font-weight: 400;
+}
+.fixed-wake-zone {
+  margin-left: auto;
+  color: var(--text-muted);
+}
+button.fixed-wake:hover b,
+button.fixed-wake:hover .fixed-wake-days {
+  text-decoration: underline;
+}
+.connection-dialog.fixed-wake-dialog {
+  width: min(28rem, calc(100vw - 32px));
+}
+.fixed-wake-when {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  gap: 12px;
+}
+.fixed-wake-when input {
+  width: 100%;
+}
+.fixed-wake-when + .field {
+  margin-top: 14px;
+}
+.fixed-wake-week {
+  display: flex;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.fixed-wake-week .figures-window {
+  flex: 1;
+  justify-content: center;
+  padding: 0;
+}
+.fixed-wake-week .figures-window.on {
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+}
+.fixed-wake-form .form-error {
+  margin-top: 14px;
+}
+.fixed-wake-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
 /* The pace control (#523): one track, three native range inputs laid over
    it. The inputs' own tracks are invisible and ignore the pointer; their
    thumbs take it, so each handle drags and keys on its own. Min and max wake

@@ -46,6 +46,7 @@ const SETTING: Record<string, string> = {
   tick_interval_sec: 'tick interval',
   min_wake_sec: 'min wake',
   max_wake_sec: 'max wake',
+  fixed_wakes: 'fixed wake times',
   idle_timeout_sec: 'idle timeout',
   daily_cap_usd: 'daily cap',
   claude_login: 'Claude login',

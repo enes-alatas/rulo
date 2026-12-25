@@ -34,6 +34,7 @@ const OWN_SHAPE = [
   'mention-option', // a picker option
   'copyable', // a value that copies itself
   'egress-toggle', // a heading that folds its list
+  'fixed-wake', // a listed wake time, which opens to edit
 ]
 
 // A <button>'s class names: the words of its className, or of a template's
