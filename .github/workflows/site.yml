@@ -21,8 +21,8 @@ on:
       - 'site/**'
       - 'scripts/site-*'
       - '.github/workflows/site.yml'
-  # By hand, on main: the same build as either event. It takes no input,
-  # since all it reads is main and the repository's releases.
+  # By hand: the same build as either event, deployed only from main. It
+  # takes no input, since all it reads is main and the repository's releases.
   workflow_dispatch:
 
 # Every job names its own grant.
@@ -112,10 +112,12 @@ jobs:
         with:
           path: ${{ runner.temp }}/pages
 
-  # The only job that can publish.
+  # The only job that can publish. The github-pages environment takes main
+  # alone, so on a branch this is skipped rather than refused, and a run
+  # dispatched there to prove a change can end green.
   deploy:
     needs: build
-    if: needs.build.outputs.pages == 'true'
+    if: needs.build.outputs.pages == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
