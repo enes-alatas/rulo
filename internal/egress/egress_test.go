@@ -186,6 +186,34 @@ func TestProxyRefusesHostOffTheAllowlist(t *testing.T) {
 	}
 }
 
+// A refusal names the tool a loop asks for the host with, but not for a host
+// the hub takes no request for: Langfuse's, its own machine, an IP address
+// (#2048).
+func TestARefusalNamesTheToolOnlyForAHostALoopCanAskFor(t *testing.T) {
+	fixture := newRelayFixture(t)
+	proxy := NewProxy(New([]string{"allowed.example"}), nil, nil).RefusingLangfuse(NewRelayConfig(fixture.path, nil))
+	front := httptest.NewServer(proxy)
+	defer front.Close()
+
+	for target, askable := range map[string]bool{
+		"http://pkg.example.dev/":           true,
+		"http://allowed.example:8443/":      true,
+		"http://langfuse.example/":          false,
+		"http://langfuse-web:3000/":         false,
+		"http://host.docker.internal:8080/": false,
+		"http://10.0.0.1/":                  false,
+		"http://[fe80::1]:8080/":            false,
+	} {
+		resp, body := viaProxy(t, front.URL, target)
+		if resp.StatusCode != http.StatusForbidden {
+			t.Errorf("%s: status = %d, want 403", target, resp.StatusCode)
+		}
+		if got := strings.Contains(body, "request_egress_host"); got != askable {
+			t.Errorf("%s: the refusal names the tool = %v, want %v: %q", target, got, askable, body)
+		}
+	}
+}
+
 // An allowlisted host on a port it was not allowed on is refused before any
 // dial: the gateway entry is the hub's port, not a tunnel to ssh or a
 // database on the operator's machine (ADR-0028).
