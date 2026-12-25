@@ -622,6 +622,7 @@ func TestEveryStoreWriteIsClassified(t *testing.T) {
 			// Ids, list names, user names and times.
 			"Allow": false, "Reopen": false, "Cover": false, "Unlist": false,
 			"Get": false, "List": false, "Sources": false,
+			"Untold": false, "MarkTold": false,
 		},
 	}
 

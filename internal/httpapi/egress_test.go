@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -14,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/enes-alatas/rulo/internal/loop"
 	"github.com/enes-alatas/rulo/internal/store"
 	"github.com/enes-alatas/rulo/internal/store/sqlite/sqlitetest"
 )
@@ -24,14 +26,17 @@ type copyingWall struct {
 	failing     bool
 	copies      chan struct{} // told of each team copy, when set
 	fleetCopies [][]string    // each fleet list handed over
+	cut         bool          // the hub's list came on a request that had ended
+	fleetAt     time.Time     // when the proxy took the hub's list, as tests set it
 	teamApplied map[string][]string
 	teamAt      time.Time
 }
 
 func (wall *copyingWall) EgressEnabled() bool           { return true }
 func (wall *copyingWall) EgressGateway() string         { return "" }
-func (wall *copyingWall) FleetEgressApplied() time.Time { return time.Time{} }
-func (wall *copyingWall) SetFleetEgress(_ context.Context, hosts []string) error {
+func (wall *copyingWall) FleetEgressApplied() time.Time { return wall.fleetAt }
+func (wall *copyingWall) SetFleetEgress(ctx context.Context, hosts []string) error {
+	wall.cut = wall.cut || ctx.Err() != nil
 	wall.fleetCopies = append(wall.fleetCopies, slices.Clone(hosts))
 	return nil
 }
@@ -170,5 +175,101 @@ func TestManyEgressHostsReachTheProxyOnce(t *testing.T) {
 	want := [][]string{{"a.example", "b.example", "c.example"}, {"b.example"}}
 	if !slices.EqualFunc(wall.fleetCopies, want, slices.Equal) {
 		t.Errorf("lists handed to the proxy = %q, want %q", wall.fleetCopies, want)
+	}
+}
+
+// An allowed host is open to a loop once the proxy has the list it is on,
+// the hub's or its team's, and is said to be off the lists once an admin
+// removes it (#2046).
+func TestEgressReachFollowsWhatTheProxyTook(t *testing.T) {
+	ctx := context.Background()
+	db, err := sqlitetest.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	if err := db.Teams().Create(ctx, &store.Team{Name: "red", CreatedAt: 1}); err != nil {
+		t.Fatal(err)
+	}
+	asking := &store.Loop{ID: "loop_1", Name: "gardener", Team: "red", Runtime: store.RuntimeDocker, Status: store.StatusActive, WorkspaceMode: store.WorkspaceNone, Pacing: "fixed"}
+	if err := db.Loops().Create(ctx, asking); err != nil {
+		t.Fatal(err)
+	}
+	hosts := store.EgressHosts{Hosts: []string{"team.example"}, ChangedAt: 2}
+	if _, err := db.Teams().Edit(ctx, "red", store.TeamEdit{Egress: &hosts}); err != nil {
+		t.Fatal(err)
+	}
+	if err := storeEgressHosts(ctx, db.Settings(), store.EgressHosts{Hosts: []string{"hub.example"}}); err != nil {
+		t.Fatal(err)
+	}
+	wall := &copyingWall{}
+	want := func(when, host string, reach loop.EgressReach) {
+		t.Helper()
+		if got := EgressReach(ctx, db, wall, asking, host); got != reach {
+			t.Errorf("%s: %s = %d, want %d", when, host, got, reach)
+		}
+	}
+	want("before the proxy took a list", "hub.example", loop.EgressNotApplied)
+	want("before the proxy took a list", "team.example", loop.EgressNotApplied)
+	wall.fleetAt = time.Now()
+	want("the hub's list taken", "hub.example", loop.EgressOpen)
+	want("the hub's list taken", "team.example", loop.EgressNotApplied)
+	if err := wall.SetTeamEgress(ctx, map[string][]string{asking.ID: hosts.Hosts}); err != nil {
+		t.Fatal(err)
+	}
+	want("the team's list taken", "team.example", loop.EgressOpen)
+	want("on no list", "gone.example", loop.EgressDelisted)
+}
+
+// An admin who closes the page as they decide on a host leaves nothing half
+// done: the proxy is handed the list, the request is closed and its loops
+// are looked up to be woken (#2046).
+func TestAClosedPageCutsNoEgressDecisionShort(t *testing.T) {
+	for _, row := range []struct {
+		name, body, state string
+		decide            func(*Server) http.HandlerFunc
+		applied           int
+	}{
+		{"allow", `{"for":"hub"}`, store.EgressRequestAllowed, func(server *Server) http.HandlerFunc { return server.handleAllowEgressRequest }, 1},
+		{"reject", `{}`, store.EgressRequestRejected, func(server *Server) http.HandlerFunc { return server.handleRejectEgressRequest }, 0},
+		{"add by hand", `{"host":"pkg.example.dev"}`, store.EgressRequestAllowed, func(server *Server) http.HandlerFunc { return server.handleAddEgressHost }, 1},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			ctx := context.Background()
+			db, err := sqlitetest.Open(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { db.Close() })
+			asking := &store.Loop{ID: "loop_1", Name: "gardener", Runtime: store.RuntimeDocker, Status: store.StatusActive, WorkspaceMode: store.WorkspaceNone, Pacing: "fixed"}
+			if err := db.Loops().Create(ctx, asking); err != nil {
+				t.Fatal(err)
+			}
+			_, request, err := db.EgressRequests().Ask(ctx, store.EgressAsk{LoopID: asking.ID, Host: "pkg.example.dev", Reason: "to build", At: 1})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var logged bytes.Buffer
+			log := slog.New(slog.NewTextHandler(&logged, nil))
+			wall := &copyingWall{}
+			server := &Server{Store: db, Log: log, Egress: wall, Manager: loop.NewManager(loop.Deps{Store: db})}
+
+			closed, closePage := context.WithCancel(ctx)
+			closePage()
+			decision := httptest.NewRequest("POST", "/", strings.NewReader(row.body)).WithContext(closed)
+			decision.SetPathValue("id", request.ID)
+			row.decide(server)(httptest.NewRecorder(), decision)
+
+			got, err := db.EgressRequests().Get(ctx, request.ID)
+			if err != nil || got.State != row.state {
+				t.Errorf("the request = %+v, %v; want it %s", got, err, row.state)
+			}
+			if len(wall.fleetCopies) != row.applied || wall.cut {
+				t.Errorf("the proxy was handed %d lists, cut short: %v; want %d whole", len(wall.fleetCopies), wall.cut, row.applied)
+			}
+			if logged.Len() != 0 {
+				t.Errorf("the hub logged:\n%s", logged.String())
+			}
+		})
 	}
 }

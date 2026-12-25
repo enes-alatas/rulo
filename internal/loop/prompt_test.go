@@ -1249,3 +1249,31 @@ func TestWakeProblemEnvelope(t *testing.T) {
 		}
 	}
 }
+
+// Each egress outcome is one line that says what it is worth to the loop
+// (#2046).
+func TestEgressEnvelopeSaysWhatEachOutcomeIsWorth(t *testing.T) {
+	outcome := func(host, state, by, note string, reach EgressReach) ToldEgress {
+		return ToldEgress{EgressOutcome: store.EgressOutcome{Host: host, State: state, By: by, Note: note}, Reach: reach}
+	}
+	env := EgressEnvelope(time.Date(2026, 12, 25, 17, 0, 0, 0, time.UTC), []ToldEgress{
+		outcome("a.example", store.EgressRequestAllowed, "ada", "", EgressOpen),
+		outcome("b.example:5432", store.EgressRequestAllowed, "ada", "", EgressNotApplied),
+		outcome("c.example", store.EgressRequestAllowed, "ada", "", EgressDelisted),
+		outcome("d.example", store.EgressRequestRejected, "ada", "use the mirror", EgressOpen),
+		outcome("e.example", store.EgressRequestRejected, "ada", "", EgressOpen),
+		outcome("f.example", store.EgressRequestWithdrawn, "", "", EgressOpen),
+	})
+	want := `[your egress requests · 2026-12-25 17:00 UTC]
+What came of the hosts you asked for with request_egress_host:
+
+- a.example: allowed by ada. It is open now.
+- b.example:5432: allowed by ada, but the egress proxy has not taken it yet, so it may still answer 403. The hub hands it over again at your next wake.
+- c.example: allowed by ada, but taken off the allowlist since. Ask again if you still need it.
+- d.example: rejected by ada, with the note "use the mirror". Don't ask for it again: do without it, or tell your owner if you can't.
+- e.example: rejected by ada. Don't ask for it again: do without it, or tell your owner if you can't.
+- f.example: withdrawn, because you changed team. Ask again if you still need it.`
+	if env.Text != want {
+		t.Errorf("the note reads\n%s\nwant\n%s", env.Text, want)
+	}
+}

@@ -1226,6 +1226,13 @@ func OwnerAnswerWake(tgChatID int64) Envelope {
 // that keeps one tick keeps a tick with words over it (latestTickOnly).
 func SendFailedWake() Envelope { return Envelope{Trigger: store.TriggerTick} }
 
+// EgressDecidedWake is the envelope that wakes a loop for a decision on a
+// host it asked for (ADR-0028). It carries no words of its own: the outcome
+// is told in the note ahead of the turn. It is an admin's answer, so it
+// waits out a pause or a cap as a message does. The actor drops it when no
+// outcome is left to tell.
+func EgressDecidedWake() Envelope { return Envelope{Trigger: store.TriggerMessage} }
+
 // wakeOnly reports whether an envelope is a wake with no words of its own.
 func (env Envelope) wakeOnly() bool { return env.Text == "" }
 
@@ -1267,6 +1274,63 @@ func ReactionsEnvelope(now time.Time, reactions []ToldReaction) Envelope {
 	}
 	if rest := len(reactions) - len(shown); rest > 0 {
 		fmt.Fprintf(&text, "\n- and %d more", rest)
+	}
+	return Envelope{Trigger: store.TriggerTick, Text: text.String()}
+}
+
+// EgressReach is whether an allowed host is open to the loop that asked.
+type EgressReach int
+
+const (
+	// EgressOpen: the proxy lets the loop through.
+	EgressOpen EgressReach = iota
+	// EgressNotApplied: the host is on a list the proxy hasn't taken.
+	EgressNotApplied
+	// EgressDelisted: the host was allowed, and is on no list of the
+	// loop's any more.
+	EgressDelisted
+)
+
+// ToldEgress is what came of one host a loop asked for, as the loop is told
+// of it.
+type ToldEgress struct {
+	store.EgressOutcome
+	// Reach is what an allowed host is worth now.
+	Reach EgressReach
+}
+
+// EgressEnvelope tells a loop what came of the hosts it asked for since it
+// was last told (ADR-0028), one line each, ahead of its turn. An allow or a
+// reject wakes the loop for it (EgressDecidedWake); a withdrawal rides with
+// whatever turn comes next. Every outcome is told, uncapped: the loop waits
+// on each, and may have few pending.
+func EgressEnvelope(now time.Time, outcomes []ToldEgress) Envelope {
+	var text strings.Builder
+	text.WriteString(header(now, "your egress requests"))
+	text.WriteString("\nWhat came of the hosts you asked for with request_egress_host:\n")
+	for _, outcome := range outcomes {
+		fmt.Fprintf(&text, "\n- %s: ", outcome.Host)
+		switch outcome.State {
+		case store.EgressRequestAllowed:
+			fmt.Fprintf(&text, "allowed by %s", outcome.By)
+			switch outcome.Reach {
+			case EgressOpen:
+				text.WriteString(". It is open now.")
+			case EgressNotApplied:
+				text.WriteString(", but the egress proxy has not taken it yet, so it may still answer 403. " +
+					"The hub hands it over again at your next wake.")
+			case EgressDelisted:
+				text.WriteString(", but taken off the allowlist since. Ask again if you still need it.")
+			}
+		case store.EgressRequestRejected:
+			fmt.Fprintf(&text, "rejected by %s", outcome.By)
+			if outcome.Note != "" {
+				fmt.Fprintf(&text, ", with the note %q", outcome.Note)
+			}
+			text.WriteString(". Don't ask for it again: do without it, or tell your owner if you can't.")
+		case store.EgressRequestWithdrawn:
+			text.WriteString("withdrawn, because you changed team. Ask again if you still need it.")
+		}
 	}
 	return Envelope{Trigger: store.TriggerTick, Text: text.String()}
 }

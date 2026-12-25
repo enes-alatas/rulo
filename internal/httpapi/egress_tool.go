@@ -86,7 +86,7 @@ func nextAfterAsk(answer egressAskAnswer, link string) string {
 		pending = "The request is at " + link + " and an admin decides there. Send your owner that link with send_message, "
 	}
 	pending += "naming the host and why you need it. The host stays closed until it is allowed: " +
-		"carry on with what doesn't need it, and don't ask again."
+		"carry on with what doesn't need it. You are woken with the decision, so don't ask again."
 	switch answer.Outcome {
 	case store.EgressAskCreated:
 		return pending

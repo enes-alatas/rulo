@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/enes-alatas/rulo/internal/store"
@@ -133,4 +134,82 @@ func TestALoopStaysToldOfWhatIsNotNewToIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantTold("after an allow for the team it left", shared, 9, 0)
+}
+
+// A loop is told each outcome once. One that changed between the read and
+// the mark stays untold, and a loop that left a request is told that, not
+// what became of the request since (#2046).
+func TestALoopIsToldEachEgressOutcomeOnce(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	if err := db.Teams().Create(ctx, &store.Team{Name: "red", CreatedAt: 1}); err != nil {
+		t.Fatal(err)
+	}
+	loops := map[string]string{}
+	for _, name := range []string{"gardener", "mason"} {
+		asking := testLoop()
+		asking.ID, asking.Name, asking.Team = "loop_"+name, name, "red"
+		if err := db.Loops().Create(ctx, asking); err != nil {
+			t.Fatal(err)
+		}
+		loops[name] = asking.ID
+	}
+	requests := db.EgressRequests()
+	ask := func(name, host string) string {
+		t.Helper()
+		_, request, err := requests.Ask(ctx, store.EgressAsk{LoopID: loops[name], Host: host, Overlapping: []string{host}, Reason: "to build", At: 2})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return request.ID
+	}
+	wantUntold := func(when, name string, want ...store.EgressOutcome) []store.EgressOutcome {
+		t.Helper()
+		got, err := requests.Untold(ctx, loops[name])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("%s: %s is owed %+v, want %+v", when, name, got, want)
+		}
+		return got
+	}
+
+	shared := ask("gardener", "pkg.example.dev")
+	ask("mason", "pkg.example.dev")
+	wantUntold("while it is pending", "gardener")
+	if err := requests.Reject(ctx, shared, store.EgressDecision{By: "ada", At: 3, Note: "no"}); err != nil {
+		t.Fatal(err)
+	}
+	rejected := store.EgressOutcome{RequestID: shared, Host: "pkg.example.dev", State: "rejected", By: "ada", Note: "no", At: 3}
+	stale := wantUntold("rejected", "gardener", rejected)
+
+	if err := requests.Allow(ctx, shared, store.EgressDecision{By: "bea", At: 4, For: store.EgressForHub}); err != nil {
+		t.Fatal(err)
+	}
+	if err := requests.MarkTold(ctx, loops["gardener"], stale, 5); err != nil {
+		t.Fatal(err)
+	}
+	allowed := store.EgressOutcome{RequestID: shared, Host: "pkg.example.dev", State: "allowed", By: "bea", At: 4}
+	news := wantUntold("allowed while a turn told the rejection", "gardener", allowed)
+	if err := requests.MarkTold(ctx, loops["gardener"], news, 6); err != nil {
+		t.Fatal(err)
+	}
+	wantUntold("told", "gardener")
+	wantUntold("when only gardener was told", "mason", allowed)
+
+	left := ask("gardener", "cdn.example.dev")
+	ask("mason", "cdn.example.dev")
+	none := ""
+	if _, err := db.Loops().Edit(ctx, loops["gardener"], store.LoopEdit{Team: &none, UpdatedAt: 7}); err != nil {
+		t.Fatal(err)
+	}
+	if err := requests.Reject(ctx, left, store.EgressDecision{By: "ada", At: 8, Note: "for mason"}); err != nil {
+		t.Fatal(err)
+	}
+	gone := wantUntold("after leaving the team", "gardener", store.EgressOutcome{RequestID: left, Host: "cdn.example.dev", State: "withdrawn", At: 7})
+	if err := requests.MarkTold(ctx, loops["gardener"], gone, 9); err != nil {
+		t.Fatal(err)
+	}
+	wantUntold("told of the withdrawal", "gardener")
 }

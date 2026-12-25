@@ -250,6 +250,13 @@ func (server *Server) handleRemoveEgressHosts(w http.ResponseWriter, r *http.Req
 	})
 }
 
+// outlivingPage is r for an admin's decision on a host, which a closed page
+// doesn't cut short: stored but left there, it would reach neither the
+// proxy nor the loops that wait on it (#2046).
+func outlivingPage(r *http.Request) *http.Request {
+	return r.WithContext(context.WithoutCancel(r.Context()))
+}
+
 // changeEgressHosts stores the list change makes of the current one, the
 // hub's or team's, and applies it, or answers 400 with change's refusal. A
 // list that didn't change is neither stored nor applied, so its changed_at
@@ -257,6 +264,7 @@ func (server *Server) handleRemoveEgressHosts(w http.ResponseWriter, r *http.Req
 // list: the proxy takes it at the next wake, and until then the view's
 // applied_at says it hasn't.
 func (server *Server) changeEgressHosts(w http.ResponseWriter, r *http.Request, team string, change func([]string) ([]string, *egressHostsRefusal)) {
+	r = outlivingPage(r)
 	server.egressMu.Lock()
 	defer server.egressMu.Unlock()
 	if team != "" {

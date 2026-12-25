@@ -208,6 +208,15 @@ func (manager *Manager) CloudHandOff(id string, answered bool) {
 	}
 }
 
+// EgressDecided tells the loop id an admin decided on a host it asked for
+// (ADR-0028). An id with no actor is ignored: the loop is told on its next
+// turn, if it has one.
+func (manager *Manager) EgressDecided(id string) {
+	if actor, ok := manager.Get(id); ok {
+		actor.EgressDecided()
+	}
+}
+
 // actors is every running actor, read under the lock and told outside it,
 // since telling one blocks while its command queue is full.
 func (manager *Manager) actors() []*Actor {
