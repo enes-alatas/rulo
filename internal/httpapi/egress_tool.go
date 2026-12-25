@@ -9,6 +9,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/enes-alatas/rulo/internal/egress"
 	"github.com/enes-alatas/rulo/internal/store"
 )
 
@@ -17,7 +18,7 @@ import (
 // reads the proxy's own sentence: the description names what it sees
 // instead (#2044). Every docker loop pays for these words on every turn.
 var askEgressTool = &mcp.Tool{
-	Name: "request_egress_host",
+	Name: egress.AskTool,
 	Description: "Ask for a host your workstation's egress allowlist doesn't hold. The sign of one " +
 		"is a 403 from the proxy: curl and git say \"CONNECT tunnel failed, response 403\", Python " +
 		"\"Tunnel connection failed: 403 Forbidden\". An admin decides, and asking opens nothing by " +

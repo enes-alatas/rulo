@@ -6,6 +6,10 @@ import (
 	"unicode/utf8"
 )
 
+// AskTool is the tool a loop asks for a host with, which the hub serves and
+// the proxy's refusal names.
+const AskTool = "request_egress_host"
+
 // maxHostName is the longest name DNS carries.
 const maxHostName = 253
 

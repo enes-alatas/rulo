@@ -177,11 +177,26 @@ func (proxy *Proxy) refuse(w http.ResponseWriter, r *http.Request, host, port st
 		return
 	}
 	proxy.log.Warn("egress refused", "host", host, "port", port, "method", r.Method)
+	if !proxy.canAskFor(host, port) {
+		http.Error(w, fmt.Sprintf(
+			"rulo-egress: a loop may not reach %s:%s, so the request was refused (ADR-0028). "+
+				"The hub takes no request for this host: do without it.", host, port),
+			http.StatusForbidden)
+		return
+	}
 	http.Error(w, fmt.Sprintf(
 		"rulo-egress: %s:%s is not on this workstation's egress allowlist, so the request was refused "+
 			"(ADR-0028). The allowlist names hosts and ports, so an allowed host on another port is refused too. "+
-			"Ask the operator to add it if the work needs it.", host, port),
+			"If the work needs it, ask for it with your "+AskTool+" tool: an admin decides.", host, port),
 		http.StatusForbidden)
+}
+
+// canAskFor reports whether the hub would take a loop's request for
+// host:port. It takes none for Langfuse's hosts, the hub's own machine or
+// what no allowlist entry can name, an IP address among them (#2043).
+func (proxy *Proxy) canAskFor(host, port string) bool {
+	entry, err := RequestEntry(net.JoinHostPort(host, port))
+	return err == nil && !OpensGateway(entry) && !proxy.isLangfuse(host)
 }
 
 func (proxy *Proxy) dialer() func(network, addr string) (net.Conn, error) {
