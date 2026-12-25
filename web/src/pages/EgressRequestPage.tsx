@@ -73,6 +73,7 @@ export function Decision({ request }: { request: EgressRequest }) {
       const decided = await decideOrRead(send, () => api.egressRequest(request.id))
       qc.setQueryData(['egress-request', request.id], decided)
       void qc.invalidateQueries({ queryKey: ['egress'] })
+      void qc.invalidateQueries({ queryKey: ['egress-requests'] })
       setStep('shown')
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))

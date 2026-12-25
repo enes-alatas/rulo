@@ -99,6 +99,7 @@ The hosts a docker loop's workstation can reach, on ports 80 and 443 unless an e
 - **Built-in hosts:** read-only, each group with why it is there.
 - **Your own hosts:** added and removed there. Paste many at once, separated by new lines, commas or spaces. If the hub refuses any of them, it adds none, and the page names each refused entry and why.
 - **A team's own hosts:** with teams, a picker at the top shows **All**, the hub's list, or one team's. Only that team's docker loops reach a team's hosts, on top of the hosts under **All**.
+- **Requests:** the hosts loops have asked for and no admin has decided on, above the hosts, with the rejected ones folded under them. The line that opens the dialog counts those waiting. A host allowed from a request links back to it.
 
 A loop's request for a host has a page of its own, at `/egress-requests/<id>`. It shows the host, what allowing it opens, and each asking loop's reason in its own words. An admin allows the host for the loop's team or for every docker loop, or rejects it with an optional note. A rejected request can still be allowed later. The link gives nobody a say: only a signed-in admin sees the request and decides it.
 

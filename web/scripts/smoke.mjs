@@ -349,6 +349,11 @@ try {
   for (const host of ['one.example.com', 'two.example.com'])
     await see(egress.getByText(host, { exact: true }), `${host} from the paste`)
 
+  // The requests waiting for a decision (#2047), over the hosts.
+  step = 'Egress requests'
+  for (const host of ['mirror.example.dev', 'metrics.example.com:9090'])
+    await see(egress.getByRole('link', { name: host }), `the request for ${host}`)
+
   // The link a loop sends for an egress host (#2045), opened by an admin who
   // is signed out: they sign in and land on the request, reject it with a
   // note, then allow it after all, and the host is on the list.
@@ -377,6 +382,44 @@ try {
   await signedOut.close()
   const { extra } = await (await page.request.get(base + '/api/settings/egress')).json()
   if (!extra.includes('mirror.example.dev')) throw new Error(`${step}: the allowed host is not on the list`)
+
+  // Back in Settings (#2047), that host links to its request, and the other
+  // request opens from its row; rejected there, it is under Rejected.
+  step = 'Egress requests, decided'
+  const openEgress = async () => {
+    await page.goto(base + '/settings')
+    await page.getByRole('button', { name: 'Manage', exact: true }).click()
+  }
+  await openEgress()
+  await see(page.getByText('1 request waiting'), 'the count on the summary line')
+  const allowedRow = egress.locator('.egress-row', { hasText: 'mirror.example.dev' })
+  await see(allowedRow.getByRole('link', { name: 'from a request' }), "the allowed host's request")
+  await egress.getByRole('link', { name: 'metrics.example.com:9090' }).click()
+  await page.getByRole('button', { name: 'Reject…' }).click()
+  await page.getByRole('button', { name: 'Reject', exact: true }).click()
+  await see(page.getByRole('button', { name: 'Allow after all…' }), 'the reject')
+  await openEgress()
+  await egress.getByRole('button', { name: /^Rejected/ }).click()
+  await see(egress.getByRole('link', { name: 'metrics.example.com:9090' }), 'the rejected request')
+
+  // Adding a host by hand closes the request it answers, and the open dialog
+  // says so at once, not at its next 15-second read.
+  step = 'Egress request answered by hand'
+  const { requests: rejected } = await (
+    await page.request.get(base + '/api/egress-requests?state=rejected')
+  ).json()
+  const reopened = await page.request.post(`${base}/api/egress-requests/${rejected[0].id}/reopen`)
+  if (!reopened.ok()) throw new Error(`${step}: reopening answered ${reopened.status()}`)
+  await openEgress()
+  const waiting = egress.getByRole('link', { name: 'metrics.example.com:9090' })
+  await see(waiting, 'the reopened request')
+  await egress.getByRole('button', { name: 'Add hosts' }).click()
+  await addHost.getByLabel('Hosts').fill('metrics.example.com:9090')
+  await addHost.getByRole('button', { name: 'Add', exact: true }).click()
+  await gone(addHost, 'Add hosts, once the host is added,')
+  await waiting.waitFor({ state: 'detached', timeout: 5000 }).catch(() => {
+    throw new Error(`${step}: the request was still listed 5s after its host was added`)
+  })
 
   // Settings → Cloud (#865): the guided setup turns the cloud listener on,
   // for real, on a port beside the fixture hub's own, and checks an address

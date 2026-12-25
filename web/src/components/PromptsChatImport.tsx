@@ -192,6 +192,8 @@ export function EgressHints({ hints }: { hints: PromptsChatDraft['egress'] }) {
     setError('')
     try {
       qc.setQueryData(['egress'], await api.addEgressHost(host))
+      // The hub closes the pending requests a new host answers.
+      void qc.invalidateQueries({ queryKey: ['egress-requests'] })
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {

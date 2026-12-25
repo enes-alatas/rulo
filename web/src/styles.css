@@ -3309,6 +3309,41 @@ textarea {
 .egress-row.added code {
   color: var(--ready);
 }
+/* what loops asked for (#2047): a row is a link to where it is decided */
+.egress-requests {
+  margin-bottom: 18px;
+}
+.egress-requests > .egress-head {
+  margin-top: 0;
+}
+.egress-request {
+  color: inherit;
+  text-decoration: none;
+}
+.egress-request-by {
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+  text-align: right;
+}
+.egress-rejected {
+  margin-top: 8px;
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+/* the host takes the row, so the link sits by Remove */
+.egress-row code {
+  margin-right: auto;
+}
+.egress-from {
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.egress-waiting {
+  font-family: var(--mono);
+  font-size: var(--fs-small);
+  color: var(--active);
+}
 .egress-summary {
   border-top: 1px solid var(--hairline);
 }

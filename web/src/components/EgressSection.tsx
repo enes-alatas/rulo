@@ -1,9 +1,20 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from 'react-router'
 import { api, ApiError, type EgressView, type RefusedHost } from '../api'
 import { messageTime } from './MessageKnot'
-import { addedHosts, addHosts, applying, countHosts, filterHosts, scopeHosts, splitHosts } from '../egress'
+import {
+  addedHosts,
+  addHosts,
+  applying,
+  countHosts,
+  filterHosts,
+  scopeHosts,
+  scopeRequests,
+  splitHosts,
+} from '../egress'
 import { Copyable } from './Copyable'
+import { EgressRequests, useEgressRequests } from './EgressRequests'
 import { Marked } from './Marked'
 import { DisclosureIcon, PlusIcon } from './Icons'
 import { StepDialog } from './StepDialog'
@@ -59,10 +70,12 @@ function useEgress() {
   })
 }
 
-// The list in a line: how many hosts, and whether the proxy has them.
+// The list in a line: how many hosts, how many requests wait for a decision
+// (#2047), and whether the proxy has them.
 function EgressSummary({ view, onOpen }: { view: EgressView; onOpen: () => void }) {
   const builtIn = countHosts(view.built_in)
   const status = statusLine(view)
+  const waiting = useEgressRequests('pending').data?.length ?? 0
   return (
     <div className="egress-summary">
       <div className={`cloud-step ${status.tone}`}>
@@ -71,6 +84,7 @@ function EgressSummary({ view, onOpen }: { view: EgressView; onOpen: () => void 
           {view.extra.length === 0 ? 'No hosts of yours' : `${plural(view.extra.length, 'host')} of yours`}
         </span>
         <span className="cloud-step-value">+ {builtIn} built in</span>
+        {waiting > 0 && <span className="egress-waiting">{plural(waiting, 'request')} waiting</span>}
         <span className="cloud-step-end">
           <span className="cloud-step-state">{status.text}</span>
           <button className="btn sm" onClick={onOpen}>
@@ -121,6 +135,7 @@ export function EgressDialog({ onClose, opensOn = '' }: { onClose: () => void; o
   // A team deleted since it was picked falls back to the hub's list.
   const shown = scopes.includes(scope) ? scope : ''
   const hosts = scopeHosts(data, shown)
+  const requests = scopeRequests(data, shown)
   const extra = filterHosts(hosts, filter)
   const filtered = extra.length !== hosts.length
   const pick = (next: string) => {
@@ -146,6 +161,7 @@ export function EgressDialog({ onClose, opensOn = '' }: { onClose: () => void; o
 
   return (
     <StepDialog title="Egress" className="egress-dialog" busy={busy !== ''} onClose={onClose}>
+      <EgressRequests />
       {scopes.length > 1 && (
         <div className="figures-windows egress-scopes" role="group" aria-label="Hosts for">
           {scopes.map((option) => (
@@ -213,6 +229,11 @@ export function EgressDialog({ onClose, opensOn = '' }: { onClose: () => void; o
         <div className="egress-extra egress-list">
           {extra.map((h) => (
             <Row key={h} host={h} added={added.includes(h)} scrollTo={h === added[0]}>
+              {requests[h] && (
+                <Link className="egress-from" to={`/egress-requests/${requests[h]}`}>
+                  from a request
+                </Link>
+              )}
               <button className="btn sm danger" disabled={busy !== ''} onClick={() => remove(h)}>
                 {busy === h ? 'Removing…' : 'Remove'}
               </button>
@@ -338,6 +359,8 @@ export function AddHostsDialog({
       const before = qc.getQueryData<EgressView>(['egress'])
       const after = await addHosts(entries, team)
       qc.setQueryData(['egress'], after)
+      // The hub closes the pending requests a new host answers.
+      void qc.invalidateQueries({ queryKey: ['egress-requests'] })
       onAdded(addedHosts(before ? scopeHosts(before, team) : [], scopeHosts(after, team), entries))
     } catch (e) {
       if (entries.length > 1 && e instanceof ApiError) setRefused(e.refused)
