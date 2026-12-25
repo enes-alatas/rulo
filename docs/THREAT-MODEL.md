@@ -1328,6 +1328,11 @@ the CLI (ADR-0018).
   from the reason, flags an international name in its `xn--` form, and names
   the loops that ask. Once allowed, every docker loop on that list can send
   data to the host.
+- **The loop writes the message that carries the request's link** (#2049).
+  The hub gives it the link, but a steered loop can send its owner another
+  address in its place, such as a copy of the sign-in page. The hub doesn't
+  check the links in what a loop says, so whoever opens one has to look at
+  the address before signing in.
 - **A bare loop's traces pass no relay** (ADR-0064, #1313). The operator
   accepted three differences from a docker loop on 2026-11-04:
   - its session holds the ingest key, which reads every trace in the
