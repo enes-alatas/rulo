@@ -75,7 +75,7 @@ type egressAskAnswer struct {
 // error is the hub's own failure, or a requestError for a loop that has
 // nothing to ask for.
 func (server *Server) askEgress(ctx context.Context, asking *store.Loop, host, reason string) (egressAskAnswer, *requestError) {
-	if asking.Runtime != store.RuntimeDocker || server.Egress == nil || !server.Egress.EgressEnabled() {
+	if !server.egressHolds(asking) {
 		return egressAskAnswer{}, refusalf(http.StatusConflict, codeEgressNotFiltered,
 			"no egress allowlist holds this loop, so there is no host to ask for")
 	}
