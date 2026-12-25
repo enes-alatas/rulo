@@ -74,6 +74,7 @@ type createLoopIn struct {
 type updateLoopIn struct {
 	Name string `json:"name" jsonschema:"the loop's name, as list_loops gives it"`
 	configureSettings
+	FixedWakes *[]fixedWakeReq `json:"fixed_wakes,omitempty" jsonschema:"every time of day the hub wakes the loop at beside the wakes it asks for, at most 10; the list replaces the one it has, and an empty list clears it"`
 }
 
 type createLoopOut struct {
@@ -114,8 +115,8 @@ func (server *Server) addConfigureTools(mcpServer *mcp.Server, identity manageme
 	}, server.createLoopTool(identity))
 	mcp.AddTool(mcpServer, &mcp.Tool{
 		Name: "update_loop",
-		Description: "Edit a docker loop's mission, model, effort, pacing, wake range, idle timeout, daily cap " +
-			"or Claude login, by its name; what you leave out stays. A new mission starts the loop on a " +
+		Description: "Edit a docker loop's mission, model, effort, pacing, wake range, idle timeout, daily cap, " +
+			"Claude login or fixed wake times, by its name; what you leave out stays. A new mission starts the loop on a " +
 			"fresh session at its next quiet boundary. Refused for a bare or a cloud loop.",
 	}, server.updateLoopTool(identity))
 	mcp.AddTool(mcpServer, &mcp.Tool{
@@ -158,11 +159,17 @@ func (server *Server) updateLoopTool(identity managementtoken.Identity) func(con
 			return nil, updateLoopOut{}, err
 		}
 		fields := in.fields()
+		if in.FixedWakes != nil {
+			fields = append(fields, "fixed_wakes")
+		}
 		if len(fields) == 0 {
 			return nil, updateLoopOut{}, errors.New("name at least one setting to change")
 		}
 		body := map[string]any{}
 		in.into(body)
+		if in.FixedWakes != nil {
+			body["fixed_wakes"] = *in.FixedWakes
+		}
 		status, answer := server.callAs(ctx, &caller{manager: &identity}, server.handlePatchLoop, http.MethodPatch, "/api/loops/{name}",
 			map[string]string{"name": loopRecord.Name}, body)
 		if status != http.StatusOK {

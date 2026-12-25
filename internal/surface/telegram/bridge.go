@@ -1350,8 +1350,8 @@ func (br *Bridge) replyStatus(ctx context.Context, bot *poller, chatID int64) {
 		return
 	}
 	next := "none scheduled"
-	if entry, err := br.store.Schedule().Get(ctx, loopRecord.ID); err == nil && entry.NextTickAt > 0 {
-		next = time.UnixMilli(entry.NextTickAt).UTC().Format("15:04 UTC")
+	if entry, err := br.store.Schedule().Get(ctx, loopRecord.ID); err == nil && entry.NextWakeAt() > 0 {
+		next = time.UnixMilli(entry.NextWakeAt()).UTC().Format("15:04 UTC")
 	}
 	bot.enqueueSend(chatID, fmt.Sprintf("Rulo: loop %q is %s · next tick %s", loopRecord.Name, loopRecord.Status, next))
 }

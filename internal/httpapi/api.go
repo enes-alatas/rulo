@@ -542,7 +542,9 @@ func (server *Server) loopByName(w http.ResponseWriter, r *http.Request) *store.
 // loopView is a loop plus live runtime info for the UI.
 type loopView struct {
 	*store.Loop
-	State      string  `json:"state"`
+	State string `json:"state"`
+	// NextTickAt is the loop's next wake, its own or a fixed one, whichever
+	// comes first; 0 for none.
 	NextTickAt int64   `json:"next_tick_at"`
 	CostToday  float64 `json:"cost_today_usd"`
 	// CostDay names the calendar day CostToday sums, as YYYY-MM-DD in the
@@ -811,7 +813,7 @@ func (server *Server) view(ctx context.Context, loopRecord *store.Loop) *loopVie
 		}
 	}
 	if entry, err := server.Store.Schedule().Get(ctx, loopRecord.ID); err == nil {
-		out.NextTickAt = entry.NextTickAt
+		out.NextTickAt = entry.NextWakeAt()
 	}
 	dayStart, day := localDayStart(time.Now())
 	out.CostDay = day
@@ -1097,6 +1099,7 @@ func (server *Server) prepareLoop(ctx context.Context, req *createLoopReq) (*sto
 		Model:              req.Model,
 		Effort:             req.Effort,
 		Pacing:             defaultStr(req.Pacing, store.PacingFixed),
+		FixedWakes:         []store.FixedWake{},
 		Subagents:          defaultStr(req.Subagents, store.SubagentsAllowed),
 		DailyCapUSD:        req.DailyCapUSD,
 		ClaudeLogin:        claudeLogin,
@@ -1318,7 +1321,9 @@ type patchLoopReq struct {
 	MinWakeSec      *int     `json:"min_wake_sec"`
 	MaxWakeSec      *int     `json:"max_wake_sec"`
 	IdleTimeoutSec  *int     `json:"idle_timeout_sec"`
-	TGBotToken      *string  `json:"tg_bot_token"`
+	// FixedWakes is the whole list, [] for none (#1898).
+	FixedWakes *[]fixedWakeReq `json:"fixed_wakes"`
+	TGBotToken *string         `json:"tg_bot_token"`
 	// SlackAppToken and SlackBotToken attach, rotate or (both "") detach the
 	// loop's Slack app. Both or neither.
 	SlackAppToken *string `json:"slack_app_token"`
@@ -1388,6 +1393,14 @@ func (server *Server) handlePatchLoop(w http.ResponseWriter, r *http.Request) {
 		}
 		pacing := defaultStr(*req.Pacing, store.PacingFixed)
 		edit.Pacing = &pacing
+	}
+	if req.FixedWakes != nil {
+		fixedWakes, refusal := fixedWakesOf(*req.FixedWakes)
+		if refusal != "" {
+			server.jsonErr(w, 400, "%s", refusal)
+			return
+		}
+		edit.FixedWakes = &fixedWakes
 	}
 	if req.Subagents != nil {
 		if !validSubagents(*req.Subagents) {
@@ -1498,6 +1511,9 @@ func (server *Server) handlePatchLoop(w http.ResponseWriter, r *http.Request) {
 	// name reaches the actor and the surface as it actually stands.
 	server.Manager.UpdateLoop(updated)
 	server.loopChanged(r.Context(), updated.ID)
+	if edit.FixedWakes != nil {
+		server.Sched.FixedWakesChanged(updated.ID)
+	}
 	// The proxy picks the token at each request, and a move also closes the
 	// process at its next quiet boundary, as an env-var change does, so the
 	// session goes on in a process that has only known the new login

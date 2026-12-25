@@ -184,6 +184,16 @@ func (manager *Manager) Tick(id string) bool {
 	return true
 }
 
+// FixedTick is Tick at one of the loop's fixed wake times.
+func (manager *Manager) FixedTick(id string) bool {
+	actor, ok := manager.Get(id)
+	if !ok {
+		return false
+	}
+	actor.FixedTick()
+	return true
+}
+
 // CapChanged tells every loop that a Claude login's plan cap started or
 // stopped holding (ADR-0047, ADR-0060): each asks after its own login's.
 func (manager *Manager) CapChanged() {

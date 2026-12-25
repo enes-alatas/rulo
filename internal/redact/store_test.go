@@ -552,7 +552,7 @@ func TestEveryStoreWriteIsClassified(t *testing.T) {
 			"Create": false, "Get": false, "End": false, "EndDangling": false, "ListByLoop": false,
 		},
 		"ScheduleStore": {
-			"Set": false, "SetLastTick": false, "Get": false, "All": false, "Delete": false,
+			"Set": false, "SetFixed": false, "SetLastTick": false, "Get": false, "All": false, "Delete": false,
 		},
 		"TGSenderStore": {
 			"Create": false, "SetStatus": false, "Delete": false, "Get": false, "List": false,

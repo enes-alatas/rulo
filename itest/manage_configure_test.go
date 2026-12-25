@@ -181,15 +181,20 @@ func anAgentCreatesAndEditsADockerLoop(t *testing.T) {
 	const model = "claude-sonnet-4-5"
 	var updated struct {
 		Loop struct {
-			Model string `json:"model"`
+			Model      string           `json:"model"`
+			FixedWakes []map[string]any `json:"fixed_wakes"`
 		} `json:"loop"`
 	}
-	manageOK(t, agent, "update_loop", map[string]any{"name": "wsmanaged", "model": model, "daily_cap_usd": 3}, &updated)
+	manageOK(t, agent, "update_loop", map[string]any{"name": "wsmanaged", "model": model, "daily_cap_usd": 3,
+		"fixed_wakes": []map[string]any{{"time": "07:00", "zone": "Europe/Berlin"}}}, &updated)
 	if updated.Loop.Model != model {
 		t.Fatalf("update_loop answered the model %q, want %s", updated.Loop.Model, model)
 	}
-	if got := changeFields(hub, "wsmanaged"); got[0] != actor+" edit model,daily_cap_usd" {
-		t.Fatalf("wsmanaged's newest change = %q, want %s's edit naming model and daily_cap_usd", got[0], actor)
+	if len(updated.Loop.FixedWakes) != 1 || updated.Loop.FixedWakes[0]["time"] != "07:00" {
+		t.Fatalf("update_loop answered the fixed wake times %v, want 07:00 alone", updated.Loop.FixedWakes)
+	}
+	if got := changeFields(hub, "wsmanaged"); got[0] != actor+" edit model,daily_cap_usd,fixed_wakes" {
+		t.Fatalf("wsmanaged's newest change = %q, want %s's edit naming model, daily_cap_usd and fixed_wakes", got[0], actor)
 	}
 	hub.message("wsmanaged", "on the new model")
 	hub.waitTurn("wsmanaged", 90*time.Second, func(tr turn) bool { return strings.Contains(tr.ResultText, "on the new model") })

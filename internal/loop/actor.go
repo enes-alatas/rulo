@@ -243,6 +243,7 @@ func (deps *Deps) runtimeFor(kind string) runtime.Runtime {
 type cmd struct {
 	kind     string // deliver|tick|pause|resume|kill|update|power|rotate|rehome|acknowledge|cap|cloud|handoff|shutdown
 	env      Envelope
+	fixed    bool // for tick: at a time the operator set, so a turn it falls in doesn't drop it
 	loop     *store.Loop
 	verb     string     // for power
 	reason   string     // for rotate: a store.RotationReason* value
@@ -654,6 +655,7 @@ func (actor *Actor) ask(command cmd) error {
 
 func (actor *Actor) Deliver(env Envelope) { actor.askWake(cmd{kind: "deliver", env: env}) }
 func (actor *Actor) Tick()                { actor.askWake(cmd{kind: "tick"}) }
+func (actor *Actor) FixedTick()           { actor.askWake(cmd{kind: "tick", fixed: true}) }
 func (actor *Actor) Resume()              { actor.send(cmd{kind: "resume"}) }
 
 // Pause and Kill return once the loop has stopped: a cloud loop's session
@@ -828,6 +830,12 @@ func (actor *Actor) handleCmd(command cmd) {
 			return
 		}
 		if actor.state == StateBusy || actor.state == StateWaking {
+			if command.fixed {
+				// the operator wants a turn from this time on, and the one
+				// running began before it: it starts when that one ends
+				actor.inbox = latestTickOnly(append(actor.inbox, TickEnvelope(time.Now(), &actor.loop)))
+				return
+			}
 			// mission already being worked; scheduler will reschedule
 			return
 		}

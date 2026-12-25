@@ -1,11 +1,15 @@
 // Package sched fires loop ticks from a DB-backed schedule, surviving
-// restarts. The store's next_tick_at is the single source of truth.
+// restarts. The store's schedule row is the single source of truth:
+// next_tick_at is the wake a loop asked for or its interval gives, and
+// fixed_at the next of the times its operator set (#1898).
 package sched
 
 import (
 	"context"
 	"log/slog"
 	"math/rand"
+	"slices"
+	"sync"
 	"time"
 
 	"github.com/enes-alatas/rulo/internal/bus"
@@ -31,6 +35,9 @@ const lateTickThreshold = 2 * recheckInterval
 // start their turns (#1143) and that no turn runs past its limit (#1260).
 type Ticker interface {
 	Tick(loopID string) bool
+	// FixedTick is Tick at one of the loop's fixed wake times, which waits
+	// for a turn it falls in to end, where a tick is dropped.
+	FixedTick(loopID string) bool
 	CheckHealth()
 }
 
@@ -40,6 +47,10 @@ type Scheduler struct {
 	ticker Ticker
 	log    *slog.Logger
 	poke   chan struct{}
+	// fixedMu holds a loop's fixed times still from their read to the
+	// write of the next one, so a tick firing during an edit can't write
+	// the old list's.
+	fixedMu sync.Mutex
 }
 
 func New(st store.Store, publisher *bus.Bus, ticker Ticker, log *slog.Logger) *Scheduler {
@@ -60,9 +71,13 @@ func (scheduler *Scheduler) Recover(ctx context.Context) {
 	}
 	nowMS := time.Now().UnixMilli()
 	for _, entry := range entries {
+		// one moment for both wakes, so a loop that missed both is woken once
+		at := nowMS + int64(rand.Intn(60_000))
 		if entry.NextTickAt != 0 && entry.NextTickAt <= nowMS {
-			jitter := int64(rand.Intn(60_000))
-			_ = scheduler.store.Schedule().Set(ctx, entry.LoopID, nowMS+jitter)
+			_ = scheduler.store.Schedule().Set(ctx, entry.LoopID, at)
+		}
+		if entry.FixedAt != 0 && entry.FixedAt <= nowMS {
+			_ = scheduler.store.Schedule().SetFixed(ctx, entry.LoopID, at)
 		}
 	}
 }
@@ -119,29 +134,92 @@ func (scheduler *Scheduler) ScheduleAfterTurn(loopRecord *store.Loop, trailer ti
 		scheduler.log.Error("schedule set", "err", err)
 		return
 	}
-	scheduler.publish(loopRecord.ID, at)
+	scheduler.publish(loopRecord.ID)
 	scheduler.Poke()
 }
 
-// Suspend clears a loop's tick (pause). Resume schedules a near-term tick.
+// Suspend clears a loop's ticks, the fixed one too (pause). Resume
+// schedules a near-term tick, and the next fixed one.
 func (scheduler *Scheduler) Suspend(loopID string) {
 	_ = scheduler.store.Schedule().Set(context.Background(), loopID, 0)
-	scheduler.publish(loopID, 0)
-	scheduler.Poke()
+	scheduler.FixedWakesChanged(loopID)
 }
 
 func (scheduler *Scheduler) Resume(loopID string) {
 	at := time.Now().Add(time.Duration(2+rand.Intn(5)) * time.Second).UnixMilli()
 	_ = scheduler.store.Schedule().Set(context.Background(), loopID, at)
-	scheduler.publish(loopID, at)
+	scheduler.FixedWakesChanged(loopID)
+}
+
+// FixedWakesChanged schedules the next of a loop's fixed wake times, none
+// while it is paused. Call it once the loop's row is written, after an edit
+// of the times or of its status. The loop's own next tick stays as it is.
+func (scheduler *Scheduler) FixedWakesChanged(loopID string) {
+	scheduler.scheduleFixed(context.Background(), loopID)
+	scheduler.publish(loopID)
 	scheduler.Poke()
+}
+
+func (scheduler *Scheduler) scheduleFixed(ctx context.Context, loopID string) {
+	scheduler.fixedMu.Lock()
+	defer scheduler.fixedMu.Unlock()
+	loopRecord, err := scheduler.store.Loops().Get(ctx, loopID)
+	if err != nil {
+		scheduler.log.Error("schedule fixed wake: loop", "loop_id", loopID, "err", err)
+		return
+	}
+	var at int64
+	if loopRecord.Status != store.StatusPaused {
+		if next := nextFixed(loopRecord.FixedWakes, time.Now()); !next.IsZero() {
+			at = next.UnixMilli()
+		}
+	}
+	if err := scheduler.store.Schedule().SetFixed(ctx, loopID, at); err != nil {
+		scheduler.log.Error("schedule fixed wake", "loop_id", loopID, "err", err)
+	}
+}
+
+// nextFixed is the first moment after now that one of wakes comes, or the
+// zero time when none does. Across a daylight-saving change it is where
+// Go's calendar puts the time, as for a loop's own clock-time ask
+// (ADR-0026).
+func nextFixed(wakes []store.FixedWake, now time.Time) time.Time {
+	var first time.Time
+	for _, wake := range wakes {
+		clock, err := time.Parse("15:04", wake.Time)
+		if err != nil {
+			continue
+		}
+		zone, err := time.LoadLocation(wake.Zone)
+		if err != nil {
+			continue
+		}
+		local := now.In(zone)
+		// a week on, for a single weekday whose time today has passed
+		for day := range 8 {
+			date := time.Date(local.Year(), local.Month(), local.Day()+day, 0, 0, 0, 0, time.UTC)
+			weekday := store.WeekdayNames[(int(date.Weekday())+6)%7]
+			if len(wake.Days) > 0 && !slices.Contains(wake.Days, weekday) {
+				continue
+			}
+			at := time.Date(date.Year(), date.Month(), date.Day(), clock.Hour(), clock.Minute(), 0, 0, zone)
+			if !at.After(now) {
+				continue
+			}
+			if first.IsZero() || at.Before(first) {
+				first = at
+			}
+			break
+		}
+	}
+	return first
 }
 
 // ScheduleNow requests an immediate tick (manual wake).
 func (scheduler *Scheduler) ScheduleNow(loopID string) {
 	at := time.Now().UnixMilli()
 	_ = scheduler.store.Schedule().Set(context.Background(), loopID, at)
-	scheduler.publish(loopID, at)
+	scheduler.publish(loopID)
 	scheduler.Poke()
 }
 
@@ -153,11 +231,12 @@ func (scheduler *Scheduler) earliest(ctx context.Context) int64 {
 	}
 	var min int64
 	for _, entry := range entries {
-		if entry.NextTickAt == 0 {
+		next := entry.NextWakeAt()
+		if next == 0 {
 			continue
 		}
-		if min == 0 || entry.NextTickAt < min {
-			min = entry.NextTickAt
+		if min == 0 || next < min {
+			min = next
 		}
 	}
 	return min
@@ -170,23 +249,38 @@ func (scheduler *Scheduler) fireDue(ctx context.Context) {
 	}
 	nowMS := time.Now().UnixMilli()
 	for _, entry := range entries {
-		if entry.NextTickAt == 0 || entry.NextTickAt > nowMS {
+		next := entry.NextWakeAt()
+		if next == 0 || next > nowMS {
 			continue
 		}
-		if late := time.Duration(nowMS-entry.NextTickAt) * time.Millisecond; late > lateTickThreshold {
+		ownDue := entry.NextTickAt != 0 && entry.NextTickAt <= nowMS
+		fixedDue := entry.FixedAt != 0 && entry.FixedAt <= nowMS
+		tick := scheduler.ticker.Tick
+		if fixedDue {
+			tick = scheduler.ticker.FixedTick
+		}
+		if late := time.Duration(nowMS-next) * time.Millisecond; late > lateTickThreshold {
 			scheduler.log.Warn("tick fired late", "loop_id", entry.LoopID, "late", late.Round(time.Second))
 		}
 		// Clear before firing; the runtime's OnTurnDone (or the busy-skip
 		// below) sets the next one.
-		if scheduler.ticker.Tick(entry.LoopID) {
+		if tick(entry.LoopID) {
 			_ = scheduler.store.Schedule().SetLastTick(ctx, entry.LoopID, nowMS)
+			if fixedDue {
+				scheduler.scheduleFixed(ctx, entry.LoopID)
+			}
+			if !ownDue {
+				// the loop's own wake is still ahead, and stays
+				scheduler.publish(entry.LoopID)
+				continue
+			}
 			// If the loop was busy the tick was ignored; ensure a future tick
 			// exists either way. OnTurnDone will overwrite with a better time.
 			loopRecord, err := scheduler.store.Loops().Get(ctx, entry.LoopID)
 			if err == nil {
 				at := nowMS + int64(loopRecord.TickIntervalSec)*1000
 				_ = scheduler.store.Schedule().Set(ctx, entry.LoopID, at)
-				scheduler.publish(entry.LoopID, at)
+				scheduler.publish(entry.LoopID)
 			}
 		} else {
 			// unknown runtime (deleted?): drop the schedule row
@@ -195,9 +289,16 @@ func (scheduler *Scheduler) fireDue(ctx context.Context) {
 	}
 }
 
-func (scheduler *Scheduler) publish(loopID string, at int64) {
+// publish tells the control room the loop's next wake, as the store now has
+// it.
+func (scheduler *Scheduler) publish(loopID string) {
+	entry, err := scheduler.store.Schedule().Get(context.Background(), loopID)
+	if err != nil {
+		scheduler.log.Error("schedule read", "loop_id", loopID, "err", err)
+		return
+	}
 	scheduler.bus.Publish(bus.Item{Kind: bus.KindSchedule, LoopID: loopID, Payload: map[string]any{
-		"loop_id": loopID, "next_tick_at": at,
+		"loop_id": loopID, "next_tick_at": entry.NextWakeAt(),
 	}})
 }
 
