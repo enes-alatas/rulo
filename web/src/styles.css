@@ -608,6 +608,72 @@ textarea {
   gap: 8px;
 }
 
+/* An egress request on the same card (#2045): the loop's words, set off as a
+   quote and drawn as written, then who gets the host */
+.egress-ask-loop {
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+.egress-ask-loop b {
+  color: var(--text);
+}
+.egress-ask blockquote {
+  margin: 4px 0 0;
+  padding: 2px 0 2px 12px;
+  border-left: 2px solid var(--hairline);
+  font-size: var(--fs-body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.egress-lists {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.egress-list-choice {
+  position: relative;
+  flex: 1 1 12rem;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.egress-list-choice.on {
+  border-color: var(--text);
+}
+.egress-list-choice:focus-within {
+  outline: 2px solid var(--active);
+  outline-offset: 2px;
+}
+.egress-list-choice input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.egress-list-name {
+  font-weight: 600;
+}
+.egress-outcome {
+  font-size: var(--fs-body);
+  padding: 8px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+}
+.egress-outcome.allowed b {
+  color: var(--ready);
+}
+.egress-outcome-note {
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+.egress-settings-link {
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+}
+
 /* ---- build identity (#224) ---- */
 /* The Build section of Settings: machine facts, in a label/value list. Each
    value is monospace because every one of them is a string to copy exactly —

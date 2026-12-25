@@ -349,6 +349,35 @@ try {
   for (const host of ['one.example.com', 'two.example.com'])
     await see(egress.getByText(host, { exact: true }), `${host} from the paste`)
 
+  // The link a loop sends for an egress host (#2045), opened by an admin who
+  // is signed out: they sign in and land on the request, reject it with a
+  // note, then allow it after all, and the host is on the list.
+  step = 'Egress request'
+  const { requests } = await (await page.request.get(base + '/api/egress-requests')).json()
+  const asked = requests.find((request) => request.host === 'mirror.example.dev')
+  if (!asked) throw new Error(`${step}: the fixture's request is not pending`)
+  const signedOut = await browser.newContext({ viewport: { width: 390, height: 780 } })
+  const linked = await signedOut.newPage()
+  linked.on('pageerror', (err) => pageErrors.push(err.message))
+  await linked.goto(`${base}/egress-requests/${asked.id}`)
+  await linked.fill('#username', 'admin')
+  await linked.fill('#password', password)
+  await linked.click('button[type=submit]')
+  await see(linked.getByText('mirror.example.dev', { exact: true }), 'the request, once signed in')
+  for (const name of ['gardener', 'archivist'])
+    await see(linked.locator('.egress-ask', { hasText: name }).locator('blockquote'), `${name}'s reason`)
+  await linked.getByRole('button', { name: 'Reject…' }).click()
+  await linked.getByLabel('Note for the loop, optional').fill('not this week')
+  await linked.getByRole('button', { name: 'Reject', exact: true }).click()
+  await see(linked.getByText('Note: not this week'), 'the reject with its note')
+  await linked.getByRole('button', { name: 'Allow after all…' }).click()
+  await linked.getByRole('button', { name: 'Allow for every docker loop' }).click()
+  await see(linked.getByText('Allowed for every docker loop by admin', { exact: false }), 'the allow')
+  await gone(linked.getByRole('button'), 'a button on the allowed request')
+  await signedOut.close()
+  const { extra } = await (await page.request.get(base + '/api/settings/egress')).json()
+  if (!extra.includes('mirror.example.dev')) throw new Error(`${step}: the allowed host is not on the list`)
+
   // Settings → Cloud (#865): the guided setup turns the cloud listener on,
   // for real, on a port beside the fixture hub's own, and checks an address
   // that can't resolve, so the check names the stage it stopped at. The

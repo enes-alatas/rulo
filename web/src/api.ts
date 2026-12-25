@@ -1021,6 +1021,41 @@ export interface RefusedHost {
   reason: string
 }
 
+// A request docker loops made for a host past the egress wall (#2043),
+// mirrored from egressRequestView in internal/httpapi/egress_requests.go:
+// loops of one team that ask for the same host share it, each with its own
+// reason. `host` is the entry a list would hold, `name` and `ports` what
+// allowing it opens. `punycode` marks an international name in its ASCII
+// form, which can draw like another. `team` is '' for loops in none. The
+// decision's fields are absent until there is one; a withdrawn request has
+// no `decided_by`.
+export type EgressList = 'team' | 'hub'
+export interface EgressRequest {
+  id: string
+  host: string
+  name: string
+  ports: string[]
+  punycode?: boolean
+  team: string
+  state: 'pending' | 'allowed' | 'rejected' | 'withdrawn'
+  created_at: number
+  decided_at?: number
+  decided_by?: string
+  allowed_for?: EgressList
+  note?: string
+  loops: EgressRequestLoop[]
+}
+
+// One asking loop. withdrawn_at is when it left the team or the hub, and so
+// no longer asks.
+export interface EgressRequestLoop {
+  loop: string
+  reason: string
+  asked_at: number
+  withdrawn_at?: number
+  told_at?: number
+}
+
 export interface TeamEgress {
   team: string
   extra: string[]
@@ -2257,6 +2292,20 @@ export const api = {
     req<EgressView>('/api/settings/egress/hosts', {
       method: 'POST',
       body: JSON.stringify({ hosts, ...(team && { team }) }),
+    }),
+  // One request, for an admin (#2045). A decision answers the request as it
+  // then stands; one already decided is 409 `egress_request_decided`, but a
+  // rejected one can still be allowed.
+  egressRequest: (id: string) => req<EgressRequest>(`/api/egress-requests/${encodeURIComponent(id)}`),
+  allowEgressRequest: (id: string, list: EgressList) =>
+    req<EgressRequest>(`/api/egress-requests/${encodeURIComponent(id)}/allow`, {
+      method: 'POST',
+      body: JSON.stringify({ for: list }),
+    }),
+  rejectEgressRequest: (id: string, note: string) =>
+    req<EgressRequest>(`/api/egress-requests/${encodeURIComponent(id)}/reject`, {
+      method: 'POST',
+      body: JSON.stringify({ note }),
     }),
   removeEgressHost: (host: string, team = '') =>
     req<EgressView>(

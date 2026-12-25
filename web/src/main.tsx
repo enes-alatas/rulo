@@ -15,6 +15,7 @@ import Connections from './pages/Connections'
 import Settings from './pages/Settings'
 import Rules from './pages/Rules'
 import SignInApproval from './pages/SignInApproval'
+import EgressRequestPage from './pages/EgressRequestPage'
 import './styles.css'
 
 const queryClient = new QueryClient({
@@ -35,6 +36,9 @@ const router = createBrowserRouter([
   // room's chrome, behind the same session gate, so a browser that isn't
   // signed in signs in and comes back to the approval.
   { path: '/oauth/authorize', element: <SignInApproval /> },
+  // The link a loop sends for an egress host it asks for (#2045), the same
+  // way: a page of its own, reached from chat, often on a phone.
+  { path: '/egress-requests/:id', element: <EgressRequestPage /> },
   {
     path: '/',
     element: <App />,

@@ -567,6 +567,26 @@ func seedSecrets(ctx context.Context, db store.Store, loopID string) error {
 	return nil
 }
 
+// Two egress requests waiting for an admin (#2045): one two loops share, each
+// with its own reason, and one for a port of its own.
+func seedEgressRequests(ctx context.Context, db store.Store, ids map[string]string) error {
+	asks := []struct {
+		loop, host, reason string
+		at                 time.Duration
+	}{
+		{"gardener", "mirror.example.dev", "The docs build downloads its theme from this mirror and stops without it.", -42 * time.Minute},
+		{"archivist", "mirror.example.dev", "The report template is on the same mirror.", -31 * time.Minute},
+		{"watcher", "metrics.example.com:9090", "Last night's build times are only on this server.", -12 * time.Minute},
+	}
+	for _, ask := range asks {
+		if _, _, err := db.EgressRequests().Ask(ctx, store.EgressAsk{
+			LoopID: ids[ask.loop], Host: ask.host, Reason: ask.reason, At: ms(ask.at)}); err != nil {
+			return fmt.Errorf("egress request by %s: %w", ask.loop, err)
+		}
+	}
+	return nil
+}
+
 // fixtureFleet is the ordinary channel an upgraded hub's fleet channel
 // became (ADR-0068).
 const fixtureFleet = "fleet"
