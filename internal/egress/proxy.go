@@ -191,9 +191,12 @@ func (proxy *Proxy) refuse(w http.ResponseWriter, r *http.Request, host, port st
 		http.StatusForbidden)
 }
 
-// canAskFor reports whether the hub would take a loop's request for
-// host:port. It takes none for Langfuse's hosts, the hub's own machine or
-// what no allowlist entry can name, an IP address among them (#2043).
+// canAskFor reports whether the refusal tells the loop to ask for host:port:
+// not for Langfuse's hosts, the hub's own machine or what no allowlist entry
+// can name, an IP address among them, which the hub takes no request for
+// (#2043). The hub also takes none for the names the operator gave the
+// control room (#2058). The proxy doesn't know those, so there it returns
+// true and the hub's answer to the ask says why not.
 func (proxy *Proxy) canAskFor(host, port string) bool {
 	entry, err := RequestEntry(net.JoinHostPort(host, port))
 	return err == nil && !OpensGateway(entry) && !proxy.isLangfuse(host)

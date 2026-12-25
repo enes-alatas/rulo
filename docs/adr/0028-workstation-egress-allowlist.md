@@ -1,6 +1,6 @@
 # ADR-0028: Workstation egress runs through an allowlist proxy
 
-Date: 2026-09-20 · Status: accepted · Amends: ADR-0017 (decision 9, "open egress") · Amended 2026-09-20 (decision 3: the hub entry is the MCP listener, #238); 2026-10-01 (consequences: a docker loop behind a loopback listener is refused, #474); 2026-10-01 (decision 3: the loop listener does not refuse a host.docker.internal Host, #508); 2026-10-05 (decision 4: a loop's own entries, keyed by its proxy token, #599); 2026-10-06 (decision 4: the operator's extra hosts are stored and change while the hub runs, #542); 2026-10-06 (decision 4: brokered MCP servers open no host, #622); 2026-10-07 (decision 4: a loop's own entries are removed, #626); 2026-10-08 (decision 5: the wall is ensured at every docker wake, #657); 2026-10-11 (decision 5: a rebuilt proxy image replaces the proxy, #715); 2026-10-16 (decision 1: each workstation has a network of its own, and no NET_RAW, #906); 2026-10-20 (decision 4: `*.example.com` is the domain form, #972); 2026-10-20 (decision 4: a domain form names a domain, not a top-level one, #981); 2026-11-29 (decision 4: a loop is known by the proxy's address on its network, for its team's hosts, #1737); 2026-12-24 (decision 4: the routes take a host with a port of its own, #2022); 2026-12-25 (decision 4: a loop asks for a host and an admin decides, #2043); 2026-12-25 (decision 4: the request's link is built from --public-url, #2049)
+Date: 2026-09-20 · Status: accepted · Amends: ADR-0017 (decision 9, "open egress") · Amended 2026-09-20 (decision 3: the hub entry is the MCP listener, #238); 2026-10-01 (consequences: a docker loop behind a loopback listener is refused, #474); 2026-10-01 (decision 3: the loop listener does not refuse a host.docker.internal Host, #508); 2026-10-05 (decision 4: a loop's own entries, keyed by its proxy token, #599); 2026-10-06 (decision 4: the operator's extra hosts are stored and change while the hub runs, #542); 2026-10-06 (decision 4: brokered MCP servers open no host, #622); 2026-10-07 (decision 4: a loop's own entries are removed, #626); 2026-10-08 (decision 5: the wall is ensured at every docker wake, #657); 2026-10-11 (decision 5: a rebuilt proxy image replaces the proxy, #715); 2026-10-16 (decision 1: each workstation has a network of its own, and no NET_RAW, #906); 2026-10-20 (decision 4: `*.example.com` is the domain form, #972); 2026-10-20 (decision 4: a domain form names a domain, not a top-level one, #981); 2026-11-29 (decision 4: a loop is known by the proxy's address on its network, for its team's hosts, #1737); 2026-12-24 (decision 4: the routes take a host with a port of its own, #2022); 2026-12-25 (decision 4: a loop asks for a host and an admin decides, #2043); 2026-12-25 (decision 4: the request's link is built from --public-url, #2049); 2026-12-25 (decision 4: a loop can't ask for the control room's own name, #2058)
 
 ## Context
 
@@ -353,6 +353,12 @@ by asking the agent nicely (#193).
    setting in the control room: `--public-url`. Without it the loop points
    its owner at Settings → Egress. The link carries no authority: it opens
    the request for a signed-in admin alone.
+
+   **Amendment (2026-12-25, #2058): a loop can't ask for the control room's
+   own name.** A host named with `--trusted-host` or `--public-url` is
+   refused on any port, as `host.docker.internal` is: allowed by mistake, it
+   would open the control room's sign-in page to docker loops. The operator
+   approved this on 2026-12-25. An admin may still add such a name by hand.
 
 5. **Lifecycle matches the workstation's.** The network and the proxy are
    ensured idempotently before a workstation is provisioned, and the proxy runs

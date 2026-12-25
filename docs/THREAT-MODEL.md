@@ -1238,7 +1238,8 @@ the CLI (ADR-0018).
   hub for a host, and only an admin can allow it: a member, a management
   token and a loop's own token are refused. The hub takes the loop from its
   token, and holds the ask to one exact host in plain ASCII that the list
-  itself would take, never the hub's machine or Langfuse's hosts. A loop has
+  itself would take, never the hub's machine, a name the operator gave the
+  control room (`--trusted-host`, `--public-url`) or Langfuse's hosts. A loop has
   at most five pending, and its reason is put on one line, refused over 300
   characters, and redacted before it is stored.
 - **The hub is reachable** on the loop listener's port and no other.

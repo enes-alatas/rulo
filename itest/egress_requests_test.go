@@ -240,6 +240,28 @@ func TestAnEgressAskForWhatNoListTakesIsRefused(t *testing.T) {
 	}
 }
 
+// A loop can't ask for a name the operator gave the control room, on any
+// port. An admin can still add one by hand, and the loop then has it (#2058).
+func TestALoopCantAskForTheControlRoomsOwnName(t *testing.T) {
+	t.Parallel()
+	hub := startServerArgs(t, t.TempDir(), "--runtime", "bare",
+		"--trusted-host", "Rulo.example.com,ops.example.com:8443", "--public-url", "https://room.example.com:9443")
+	hub.dockerLoops("", "gardener")
+	for _, host := range []string{"rulo.example.com", "RULO.example.com.", "rulo.example.com:22", "ops.example.com", "ops.example.com:8443",
+		"room.example.com", "room.example.com:9443"} {
+		if answer := hub.askEgress("gardener", host, "because", "refused"); !strings.Contains(answer.Reason, "control room's own address") {
+			t.Errorf("asking for %q = %+v, want it refused as the control room's", host, answer)
+		}
+	}
+	if kept := hub.egressRequests("pending"); len(kept) != 0 {
+		t.Errorf("pending after refusals alone = %+v", kept)
+	}
+	hub.askEgress("gardener", "www.rulo.example.com", "another host", "created")
+
+	hub.mustJSON("POST", "/api/settings/egress/hosts", map[string]string{"host": "rulo.example.com"}, nil)
+	hub.askEgress("gardener", "rulo.example.com", "because", "already_allowed")
+}
+
 // A loop has at most five requests pending; one decided makes room (#2043).
 func TestALoopHasAtMostFivePendingEgressRequests(t *testing.T) {
 	t.Parallel()
