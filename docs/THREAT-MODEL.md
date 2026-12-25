@@ -473,7 +473,8 @@ member until it is, and a test fails until it is (#1240).
 
 ### Loop listener: `/mcp`, the brokered servers, the Claude proxy, the GitHub token route and egress requests
 
-**What crosses:** a loop's MCP calls (its single `send_message` tool),
+**What crosses:** a loop's MCP calls (`send_message`, and
+`request_egress_host` for a docker loop behind the egress wall),
 its calls to a brokered server under `/mcp/connections/` (ADR-0026,
 ADR-0043), a contained loop's model requests under `/claude`
 (ADR-0058), a loop's fetch of its GitHub App installation token at

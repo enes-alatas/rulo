@@ -18,6 +18,7 @@ import (
 // way a loop's claude process emits an explicitly addressed message. Each
 // request authenticates with the loop's hub MCP bearer token; the endpoint
 // is stateless, so every POST stands alone and no session state accrues.
+// A loop the egress wall holds is also offered request_egress_host.
 
 type sendMessageIn struct {
 	Destination string  `json:"destination" jsonschema:"where this message goes: owner_dm (your owner's private chat on your attached surface — always the same person, so a tick can open a private conversation), dm:<name> (a private chat with anyone else allowed who has messaged you privately, named as your system prompt lists them), channel:<name> (a channel you are in; @mention recipients in the text), or control_room (your thread in the Rulo web UI, which every user of this hub reads). Your system prompt says which of these you have"`
@@ -80,6 +81,9 @@ func (server *Server) mcpHandler(admits func(*http.Request, *store.Loop) (admitt
 				"destination; call again for another destination or recipient set. Errors are " +
 				"correctable: fix what the message names and retry.",
 		}, server.sendMessageTool(caller, held))
+		if server.egressHolds(caller) {
+			mcp.AddTool(mcpServer, askEgressTool, server.requestEgressHost(caller))
+		}
 		return mcpServer
 	}, &mcp.StreamableHTTPOptions{
 		Stateless: true,

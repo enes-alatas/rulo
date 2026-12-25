@@ -23,6 +23,9 @@ every docker loop within seconds, with nothing restarted.
 A team can also hold hosts of its own, which only that team's loops reach,
 on top of the hub's. Pick the team at the top of the same dialog to see and
 edit them.
+A loop that is refused a host can ask for it: its `request_egress_host` tool
+keeps the host and the loop's reason as a request, and the loop tells its owner.
+The host stays closed until an admin allows it.
 An http MCP server you attach to a loop is reached through the hub, which adds
 its credential, so the loop calls the server without ever holding its secret.
 It cannot reach your control room API, your files, or the rest of your network.
@@ -54,7 +57,7 @@ what protects that is the per-loop credential on it, not the network.
 
 ## MCP servers
 
-A loop reaches Rulo's own MCP server, which carries the one tool it needs to send messages, plus any MCP server you attach to it as a connection. MCP servers and connectors on your Claude account are never passed to a loop (`--strict-mcp-config`).
+A loop reaches Rulo's own MCP server, which carries its tool for sending messages and, for a docker loop, one for asking for an egress host, plus any MCP server you attach to it as a connection. MCP servers and connectors on your Claude account are never passed to a loop (`--strict-mcp-config`).
 
 ## The hub's listeners
 

@@ -427,9 +427,9 @@ export function NewLoopForm({
           </div>
         )}
         <div className="hint">
-          A loop reaches only Rulo's own MCP server, which carries the one tool it needs to send messages. MCP
-          servers and connectors on your Claude account are never passed to a loop (
-          <code>--strict-mcp-config</code>).
+          A loop reaches only Rulo's own MCP server, which carries its tool for sending messages and, for a
+          docker loop, one for asking for an egress host. MCP servers and connectors on your Claude account
+          are never passed to a loop (<code>--strict-mcp-config</code>).
         </div>
       </div>
 
