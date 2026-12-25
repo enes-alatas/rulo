@@ -265,6 +265,45 @@ func (recorder *recordingPolls) Create(_ context.Context, poll *store.Poll) erro
 	return nil
 }
 
+type recordingEgressRequests struct {
+	store.EgressRequestStore
+	reason, note string
+}
+
+func (recorder *recordingEgressRequests) Ask(_ context.Context, ask store.EgressAsk) (string, *store.EgressRequest, error) {
+	recorder.reason = ask.Reason
+	return store.EgressAskCreated, nil, nil
+}
+
+func (recorder *recordingEgressRequests) Reject(_ context.Context, _ string, decision store.EgressDecision) error {
+	recorder.note = decision.Note
+	return nil
+}
+
+type egressRequestStore struct {
+	store.Store
+	requests store.EgressRequestStore
+}
+
+func (fake egressRequestStore) EgressRequests() store.EgressRequestStore { return fake.requests }
+
+// A loop's reason for a host and an admin's note back are free text, stored
+// and later shown to people and loops (#2043).
+func TestEgressRequestWordsAreRedacted(t *testing.T) {
+	redactor, _ := loaded(t, Secret{Name: "GH_TOKEN", Value: secretValue})
+	recorder := &recordingEgressRequests{}
+	redacting := Store(egressRequestStore{requests: recorder}, redactor).EgressRequests()
+	if _, _, err := redacting.Ask(context.Background(), store.EgressAsk{Reason: "needs " + secretValue}); err != nil {
+		t.Fatal(err)
+	}
+	if err := redacting.Reject(context.Background(), "egress_x", store.EgressDecision{Note: "not with " + secretValue}); err != nil {
+		t.Fatal(err)
+	}
+	if recorder.reason != "needs <redacted:GH_TOKEN>" || recorder.note != "not with <redacted:GH_TOKEN>" {
+		t.Errorf("stored reason %q and note %q", recorder.reason, recorder.note)
+	}
+}
+
 type pollStore struct {
 	store.Store
 	polls store.PollStore
@@ -574,6 +613,15 @@ func TestEveryStoreWriteIsClassified(t *testing.T) {
 			// and no loop's output reaches any of it (ADR-0067).
 			"Mint": false, "List": false, "Get": false, "GetByToken": false,
 			"Touch": false, "Delete": false,
+		},
+		"EgressRequestStore": {
+			// Why the loop wants the host, in its own words, and an
+			// admin's note back to it (#2043). The host itself is held to a
+			// host name's characters before it gets here.
+			"Ask": true, "Reject": true,
+			// Ids, list names, user names and times.
+			"Allow": false, "Reopen": false, "Cover": false, "Unlist": false,
+			"Get": false, "List": false, "Sources": false,
 		},
 	}
 

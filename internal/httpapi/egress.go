@@ -52,12 +52,15 @@ const gatewayReason = "The hub: the loop's MCP tools and hooks reach Rulo on thi
 
 // egressView is GET /api/settings/egress, and the answer to every change.
 type egressView struct {
-	Enforced  bool               `json:"enforced"`
-	BuiltIn   []egress.HostGroup `json:"built_in"`
-	Extra     []string           `json:"extra"`
-	Flag      []string           `json:"flag,omitzero"` // [] for a hub started with an empty flag
-	ChangedAt int64              `json:"changed_at,omitempty"`
-	AppliedAt int64              `json:"applied_at,omitempty"`
+	Enforced bool               `json:"enforced"`
+	BuiltIn  []egress.HostGroup `json:"built_in"`
+	Extra    []string           `json:"extra"`
+	// Requests names the egress request a host on Extra came from, by host
+	// (#2043).
+	Requests  map[string]string `json:"requests,omitempty"`
+	Flag      []string          `json:"flag,omitzero"` // [] for a hub started with an empty flag
+	ChangedAt int64             `json:"changed_at,omitempty"`
+	AppliedAt int64             `json:"applied_at,omitempty"`
 	// Teams is every team's extra hosts, in the hub's order of its teams,
 	// a team with none among them (ADR-0066, #1737).
 	Teams []teamEgressView `json:"teams"`
@@ -71,9 +74,11 @@ type egressView struct {
 // teamEgressView is one team's extra hosts: its docker loops reach them on
 // top of the built-in list and the hub's.
 type teamEgressView struct {
-	Team      string   `json:"team"`
-	Extra     []string `json:"extra"`
-	ChangedAt int64    `json:"changed_at,omitempty"`
+	Team  string   `json:"team"`
+	Extra []string `json:"extra"`
+	// Requests is as the hub list's.
+	Requests  map[string]string `json:"requests,omitempty"`
+	ChangedAt int64             `json:"changed_at,omitempty"`
 }
 
 type addEgressHostReq struct {
@@ -206,19 +211,26 @@ func (server *Server) changeEgressHosts(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	next := change(slices.Clone(hosts.Hosts))
-	if !slices.Equal(next, hosts.Hosts) {
+	if before := hosts.Hosts; !slices.Equal(next, before) {
 		hosts = store.EgressHosts{Hosts: next, ChangedAt: time.Now().UnixMilli()}
 		if err := storeEgressHosts(r.Context(), server.Store.Settings(), hosts); err != nil {
 			server.jsonErr(w, 500, "%v", err)
 			return
 		}
-		if server.Egress != nil {
-			if err := server.Egress.SetFleetEgress(r.Context(), hosts.Hosts); err != nil {
-				server.Log.Warn("egress hosts stored but not yet applied; the next wake retries", "err", err)
-			}
-		}
+		server.applyHubEgress(r.Context(), next)
+		server.egressListEdited(r.Context(), "", before, next, authorOf(r, ""))
 	}
 	server.writeEgressView(w, r)
+}
+
+// applyHubEgress gives the proxy the hub's extra hosts as they are stored.
+func (server *Server) applyHubEgress(ctx context.Context, hosts []string) {
+	if server.Egress == nil {
+		return
+	}
+	if err := server.Egress.SetFleetEgress(ctx, hosts); err != nil {
+		server.Log.Warn("egress hosts stored but not yet applied; the next wake retries", "err", err)
+	}
 }
 
 // changeTeamEgressHosts is changeEgressHosts for team's list; a team the
@@ -241,6 +253,7 @@ func (server *Server) changeTeamEgressHosts(w http.ResponseWriter, r *http.Reque
 			return
 		}
 		server.applyTeamEgress(r.Context())
+		server.egressListEdited(r.Context(), team, current.Egress.Hosts, next, authorOf(r, ""))
 	}
 	server.writeEgressView(w, r)
 }
@@ -309,13 +322,22 @@ func (server *Server) writeEgressView(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	view := server.egressView(hosts)
+	if view.Requests, err = server.Store.EgressRequests().Sources(r.Context(), ""); err != nil {
+		server.jsonErr(w, 500, "%v", err)
+		return
+	}
 	view.Teams = make([]teamEgressView, 0, len(teams))
 	for _, team := range teams {
 		extra := team.Egress.Hosts
 		if extra == nil {
 			extra = []string{}
 		}
-		view.Teams = append(view.Teams, teamEgressView{Team: team.Name, Extra: extra, ChangedAt: team.Egress.ChangedAt})
+		requests, err := server.Store.EgressRequests().Sources(r.Context(), team.Name)
+		if err != nil {
+			server.jsonErr(w, 500, "%v", err)
+			return
+		}
+		view.Teams = append(view.Teams, teamEgressView{Team: team.Name, Extra: extra, Requests: requests, ChangedAt: team.Egress.ChangedAt})
 	}
 	if view.Enforced {
 		applied, at := server.Egress.TeamEgressApplied()

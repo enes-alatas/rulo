@@ -166,8 +166,10 @@ doesn't, see
   the DNS-rebinding check. The cross-site `Origin` / `Sec-Fetch-Site` and
   `application/json` checks apply to every route that isn't open.
 
-**The loop listener** (`--mcp-listen`) serves `/mcp` and each loop's brokered
-MCP servers under `/mcp/connections/`. Every request needs the requesting
+**The loop listener** (`--mcp-listen`) serves `/mcp`, each loop's brokered
+MCP servers under `/mcp/connections/`, the Claude proxy under `/claude`, a
+loop's GitHub App token at `/github/token`, and a docker loop's ask for an
+egress host at `/egress/requests`. Every request needs the requesting
 loop's own token. It is the one port of the machine a workstation can reach.
 
 **The cloud listener** (`--cloud-listen`, off unless set) serves `/mcp` to

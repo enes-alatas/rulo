@@ -335,6 +335,11 @@ func (server *Server) routes() *routeMux {
 	mux.HandleFunc("GET /api/settings/egress", server.handleGetEgress)
 	mux.HandleFunc("POST /api/settings/egress/hosts", server.handleAddEgressHost)
 	mux.HandleFunc("DELETE /api/settings/egress/hosts/{entry}", server.handleRemoveEgressHost)
+	mux.HandleFunc("GET /api/egress-requests", server.handleListEgressRequests)
+	mux.HandleFunc("GET /api/egress-requests/{id}", server.handleGetEgressRequest)
+	mux.HandleFunc("POST /api/egress-requests/{id}/allow", server.handleAllowEgressRequest)
+	mux.HandleFunc("POST /api/egress-requests/{id}/reject", server.handleRejectEgressRequest)
+	mux.HandleFunc("POST /api/egress-requests/{id}/reopen", server.handleReopenEgressRequest)
 	mux.HandleFunc("GET /api/settings/langfuse", server.handleGetLangfuse)
 	mux.HandleFunc("PUT /api/settings/langfuse", server.handlePutLangfuse)
 	mux.HandleFunc("GET /api/settings/cloud", server.handleGetCloudSettings)
@@ -436,12 +441,13 @@ func (server *Server) routes() *routeMux {
 // (#238). Workstations are allowed to reach this port and no other, so the
 // operator's API and control room are unreachable from inside a workstation
 // at the network layer, before any question of authentication. Nothing but
-// the MCP endpoint is routed here: every other path is 404 and never reaches
-// the API mux.
+// the MCP endpoint and a loop's own asks for an egress host is routed here:
+// every other path is 404 and never reaches the API mux.
 func (server *Server) MCPHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("/mcp", server.mcpHandler(everyLoop))
 	mux.Handle(loop.BrokerPath, server.brokerHandler())
+	mux.HandleFunc("POST "+loop.EgressAskPath, server.handleAskEgress)
 	return mux
 }
 

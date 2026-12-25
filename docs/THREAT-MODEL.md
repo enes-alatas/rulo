@@ -471,13 +471,14 @@ member until it is, and a test fails until it is (#1240).
   of the data directory says which addresses answered. The list shows
   them to admins alone (#1360).
 
-### Loop listener: `/mcp`, the brokered servers, the Claude proxy and the GitHub token route
+### Loop listener: `/mcp`, the brokered servers, the Claude proxy, the GitHub token route and egress requests
 
 **What crosses:** a loop's MCP calls (its single `send_message` tool),
 its calls to a brokered server under `/mcp/connections/` (ADR-0026,
 ADR-0043), a contained loop's model requests under `/claude`
-(ADR-0058), and a loop's fetch of its GitHub App installation token at
-`/github/token` (#887).
+(ADR-0058), a loop's fetch of its GitHub App installation token at
+`/github/token` (#887), and a docker loop's ask for an egress host at
+`/egress/requests` (#2043).
 
 **Holds:**
 - **Every request carries the loop's own token**, looked up by hash. The
@@ -1232,6 +1233,13 @@ the CLI (ADR-0018).
   loop's network left at a reused address. IP literals are refused as entries, an IPv4 one in every
   spelling a resolver reads (10.0.0.1, 127.1, 0x7f000001); one stored
   before that permits nothing, and the hub warns at boot (#901).
+- **A loop's ask opens nothing** (ADR-0028, #2043). A docker loop may ask the
+  hub for a host, and only an admin can allow it: a member, a management
+  token and a loop's own token are refused. The hub takes the loop from its
+  token, and holds the ask to one exact host in plain ASCII that the list
+  itself would take, never the hub's machine or Langfuse's hosts. A loop has
+  at most five pending, and its reason is put on one line, refused over 300
+  characters, and redacted before it is stored.
 - **The hub is reachable** on the loop listener's port and no other.
 - **Outside names don't resolve** on the internal network, on Docker
   Engine 26.0.0 or later, or a 25.x from 25.0.5, or a 23.x from 23.0.11.
@@ -1313,6 +1321,12 @@ the CLI (ADR-0018).
   The same goes for Langfuse: its hosts are refused by the name a loop
   writes, so an allowed IP literal or another name for the same server
   reaches it. No docker loop holds a key it would take (ADR-0064).
+- **An admin allows a host on a loop's word** (ADR-0028, #2043). A loop
+  steered by what it read can ask for an attacker's host and give a good
+  reason for it, and the hub can't tell. The request shows the host apart
+  from the reason, flags an international name in its `xn--` form, and names
+  the loops that ask. Once allowed, every docker loop on that list can send
+  data to the host.
 - **A bare loop's traces pass no relay** (ADR-0064, #1313). The operator
   accepted three differences from a docker loop on 2026-11-04:
   - its session holds the ingest key, which reads every trace in the
