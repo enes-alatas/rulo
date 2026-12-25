@@ -995,6 +995,9 @@ export interface EgressView {
   built_in: EgressGroup[]
   // The operator's hosts, in the order they were added.
   extra: string[]
+  // The id of the egress request a host on `extra` came from, by host
+  // (#2043); absent when none did.
+  requests?: Record<string, string>
   // The --egress-allow value, present only when it differs from `extra`
   // ([] for an empty flag, absent when the flag wasn't passed):
   // the flag seeds the list on first start, and the store wins after.
@@ -1059,6 +1062,7 @@ export interface EgressRequestLoop {
 export interface TeamEgress {
   team: string
   extra: string[]
+  requests?: Record<string, string>
   changed_at?: number
 }
 
@@ -2297,6 +2301,9 @@ export const api = {
   // then stands; one already decided is 409 `egress_request_decided`, but a
   // rejected one can still be allowed.
   egressRequest: (id: string) => req<EgressRequest>(`/api/egress-requests/${encodeURIComponent(id)}`),
+  // The requests in one state, newest first, for an admin.
+  egressRequests: (state: EgressRequest['state']) =>
+    req<{ requests: EgressRequest[] }>(`/api/egress-requests?state=${state}`).then((list) => list.requests),
   allowEgressRequest: (id: string, list: EgressList) =>
     req<EgressRequest>(`/api/egress-requests/${encodeURIComponent(id)}/allow`, {
       method: 'POST',

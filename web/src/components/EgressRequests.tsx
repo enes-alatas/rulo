@@ -1,0 +1,84 @@
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router'
+import { api, type EgressRequest } from '../api'
+import { DisclosureIcon } from './Icons'
+import { messageTime } from './MessageKnot'
+import { useMay } from './Session'
+
+// The egress requests in a state, for an admin; nobody else may read them
+// (#2043).
+export function useEgressRequests(state: 'pending' | 'rejected') {
+  const manage = useMay()('manage')
+  return useQuery({
+    queryKey: ['egress-requests', state],
+    queryFn: () => api.egressRequests(state),
+    enabled: manage,
+  })
+}
+
+// What loops asked for, over the hosts in the Egress dialog (#2047), on
+// whichever list they would go: the requests waiting for a decision, then
+// the rejected ones, folded away, since one can still be allowed. A row opens
+// the request's page, where it is decided.
+export function EgressRequests() {
+  const { data: pending, error } = useEgressRequests('pending')
+  const { data: rejected = [], error: rejectedError } = useEgressRequests('rejected')
+  const [rejectedOpen, setRejectedOpen] = useState(false)
+  const failed = error ?? rejectedError
+  if (!failed && !pending?.length && rejected.length === 0) return null
+  return (
+    <div className="egress-requests">
+      <h3 className="egress-head">
+        Requests {pending && <span className="egress-count">{pending.length}</span>}
+      </h3>
+      {failed && (
+        <div className="form-error" role="alert">
+          Could not load the requests: {failed.message}
+        </div>
+      )}
+      {pending &&
+        (pending.length > 0 ? (
+          <Rows requests={pending} />
+        ) : (
+          <div className="egress-none">None waiting for a decision.</div>
+        ))}
+      {rejected.length > 0 && (
+        <>
+          <button
+            className="egress-toggle egress-rejected"
+            aria-expanded={rejectedOpen}
+            onClick={() => setRejectedOpen(!rejectedOpen)}
+          >
+            <DisclosureIcon open={rejectedOpen} /> Rejected{' '}
+            <span className="egress-count">{rejected.length}</span>
+          </button>
+          {rejectedOpen && <Rows requests={rejected} />}
+        </>
+      )}
+    </div>
+  )
+}
+
+function Rows({ requests }: { requests: EgressRequest[] }) {
+  return (
+    <div className="egress-extra egress-list">
+      {requests.map((request) => (
+        <Link key={request.id} className="egress-row egress-request" to={`/egress-requests/${request.id}`}>
+          <code>{request.host}</code>
+          <span className="egress-request-by">
+            {askers(request)}, {messageTime(request.decided_at ?? request.created_at)}
+          </span>
+          <span className="btn sm">{request.state === 'pending' ? 'Review' : 'Open'}</span>
+        </Link>
+      ))}
+    </div>
+  )
+}
+
+// Which loops ask, and their team; every loop that asked, once none does.
+export function askers(request: EgressRequest): string {
+  const asking = request.loops.filter((ask) => !ask.withdrawn_at)
+  const names = (asking.length > 0 ? asking : request.loops).map((ask) => ask.loop).join(', ')
+  return request.team ? `${names} (team ${request.team})` : names
+}

@@ -20,6 +20,11 @@ export function scopeHosts(view: EgressView, scope: string): string[] {
   return view.teams?.find((t) => t.team === scope)?.extra ?? []
 }
 
+// The egress request each of a scope's hosts came from, by host.
+export function scopeRequests(view: EgressView, scope: string): Record<string, string> {
+  return (scope ? view.teams?.find((t) => t.team === scope) : view)?.requests ?? {}
+}
+
 // The operator's hosts under the Egress dialog's filter (#971): those whose
 // name contains it, in any case. An empty filter, or one of spaces, keeps
 // them all.
