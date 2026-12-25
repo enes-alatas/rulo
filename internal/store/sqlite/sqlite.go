@@ -202,6 +202,9 @@ func (database *DB) SignInThrottles() store.SignInThrottleStore { return signInT
 func (database *DB) ManagementTokens() store.ManagementTokenStore {
 	return managementTokens{database.db}
 }
+func (database *DB) EgressRequests() store.EgressRequestStore {
+	return egressRequests{database.db}
+}
 func (database *DB) LoopChanges() store.LoopChangeStore   { return loopChanges{database.db} }
 func (database *DB) PrivateChats() store.PrivateChatStore { return privateChats{database.db} }
 func (database *DB) Problems() store.ProblemStore         { return problems{database.db} }
@@ -561,6 +564,9 @@ func (table loops) Edit(ctx context.Context, id string, edit store.LoopEdit) (*s
 		return nil, err
 	}
 	if edit.Team != nil && *edit.Team != oldTeam {
+		if err := withdrawEgressAsks(ctx, tx, edit.UpdatedAt, `id=?`, id); err != nil {
+			return nil, err
+		}
 		if err := moveTeamChannels(ctx, tx, id, oldTeam, *edit.Team, edit.UpdatedAt); err != nil {
 			return nil, err
 		}
@@ -608,6 +614,9 @@ func (table loops) Delete(ctx context.Context, id string, at int64) error {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM connections WHERE `+goesWithIt, id); err != nil {
+		return err
+	}
+	if err := withdrawEgressAsks(ctx, tx, at, `id=?`, id); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM loops WHERE id=?`, id); err != nil {

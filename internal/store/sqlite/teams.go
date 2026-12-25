@@ -204,6 +204,9 @@ func (table teams) CreateFromChannel(ctx context.Context, team *store.Team) erro
 		team.Name, team.CreatedAt, team.HomeChannel); err != nil {
 		return err
 	}
+	if err := withdrawEgressAsks(ctx, tx, team.CreatedAt, `team=?`, team.Name); err != nil {
+		return err
+	}
 	if err := tx.Commit(); err != nil {
 		return err
 	}

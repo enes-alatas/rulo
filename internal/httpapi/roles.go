@@ -89,6 +89,8 @@ var adminRoutes = []string{
 	"POST /api/channels/{name}/chat/members/{loop}/join",
 	"POST /api/teams", "PUT /api/teams/order", "PATCH /api/teams/{name}", "DELETE /api/teams/{name}",
 	"PUT /api/settings", "POST /api/settings/egress/hosts", "DELETE /api/settings/egress/hosts/{entry}",
+	"GET /api/egress-requests", "GET /api/egress-requests/{id}",
+	"POST /api/egress-requests/{id}/allow", "POST /api/egress-requests/{id}/reject", "POST /api/egress-requests/{id}/reopen",
 	"PUT /api/settings/cloud/address", "DELETE /api/settings/cloud/address", "POST /api/settings/cloud/check",
 	"PUT /api/settings/cloud/listener", "PUT /api/settings/langfuse",
 	"GET /api/settings/cloud/environments", "PUT /api/settings/cloud/environment", "DELETE /api/settings/cloud/environment",

@@ -1,6 +1,6 @@
 # ADR-0028: Workstation egress runs through an allowlist proxy
 
-Date: 2026-09-20 · Status: accepted · Amends: ADR-0017 (decision 9, "open egress") · Amended 2026-09-20 (decision 3: the hub entry is the MCP listener, #238); 2026-10-01 (consequences: a docker loop behind a loopback listener is refused, #474); 2026-10-01 (decision 3: the loop listener does not refuse a host.docker.internal Host, #508); 2026-10-05 (decision 4: a loop's own entries, keyed by its proxy token, #599); 2026-10-06 (decision 4: the operator's extra hosts are stored and change while the hub runs, #542); 2026-10-06 (decision 4: brokered MCP servers open no host, #622); 2026-10-07 (decision 4: a loop's own entries are removed, #626); 2026-10-08 (decision 5: the wall is ensured at every docker wake, #657); 2026-10-11 (decision 5: a rebuilt proxy image replaces the proxy, #715); 2026-10-16 (decision 1: each workstation has a network of its own, and no NET_RAW, #906); 2026-10-20 (decision 4: `*.example.com` is the domain form, #972); 2026-10-20 (decision 4: a domain form names a domain, not a top-level one, #981); 2026-11-29 (decision 4: a loop is known by the proxy's address on its network, for its team's hosts, #1737); 2026-12-24 (decision 4: the routes take a host with a port of its own, #2022)
+Date: 2026-09-20 · Status: accepted · Amends: ADR-0017 (decision 9, "open egress") · Amended 2026-09-20 (decision 3: the hub entry is the MCP listener, #238); 2026-10-01 (consequences: a docker loop behind a loopback listener is refused, #474); 2026-10-01 (decision 3: the loop listener does not refuse a host.docker.internal Host, #508); 2026-10-05 (decision 4: a loop's own entries, keyed by its proxy token, #599); 2026-10-06 (decision 4: the operator's extra hosts are stored and change while the hub runs, #542); 2026-10-06 (decision 4: brokered MCP servers open no host, #622); 2026-10-07 (decision 4: a loop's own entries are removed, #626); 2026-10-08 (decision 5: the wall is ensured at every docker wake, #657); 2026-10-11 (decision 5: a rebuilt proxy image replaces the proxy, #715); 2026-10-16 (decision 1: each workstation has a network of its own, and no NET_RAW, #906); 2026-10-20 (decision 4: `*.example.com` is the domain form, #972); 2026-10-20 (decision 4: a domain form names a domain, not a top-level one, #981); 2026-11-29 (decision 4: a loop is known by the proxy's address on its network, for its team's hosts, #1737); 2026-12-24 (decision 4: the routes take a host with a port of its own, #2022); 2026-12-25 (decision 4: a loop asks for a host and an admin decides, #2043)
 
 ## Context
 
@@ -310,6 +310,41 @@ by asking the agent nicely (#193).
      `CONNECT`, which the proxy can't see into. The match is still by
      name, before resolution, so an entry for another name that resolves
      to the operator's machine opens that port there.
+
+   **Amendment (2026-12-25, #2043): a loop may ask for a host, and an admin
+   decides.** Until now a loop could only say in chat what it was refused,
+   and an admin typed the host. The operator chose on 2026-12-25 that a loop
+   asks the hub and an admin allows or rejects the request in the control
+   room, recorded on #2041. That only admins decide, that an allowed host
+   stays, the cap of five and that a rejection stands are his answers there.
+   - **An ask changes no list.** Only a docker loop on a hub whose wall is
+     on may ask, on the loop listener, and the hub takes the loop from its
+     token. The request holds one host, with a port or without, and each
+     asking loop's reason. A teammate asking for the same host and port
+     joins it.
+   - **What may be asked for is narrower than what an admin may add:** one
+     exact host, never a domain form, in the ASCII characters of a host
+     name, since a letter of another alphabet can draw the same as a Latin
+     one. What the routes refuse is refused here too, and so are Langfuse's
+     hosts, which the proxy refuses whatever the lists say. A host the lists
+     already open to the loop, judged by host and port as the proxy judges
+     it, makes no request.
+   - **Only an admin reads or decides requests.** An allow names the list,
+     the loops' team's or the hub's, and stores the host on it in the same
+     write as the decision. A request is decided once: a second decision is
+     refused with the outcome. The host an admin saw is the one allowed,
+     since a request's host never changes. A host allowed another way closes
+     the pending requests it answers.
+   - **An allowed host stays until an admin removes it.** The list says
+     which request it came from. No host ends by itself.
+   - **A loop has at most five requests pending.** A rejected host and port
+     stays rejected for the loop that asked, until an admin reopens the
+     request or allows it after all. It is judged by port, not by spelling:
+     an ask that would open any port the loop was rejected for on that host
+     is answered by the rejection.
+   - **A loop that is deleted or changes team takes its asks back,** since a
+     request is for the team's list. A rejection stops answering for it too:
+     nobody could reopen the request for a loop that has left it.
 
 5. **Lifecycle matches the workstation's.** The network and the proxy are
    ensured idempotently before a workstation is provisioned, and the proxy runs

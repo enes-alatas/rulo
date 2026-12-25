@@ -60,6 +60,27 @@ func (redacted redactedStore) Polls() store.PollStore {
 	return polls{redacted.Store.Polls(), redacted.redactor}
 }
 
+func (redacted redactedStore) EgressRequests() store.EgressRequestStore {
+	return egressRequests{redacted.Store.EgressRequests(), redacted.redactor}
+}
+
+// egressRequests redacts what a loop says a host is for, and what an admin
+// who rejects it writes back.
+type egressRequests struct {
+	store.EgressRequestStore
+	redactor *Redactor
+}
+
+func (requestStore egressRequests) Ask(ctx context.Context, ask store.EgressAsk) (string, *store.EgressRequest, error) {
+	ask.Reason = requestStore.redactor.Text(ask.Reason)
+	return requestStore.EgressRequestStore.Ask(ctx, ask)
+}
+
+func (requestStore egressRequests) Reject(ctx context.Context, id string, decision store.EgressDecision) error {
+	decision.Note = requestStore.redactor.Text(decision.Note)
+	return requestStore.EgressRequestStore.Reject(ctx, id, decision)
+}
+
 // polls redacts a ballot's options, which the loop that polled wrote. Its
 // question is the poll message's text, redacted where the message is.
 type polls struct {

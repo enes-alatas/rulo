@@ -2900,6 +2900,10 @@ func ReservedMCPServer(name string) bool { return claude.ReservedMCPServer(name)
 // servers, each at BrokerPath + its connection's name (#622).
 const BrokerPath = "/mcp/connections/"
 
+// EgressAskPath is where the loop listener takes a docker loop's ask for a
+// host off its egress allowlist (#2043).
+const EgressAskPath = "/egress/requests"
+
 // mcpServers are the attached mcp-server connections as the servers a
 // wake's --mcp-config gives claude besides the hub's (ADR-0043). A brokered
 // one is named at the hub, under the loop's own hub MCP token, so the loop

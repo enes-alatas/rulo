@@ -1852,6 +1852,7 @@ type Store interface {
 	UserSessions() UserSessionStore
 	SignInThrottles() SignInThrottleStore
 	ManagementTokens() ManagementTokenStore
+	EgressRequests() EgressRequestStore
 	Close() error
 }
 
