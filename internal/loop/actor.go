@@ -2023,6 +2023,9 @@ func (actor *Actor) finishTurn(ev claude.Event) {
 		return
 	}
 	if limitRefused {
+		if hubsTurn {
+			actor.notesTold()
+		}
 		actor.holdForUsageLimit(actor.turnLimitResets)
 		return
 	}
@@ -2055,7 +2058,9 @@ func (actor *Actor) finishTurn(ev claude.Event) {
 		actor.finishHandoff(res)
 		return
 	}
-	actor.notesTold()
+	if hubsTurn {
+		actor.notesTold()
+	}
 	actor.measureContext()
 
 	// A capped loop starts no turn here, the handoff included, which
@@ -2343,8 +2348,10 @@ func (actor *Actor) handleProcExit() {
 // notesTold spends the notes the turn just ended carried: they are in the
 // session's history now. A completed turn calls it, and so does one the
 // usage limit refused, whose prompt the CLI wrote to the session before
-// the API refused it (#1977). Any other turn that did not complete owes
-// them again rather than losing them (#154, ADR-0040, ADR-0041).
+// the API refused it (#1977). A turn the CLI started itself carried none,
+// whatever was collected before it, so it spends none. Any other turn that
+// did not complete owes them again rather than losing them (#154, ADR-0040,
+// ADR-0041).
 func (actor *Actor) notesTold() {
 	// any pending handoff note reached its session, and the reason told
 	// with it is spent too
