@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net"
 	"net/http"
 	"slices"
 	"strings"
@@ -126,6 +127,9 @@ func (server *Server) askEgress(ctx context.Context, asking *store.Loop, host, r
 	if lists.covers(current.Team, entry) {
 		return egressAskAnswer{Outcome: egressAskAllowed, Host: entry}, nil
 	}
+	if server.isControlRoomName(entry) {
+		return egressAskAnswer{Outcome: egressAskRefused, Reason: "this is the control room's own address, which loops don't reach"}, nil
+	}
 	outcome, request, err := server.Store.EgressRequests().Ask(ctx, store.EgressAsk{
 		LoopID: asking.ID, Host: entry, Overlapping: egress.Overlapping(entry), Reason: reason, At: time.Now().UnixMilli()})
 	if err != nil {
@@ -136,6 +140,23 @@ func (server *Server) askEgress(ctx context.Context, asking *store.Loop, host, r
 		answer.Request, answer.Note = request.ID, request.Note
 	}
 	return answer, nil
+}
+
+// isControlRoomName reports whether entry's host, on any port, is a name
+// the operator gave the control room: --public-url's, or a --trusted-host.
+// Behind it is the listener the wall keeps loops from (#2058).
+func (server *Server) isControlRoomName(entry string) bool {
+	host, _ := egress.HostAndPorts(entry)
+	_, public, _ := strings.Cut(server.PublicURL, "://")
+	for _, name := range append([]string{public}, server.TrustedHosts...) {
+		if bare, _, err := net.SplitHostPort(name); err == nil {
+			name = bare
+		}
+		if strings.EqualFold(host, strings.TrimSuffix(name, ".")) {
+			return true
+		}
+	}
+	return false
 }
 
 // oneLine is a loop's or an admin's words as one line of text: no control
