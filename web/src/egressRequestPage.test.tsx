@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { api, type EgressRequest } from './api'
-import { decideOrRead, offered, opens } from './egressRequests'
+import { decidedOn, decideOrRead, offered, opens } from './egressRequests'
 import EgressRequestPage from './pages/EgressRequestPage'
 
 // The page an admin decides a loop's egress request on (#2045).
@@ -135,12 +135,35 @@ describe('a decision', () => {
     const theirs: EgressRequest = { ...pending, state: 'rejected', decided_by: 'sam' }
     const read = vi.fn(async () => theirs)
     answers(409, { error: 'already decided', code: 'egress_request_decided' })
-    await expect(decideOrRead(() => api.allowEgressRequest('er_1', 'team'), read)).resolves.toBe(theirs)
+    await expect(decideOrRead(() => api.allowEgressRequest('er_1', 'team'), read)).resolves.toEqual({
+      request: theirs,
+      taken: false,
+    })
+    answers(200, pending)
+    await expect(decideOrRead(() => api.allowEgressRequest('er_1', 'team'), read)).resolves.toEqual({
+      request: pending,
+      taken: true,
+    })
     answers(500, { error: 'disk full' })
     await expect(decideOrRead(() => api.allowEgressRequest('er_1', 'team'), read)).rejects.toThrow(
       'disk full',
     )
     expect(read).toHaveBeenCalledTimes(1)
+  })
+})
+
+// Back in Settings (#2070): egressRequestList.test.tsx draws the dialog there.
+describe('the way back to the Egress dialog', () => {
+  it('leads to the list the host went to, or to the rejected requests', () => {
+    const allowed: EgressRequest = { ...pending, state: 'allowed', allowed_for: 'team' }
+    expect(decidedOn(allowed)).toEqual({ rejected: false, team: 'docs', host: 'pkg.example.dev' })
+    expect(decidedOn({ ...allowed, allowed_for: 'hub' })).toMatchObject({ team: '' })
+    expect(decidedOn({ ...pending, state: 'rejected' })).toEqual({ rejected: true })
+  })
+
+  it('is a link on a request that is decided', () => {
+    for (const state of ['allowed', 'rejected', 'withdrawn'] as const)
+      expect(show({ ...pending, state })).toContain('href="/settings?egress"')
   })
 })
 

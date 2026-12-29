@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, parsePath } from 'react-router'
 import type { EgressRequest, EgressView } from './api'
 import { EgressDialog, EgressSection } from './components/EgressSection'
+import { decidedOn, EGRESS_DIALOG } from './egressRequests'
 import Settings from './pages/Settings'
 
 // The requests on Settings → Egress (#2047): counted on its summary line,
@@ -53,10 +54,14 @@ function show(
     role = 'admin',
     team = '',
     lists = { pending, rejected },
+    at = '/settings',
+    state,
   }: {
     role?: 'admin' | 'member'
     team?: string
     lists?: { pending: EgressRequest[] | Error; rejected: EgressRequest[] | Error }
+    at?: string
+    state?: unknown
   } = {},
 ) {
   const client = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } })
@@ -71,7 +76,7 @@ function show(
   }
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[{ ...parsePath(at), state }]}>
         {part === 'settings' && <Settings />}
         {part === 'summary' && <EgressSection />}
         {part === 'dialog' && <EgressDialog onClose={() => {}} opensOn={team} />}
@@ -139,6 +144,39 @@ describe('a host that came from a request', () => {
     const lists = { pending: [], rejected: [] }
     expect(links(show('dialog', { lists }))).toEqual(['/egress-requests/er_0'])
     expect(links(show('dialog', { lists, team: 'docs' }))).toEqual(['/egress-requests/er_4'])
+  })
+})
+
+// Where a decision, and the link on a request's page, lead (#2070).
+describe('the address of the dialog', () => {
+  const back = (request?: EgressRequest) =>
+    show('summary', { at: EGRESS_DIALOG, state: request && decidedOn(request) })
+  const dialog = (html: string) => html.slice(html.indexOf('<dialog'))
+
+  it('opens it over Settings, which alone leaves it closed', () => {
+    expect(show('summary')).not.toContain('<dialog')
+    expect(back()).toContain('<dialog')
+    expect(back()).not.toContain('class="egress-row added"')
+    expect(back()).not.toContain('old.example.org')
+  })
+
+  it('shows a host just allowed, marked, on the list it went to', () => {
+    const allowed = request('er_0', 'asked.example.com', { state: 'allowed', allowed_for: 'hub' })
+    expect(dialog(back(allowed))).toContain('class="egress-row added"><code>asked.example.com</code>')
+    const forTeam = request('er_4', 'pkg.docs.example', {
+      state: 'allowed',
+      team: 'docs',
+      allowed_for: 'team',
+    })
+    const html = dialog(back(forTeam))
+    expect(html).toContain('class="egress-row added"><code>pkg.docs.example</code>')
+    expect(html).toContain('Team docs&#x27;s hosts')
+  })
+
+  it('unfolds the rejected requests after a reject', () => {
+    const html = dialog(back(rejected[0]))
+    expect(html).toMatch(/aria-expanded="true"[^>]*>.*?Rejected/)
+    expect(links(html)).toContain('/egress-requests/er_3')
   })
 })
 
