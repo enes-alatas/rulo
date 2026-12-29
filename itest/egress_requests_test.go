@@ -26,13 +26,31 @@ type egressRequestLoop struct {
 	WithdrawnAt int64  `json:"withdrawn_at"`
 }
 
+// egressRequest is a request as an admin reads it. The fields of its first
+// host stand beside its own, for the control room's page of one host.
 type egressRequest struct {
-	ID         string              `json:"id"`
+	ID      string              `json:"id"`
+	Version int                 `json:"version"`
+	Team    string              `json:"team"`
+	State   string              `json:"state"`
+	Hosts   []egressRequestHost `json:"hosts"`
+
 	Host       string              `json:"host"`
 	Name       string              `json:"name"`
 	Ports      []string            `json:"ports"`
 	Punycode   bool                `json:"punycode"`
-	Team       string              `json:"team"`
+	DecidedAt  int64               `json:"decided_at"`
+	DecidedBy  string              `json:"decided_by"`
+	AllowedFor string              `json:"allowed_for"`
+	Note       string              `json:"note"`
+	Loops      []egressRequestLoop `json:"loops"`
+}
+
+type egressRequestHost struct {
+	Host       string              `json:"host"`
+	Name       string              `json:"name"`
+	Ports      []string            `json:"ports"`
+	Punycode   bool                `json:"punycode"`
 	State      string              `json:"state"`
 	DecidedAt  int64               `json:"decided_at"`
 	DecidedBy  string              `json:"decided_by"`
@@ -76,11 +94,11 @@ func (hub *server) dockerLoops(team string, names ...string) {
 	}
 }
 
-// tryAskEgress asks for host as the loop itself does: on the loop listener,
+// tryAskEgress asks for hosts as the loop itself does: on the loop listener,
 // with its own token.
-func (hub *server) tryAskEgress(name, host, reason string) (int, []byte) {
+func (hub *server) tryAskEgress(name, reason string, hosts ...string) (int, []byte) {
 	hub.t.Helper()
-	body, err := json.Marshal(map[string]string{"host": host, "reason": reason})
+	body, err := json.Marshal(map[string]any{"hosts": hosts, "reason": reason})
 	if err != nil {
 		hub.t.Fatal(err)
 	}
@@ -103,12 +121,24 @@ func (hub *server) tryAskEgress(name, host, reason string) (int, []byte) {
 
 func (hub *server) askEgress(name, host, reason, outcome string) egressAnswer {
 	hub.t.Helper()
-	status, body := hub.tryAskEgress(name, host, reason)
-	var answer egressAnswer
-	if status != http.StatusOK || json.Unmarshal(body, &answer) != nil || answer.Outcome != outcome {
-		hub.t.Fatalf("%s asking for %q = %d %s, want outcome %s", name, host, status, body, outcome)
+	answers := hub.askEgressHosts(name, reason, host)
+	if len(answers) != 1 || answers[0].Outcome != outcome {
+		hub.t.Fatalf("%s asking for %q = %+v, want outcome %s", name, host, answers, outcome)
 	}
-	return answer
+	return answers[0]
+}
+
+// askEgressHosts asks for hosts in one ask and returns the hub's answers.
+func (hub *server) askEgressHosts(name, reason string, hosts ...string) []egressAnswer {
+	hub.t.Helper()
+	status, body := hub.tryAskEgress(name, reason, hosts...)
+	var answered struct {
+		Hosts []egressAnswer `json:"hosts"`
+	}
+	if status != http.StatusOK || json.Unmarshal(body, &answered) != nil {
+		hub.t.Fatalf("%s asking for %q = %d %s", name, hosts, status, body)
+	}
+	return answered.Hosts
 }
 
 func (hub *server) egressRequest(id string) egressRequest {
@@ -181,8 +211,10 @@ func TestALoopsEgressAskIsKeptAndATeammateJoinsIt(t *testing.T) {
 		t.Fatal("another team's ask joined red's request")
 	}
 
-	want := egressRequest{ID: made.Request, Host: "pkg.example.dev", Name: "pkg.example.dev", Ports: []string{"80", "443"}, Team: "red", State: "pending",
-		Loops: []egressRequestLoop{{Loop: "gardener", Reason: "to install the package"}, {Loop: "mason", Reason: "same build"}}}
+	loops := []egressRequestLoop{{Loop: "gardener", Reason: "to install the package"}, {Loop: "mason", Reason: "same build"}}
+	want := egressRequest{ID: made.Request, Version: 1, Team: "red", State: "pending",
+		Hosts: []egressRequestHost{{Host: "pkg.example.dev", Name: "pkg.example.dev", Ports: []string{"80", "443"}, State: "pending", Loops: loops}},
+		Host:  "pkg.example.dev", Name: "pkg.example.dev", Ports: []string{"80", "443"}, Loops: loops}
 	if got := hub.egressRequest(made.Request); !reflect.DeepEqual(got, want) {
 		t.Errorf("the request = %+v, want %+v", got, want)
 	}
@@ -193,10 +225,10 @@ func TestALoopsEgressAskIsKeptAndATeammateJoinsIt(t *testing.T) {
 		t.Errorf("after asks alone the lists hold %+v, want nothing", lists)
 	}
 
-	if status, body := hub.tryAskEgress("barely", "pkg.example.dev", "why not"); status != http.StatusConflict || errorCode(body) != "egress_not_filtered" {
+	if status, body := hub.tryAskEgress("barely", "why not", "pkg.example.dev"); status != http.StatusConflict || errorCode(body) != "egress_not_filtered" {
 		t.Errorf("a bare loop's ask = %d %s, want 409 egress_not_filtered", status, body)
 	}
-	resp, err := http.Post(hub.mcpURL+"/egress/requests", "application/json", strings.NewReader(`{"host":"x.example"}`))
+	resp, err := http.Post(hub.mcpURL+"/egress/requests", "application/json", strings.NewReader(`{"hosts":["x.example"]}`))
 	if err != nil {
 		t.Fatal(err)
 	}

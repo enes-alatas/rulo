@@ -8,12 +8,13 @@ import (
 	"time"
 )
 
-// startAsker starts a hub with a sleeping loop that asked for hosts, and
-// returns their requests' ids. The loop runs bare, since the runner may have
-// no docker daemon: its row is a docker loop's only while it asks. Its
-// proxy never runs, so an allowed host is never in force there; the docker
-// row dockerAllowedLoopReachesItsHost covers one that is.
-func startAsker(t *testing.T, dataDir string, hosts ...string) (hub *server, ids []string) {
+// startAsker starts a hub with a sleeping loop that made asks, each for one
+// host or several with spaces between, and returns their requests' ids. The
+// loop runs bare, since the runner may have no docker daemon: its row is a
+// docker loop's only while it asks. Its proxy never runs, so an allowed host
+// is never in force there; the docker row dockerAllowedLoopReachesItsHost
+// covers one that is.
+func startAsker(t *testing.T, dataDir string, asks ...string) (hub *server, ids []string) {
 	t.Helper()
 	hub = startServer(t, dataDir)
 	hub.createLoop("gardener", map[string]any{"fleet": false})
@@ -31,8 +32,8 @@ func startAsker(t *testing.T, dataDir string, hosts ...string) (hub *server, ids
 		}
 	}
 	runAs("docker")
-	for _, host := range hosts {
-		ids = append(ids, hub.askEgress("gardener", host, "to build", "created").Request)
+	for _, ask := range asks {
+		ids = append(ids, hub.askEgressHosts("gardener", "to build", strings.Fields(ask)...)[0].Request)
 	}
 	runAs("bare")
 	return hub, ids
@@ -91,6 +92,32 @@ func TestTwoEgressDecisionsWakeTheLoopOnce(t *testing.T) {
 	hub.waitTurn("gardener", 40*time.Second, func(done turn) bool {
 		return strings.Contains(done.ResultText, "- pkg.example.dev: allowed by operator")
 	})
+}
+
+// A request of several hosts wakes the loop once for its decision, and tells
+// it what became of each. A host an admin adds by hand is told at once, while
+// the others keep waiting (#2072).
+func TestADecisionOnSeveralHostsTellsEachInOneTurn(t *testing.T) {
+	t.Parallel()
+	hub, ids := startAsker(t, t.TempDir(), "pkg.example.dev cdn.example.dev db.example.dev:5432")
+	hub.mustJSON("POST", "/api/settings/egress/hosts", map[string]string{"host": "cdn.example.dev"}, nil)
+	early := hub.waitTurn("gardener", 40*time.Second, isToldOfEgress)
+	wantToldOfEgress(t, early, "- cdn.example.dev: allowed by operator")
+	if strings.Contains(early.ResultText, "pkg.example.dev") {
+		t.Errorf("the turn tells of a host that still waits:\n%s", early.ResultText)
+	}
+
+	hub.mustJSON("POST", "/api/egress-requests/"+ids[0]+"/reject", map[string]any{"note": "use the mirror", "version": 1}, nil)
+	const why = `: rejected by operator, with the note "use the mirror".`
+	decided := hub.waitTurn("gardener", 40*time.Second, func(done turn) bool { return strings.Contains(done.ResultText, "- pkg.example.dev") })
+	wantToldOfEgress(t, decided, "- pkg.example.dev"+why, "- db.example.dev:5432"+why)
+	if strings.Contains(decided.ResultText, "cdn.example.dev") {
+		t.Errorf("the turn tells of the host added by hand again:\n%s", decided.ResultText)
+	}
+	time.Sleep(13 * time.Second) // past another wake, had one been owed
+	if told := hub.toldOfEgress("gardener"); len(told) != 2 {
+		t.Errorf("%d turns told of the request, want two", len(told))
+	}
 }
 
 // A paused loop is not woken for a decision, and reads it on the turn it

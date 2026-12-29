@@ -71,7 +71,7 @@ type egressRequests struct {
 	redactor *Redactor
 }
 
-func (requestStore egressRequests) Ask(ctx context.Context, ask store.EgressAsk) (string, *store.EgressRequest, error) {
+func (requestStore egressRequests) Ask(ctx context.Context, ask store.EgressAsk) ([]store.EgressAskOutcome, error) {
 	ask.Reason = requestStore.redactor.Text(ask.Reason)
 	return requestStore.EgressRequestStore.Ask(ctx, ask)
 }

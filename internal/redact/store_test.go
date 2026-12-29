@@ -270,9 +270,9 @@ type recordingEgressRequests struct {
 	reason, note string
 }
 
-func (recorder *recordingEgressRequests) Ask(_ context.Context, ask store.EgressAsk) (string, *store.EgressRequest, error) {
+func (recorder *recordingEgressRequests) Ask(_ context.Context, ask store.EgressAsk) ([]store.EgressAskOutcome, error) {
 	recorder.reason = ask.Reason
-	return store.EgressAskCreated, nil, nil
+	return nil, nil
 }
 
 func (recorder *recordingEgressRequests) Reject(_ context.Context, _ string, decision store.EgressDecision) error {
@@ -293,7 +293,7 @@ func TestEgressRequestWordsAreRedacted(t *testing.T) {
 	redactor, _ := loaded(t, Secret{Name: "GH_TOKEN", Value: secretValue})
 	recorder := &recordingEgressRequests{}
 	redacting := Store(egressRequestStore{requests: recorder}, redactor).EgressRequests()
-	if _, _, err := redacting.Ask(context.Background(), store.EgressAsk{Reason: "needs " + secretValue}); err != nil {
+	if _, err := redacting.Ask(context.Background(), store.EgressAsk{Reason: "needs " + secretValue}); err != nil {
 		t.Fatal(err)
 	}
 	if err := redacting.Reject(context.Background(), "egress_x", store.EgressDecision{Note: "not with " + secretValue}); err != nil {
