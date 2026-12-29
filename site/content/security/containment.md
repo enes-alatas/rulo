@@ -29,6 +29,10 @@ one reason for them all. They become one request, which an admin allows or
 rejects as a whole, and the loop tells its owner. If a teammate already waits
 for one of the hosts, the loop joins that request for it. The hosts stay closed
 until an admin allows them, and the decision wakes the loop.
+While the request waits, the loop can change its hosts and its reason with the
+same tool, or take the request back, and the link stays the same. An admin who
+has the request open can't allow or reject the old version by mistake. Once an
+admin has decided it, the loop can't change it.
 An http MCP server you attach to a loop is reached through the hub, which adds
 its credential, so the loop calls the server without ever holding its secret.
 It cannot reach your control room API, your files, or the rest of your network.

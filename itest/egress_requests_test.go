@@ -98,7 +98,12 @@ func (hub *server) dockerLoops(team string, names ...string) {
 // with its own token.
 func (hub *server) tryAskEgress(name, reason string, hosts ...string) (int, []byte) {
 	hub.t.Helper()
-	body, err := json.Marshal(map[string]any{"hosts": hosts, "reason": reason})
+	return hub.postEgress(name, map[string]any{"hosts": hosts, "reason": reason})
+}
+
+func (hub *server) postEgress(name string, ask map[string]any) (int, []byte) {
+	hub.t.Helper()
+	body, err := json.Marshal(ask)
 	if err != nil {
 		hub.t.Fatal(err)
 	}

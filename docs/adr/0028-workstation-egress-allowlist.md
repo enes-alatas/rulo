@@ -1,6 +1,6 @@
 # ADR-0028: Workstation egress runs through an allowlist proxy
 
-Date: 2026-09-20 · Status: accepted · Amends: ADR-0017 (decision 9, "open egress") · Amended 2026-09-20 (decision 3: the hub entry is the MCP listener, #238); 2026-10-01 (consequences: a docker loop behind a loopback listener is refused, #474); 2026-10-01 (decision 3: the loop listener does not refuse a host.docker.internal Host, #508); 2026-10-05 (decision 4: a loop's own entries, keyed by its proxy token, #599); 2026-10-06 (decision 4: the operator's extra hosts are stored and change while the hub runs, #542); 2026-10-06 (decision 4: brokered MCP servers open no host, #622); 2026-10-07 (decision 4: a loop's own entries are removed, #626); 2026-10-08 (decision 5: the wall is ensured at every docker wake, #657); 2026-10-11 (decision 5: a rebuilt proxy image replaces the proxy, #715); 2026-10-16 (decision 1: each workstation has a network of its own, and no NET_RAW, #906); 2026-10-20 (decision 4: `*.example.com` is the domain form, #972); 2026-10-20 (decision 4: a domain form names a domain, not a top-level one, #981); 2026-11-29 (decision 4: a loop is known by the proxy's address on its network, for its team's hosts, #1737); 2026-12-24 (decision 4: the routes take a host with a port of its own, #2022); 2026-12-25 (decision 4: a loop asks for a host and an admin decides, #2043); 2026-12-25 (decision 4: the request's link is built from --public-url, #2049); 2026-12-25 (decision 4: a loop can't ask for the control room's own name, #2058); 2026-12-25 (decision 4: a decision wakes the asking loops, #2046); 2026-12-29 (decision 4: a request holds several hosts, #2072)
+Date: 2026-09-20 · Status: accepted · Amends: ADR-0017 (decision 9, "open egress") · Amended 2026-09-20 (decision 3: the hub entry is the MCP listener, #238); 2026-10-01 (consequences: a docker loop behind a loopback listener is refused, #474); 2026-10-01 (decision 3: the loop listener does not refuse a host.docker.internal Host, #508); 2026-10-05 (decision 4: a loop's own entries, keyed by its proxy token, #599); 2026-10-06 (decision 4: the operator's extra hosts are stored and change while the hub runs, #542); 2026-10-06 (decision 4: brokered MCP servers open no host, #622); 2026-10-07 (decision 4: a loop's own entries are removed, #626); 2026-10-08 (decision 5: the wall is ensured at every docker wake, #657); 2026-10-11 (decision 5: a rebuilt proxy image replaces the proxy, #715); 2026-10-16 (decision 1: each workstation has a network of its own, and no NET_RAW, #906); 2026-10-20 (decision 4: `*.example.com` is the domain form, #972); 2026-10-20 (decision 4: a domain form names a domain, not a top-level one, #981); 2026-11-29 (decision 4: a loop is known by the proxy's address on its network, for its team's hosts, #1737); 2026-12-24 (decision 4: the routes take a host with a port of its own, #2022); 2026-12-25 (decision 4: a loop asks for a host and an admin decides, #2043); 2026-12-25 (decision 4: the request's link is built from --public-url, #2049); 2026-12-25 (decision 4: a loop can't ask for the control room's own name, #2058); 2026-12-25 (decision 4: a decision wakes the asking loops, #2046); 2026-12-29 (decision 4: a request holds several hosts, #2072); 2026-12-29 (decision 4: a loop changes its waiting request, #2073)
 
 ## Context
 
@@ -403,6 +403,28 @@ by asking the agent nicely (#193).
      loop may have up to 50 hosts waiting. An ask that would pass it writes
      nothing.
    - **The loop is told one line per host,** in the one wake.
+
+   **Amendment (2026-12-29, #2073): a loop may change its request while it
+   waits.** A loop that named a wrong host could only make a second request
+   and leave the first for an admin to reject. The operator chose on
+   2026-12-29 that a loop may change the hosts, the ports and the reason, or
+   take the request back, and that a decided request, allowed or rejected,
+   doesn't change.
+   - **The new list and reason replace the loop's old ones,** under the same
+     link. A new host passes the checks of a new ask, and if the hub refuses
+     one, nothing changes. A host itself is still never edited: a correction
+     takes one back and adds another. An empty list takes it all back, and
+     the request no longer counts against the five.
+   - **Each loop changes its own part.** A host one loop takes back stays for
+     a teammate that asks for it. A loop that joined changes its reason or
+     takes its ask back, and only the loop that made the request adds hosts.
+     At most 10 hosts wait in a request, a teammate's among them.
+   - **Each change is a new version of the request.** That a decision naming
+     no version decides a request of one host now holds only while the
+     request has never changed, since its one host may not be the one the
+     admin read.
+   - **What the request said before is not kept,** and the loop is told
+     nothing later of a host it took back itself.
 
 5. **Lifecycle matches the workstation's.** The network and the proxy are
    ensured idempotently before a workstation is provisioned, and the proxy runs

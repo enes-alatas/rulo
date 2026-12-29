@@ -28,12 +28,17 @@ const (
 	EgressAskJoined         = "joined"
 	EgressAskRejectedBefore = "rejected_before"
 	EgressAskTooManyPending = "too_many_pending"
+	// EgressAskKept and EgressAskTakenBack are a change's alone: a host the
+	// loop asked for in the request before and still does, or no longer does.
+	EgressAskKept      = "kept"
+	EgressAskTakenBack = "taken_back"
 )
 
 // MaxPendingEgressRequests is how many requests one loop may have pending.
 const MaxPendingEgressRequests = 5
 
-// MaxEgressRequestHosts is how many hosts one ask may name.
+// MaxEgressRequestHosts is how many hosts one ask may name, and how many a
+// change may leave waiting in a request.
 const MaxEgressRequestHosts = 10
 
 // EgressRequest is the hosts a docker loop asked to reach past the egress
@@ -73,6 +78,16 @@ func (host EgressRequestHost) Asked() bool {
 	return slices.ContainsFunc(host.Loops, func(asking EgressRequestLoop) bool { return asking.WithdrawnAt == 0 })
 }
 
+// AskedBy reports whether the loop has a part in the request: it still asks
+// for a host of it, or it took back the whole of it.
+func (request *EgressRequest) AskedBy(loopID string) bool {
+	return slices.ContainsFunc(request.Hosts, func(host EgressRequestHost) bool {
+		return slices.ContainsFunc(host.Loops, func(asking EgressRequestLoop) bool {
+			return asking.LoopID == loopID && (asking.WithdrawnAt == 0 || request.State == EgressRequestWithdrawn)
+		})
+	})
+}
+
 // ToDecide is the hosts a decision on the request is about: those in the
 // request's own state that a loop still asks for.
 func (request *EgressRequest) ToDecide() []EgressHostRef {
@@ -96,8 +111,8 @@ type EgressRequestLoop struct {
 	Name   string
 	Reason string
 	// AskedAt, WithdrawnAt and ToldAt are Unix milliseconds. WithdrawnAt is
-	// when the loop left the team or the hub, ToldAt when it was last told
-	// the outcome; both are 0 until then.
+	// when the loop left the team or the hub, or took the whole request
+	// back, ToldAt when it was last told the outcome; both are 0 until then.
 	AskedAt     int64
 	WithdrawnAt int64
 	ToldAt      int64
@@ -160,7 +175,7 @@ type EgressDecision struct {
 	// Note is a reject's word to the loops, "" for none.
 	Note string
 	// Version is the request's as the admin read it. 0, for one who can't
-	// say, decides only a request of one host.
+	// say, decides only a request of one host that has never changed.
 	Version int
 }
 
@@ -174,6 +189,18 @@ type EgressRequestStore interface {
 	// nothing is stored, and every other host is EgressAskTooManyPending.
 	// ErrNotFound for a loop the hub doesn't have.
 	Ask(ctx context.Context, ask EgressAsk) ([]EgressAskOutcome, error)
+	// Change makes ask what its loop asks for in the pending request id, in
+	// one write, and says what came of each host: those of the ask in order,
+	// as Ask does or EgressAskKept, then each EgressAskTakenBack. A host
+	// taken back stays for a teammate that asks for it, and otherwise leaves
+	// the request, which is withdrawn when that leaves it none. A change
+	// that alters the request gives it a new version. With too many requests
+	// pending, nothing is stored, as for Ask. It returns ErrNotFound for a
+	// loop with no part in the request or of another team by now,
+	// ErrEgressRequestDecided once it is not pending, ErrEgressRequestNotMaker
+	// for a new host from a loop that only joined it, and
+	// ErrEgressRequestFull when too many would wait in it.
+	Change(ctx context.Context, id string, ask EgressAsk) ([]EgressAskOutcome, error)
 	// Get returns one request, or ErrNotFound.
 	Get(ctx context.Context, id string) (*EgressRequest, error)
 	// List returns the requests in state, or every one for "", newest first.
@@ -209,10 +236,12 @@ type EgressRequestStore interface {
 	Unlist(ctx context.Context, team string, hosts []string) error
 }
 
-// Why an egress request can't be decided as asked.
+// Why an egress request can't be decided, or changed, as asked.
 const (
-	ErrEgressRequestDecided = sentinelError("store: egress request already decided")
-	ErrEgressRequestChanged = sentinelError("store: egress request is not as it was read")
-	ErrEgressRequestNoLoop  = sentinelError("store: no loop asks for these hosts any more")
-	ErrEgressRequestNoTeam  = sentinelError("store: egress request has no team")
+	ErrEgressRequestDecided  = sentinelError("store: egress request already decided")
+	ErrEgressRequestChanged  = sentinelError("store: egress request is not as it was read")
+	ErrEgressRequestNoLoop   = sentinelError("store: no loop asks for these hosts any more")
+	ErrEgressRequestNoTeam   = sentinelError("store: egress request has no team")
+	ErrEgressRequestNotMaker = sentinelError("store: another loop made this egress request")
+	ErrEgressRequestFull     = sentinelError("store: egress request would hold too many hosts")
 )

@@ -76,6 +76,11 @@ func (requestStore egressRequests) Ask(ctx context.Context, ask store.EgressAsk)
 	return requestStore.EgressRequestStore.Ask(ctx, ask)
 }
 
+func (requestStore egressRequests) Change(ctx context.Context, id string, ask store.EgressAsk) ([]store.EgressAskOutcome, error) {
+	ask.Reason = requestStore.redactor.Text(ask.Reason)
+	return requestStore.EgressRequestStore.Change(ctx, id, ask)
+}
+
 func (requestStore egressRequests) Reject(ctx context.Context, id string, decision store.EgressDecision) error {
 	decision.Note = requestStore.redactor.Text(decision.Note)
 	return requestStore.EgressRequestStore.Reject(ctx, id, decision)
