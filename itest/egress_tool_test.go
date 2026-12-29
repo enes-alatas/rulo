@@ -124,8 +124,8 @@ func TestALoopAsksForAnEgressHostWithItsTool(t *testing.T) {
 	want(gardener, "db.example.dev:5432", "created", "Settings → Egress")
 	want(mason, "db.example.dev:5432", "joined", "Settings → Egress")
 	pending := hub.egressRequests("pending")
-	if len(pending) != 1 || pending[0].Host != "db.example.dev:5432" || len(pending[0].Loops) != 2 ||
-		pending[0].Loops[0] != (egressRequestLoop{Loop: "gardener", Reason: "to build"}) {
+	if len(pending) != 1 || pending[0].Hosts[0].Host != "db.example.dev:5432" || len(pending[0].Hosts[0].Loops) != 2 ||
+		pending[0].Hosts[0].Loops[0] != (egressRequestLoop{Loop: "gardener", Reason: "to build"}) {
 		t.Fatalf("pending = %+v, want db.example.dev:5432, gardener's and mason's", pending)
 	}
 
