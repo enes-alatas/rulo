@@ -1,9 +1,14 @@
 package store
 
-import "context"
+import (
+	"context"
+	"slices"
+)
 
-// The states an egress request goes through. A pending one is allowed,
-// rejected or withdrawn; a rejected one can be reopened or allowed later.
+// The states a host of an egress request goes through. A pending one is
+// allowed, rejected or withdrawn; a rejected one can be reopened or allowed
+// later. A request is pending while any host of it is, then rejected if one
+// is, then allowed if one is.
 const (
 	EgressRequestPending   = "pending"
 	EgressRequestAllowed   = "allowed"
@@ -28,28 +33,62 @@ const (
 // MaxPendingEgressRequests is how many requests one loop may have pending.
 const MaxPendingEgressRequests = 5
 
-// EgressRequest is a host docker loops asked to reach past the egress wall,
-// and what an admin decided (ADR-0028).
+// MaxEgressRequestHosts is how many hosts one ask may name.
+const MaxEgressRequestHosts = 10
+
+// EgressRequest is the hosts a docker loop asked to reach past the egress
+// wall in one ask, which an admin decides together (ADR-0028).
 type EgressRequest struct {
 	ID string
-	// Host is the entry as a list would store it, "host" or "host:port".
-	Host string
 	// Team is the asking loops' team, "" for loops in none.
 	Team      string
 	State     string
 	CreatedAt int64
-	// DecidedAt is when the request left pending, 0 before; DecidedBy is
-	// who did it, "" for one that was withdrawn.
+	// Version counts the changes to what the request asks for, from 1.
+	Version int
+	Hosts   []EgressRequestHost
+}
+
+// EgressRequestHost is one host of a request. A host can be decided ahead
+// of the others, as when an admin puts it on a list by hand.
+type EgressRequestHost struct {
+	// Host is the entry as a list would store it, "host" or "host:port".
+	Host  string
+	State string
+	// DecidedAt is when the host left pending, 0 before; DecidedBy is who
+	// did it, "" for one that was withdrawn.
 	DecidedAt int64
 	DecidedBy string
 	// AllowedFor is EgressForTeam or EgressForHub once allowed.
 	AllowedFor string
 	// Note is what the admin who rejected it wrote for the loops.
-	Note  string
+	Note string
+	// Loops is who asks for the host: the loop that made the request, and
+	// teammates that asked for the same host since.
 	Loops []EgressRequestLoop
 }
 
-// EgressRequestLoop is one loop's part in a request.
+// Asked reports whether a loop still asks for the host.
+func (host EgressRequestHost) Asked() bool {
+	return slices.ContainsFunc(host.Loops, func(asking EgressRequestLoop) bool { return asking.WithdrawnAt == 0 })
+}
+
+// ToDecide is the hosts a decision on the request is about: those in the
+// request's own state that a loop still asks for.
+func (request *EgressRequest) ToDecide() []EgressHostRef {
+	var refs []EgressHostRef
+	for _, host := range request.Hosts {
+		if host.State == request.State && host.Asked() {
+			refs = append(refs, EgressHostRef{RequestID: request.ID, Host: host.Host})
+		}
+	}
+	return refs
+}
+
+// EgressHostRef names one host of one request.
+type EgressHostRef struct{ RequestID, Host string }
+
+// EgressRequestLoop is one loop asking for one host of a request.
 type EgressRequestLoop struct {
 	LoopID string
 	// Name is what the loop is called now, or was when it asked once it is
@@ -78,15 +117,31 @@ type EgressOutcome struct {
 	At int64
 }
 
-// EgressAsk is one loop asking for a host.
+// EgressAsk is one loop asking for hosts, with one reason for them all.
 type EgressAsk struct {
 	LoopID string
-	Host   string
+	Hosts  []EgressAskHost
+	Reason string
+	At     int64
+}
+
+// EgressAskHost is one host of an ask.
+type EgressAskHost struct {
+	Host string
 	// Overlapping is every entry that would open a port Host would, Host
 	// among them: a rejection of any of them answers the ask.
 	Overlapping []string
-	Reason      string
-	At          int64
+}
+
+// EgressAskOutcome is what the ask for one host came to.
+type EgressAskOutcome struct {
+	Host    string
+	Outcome string
+	// RequestID is the request the host is in, "" for
+	// EgressAskTooManyPending.
+	RequestID string
+	// Note is what the admin wrote, for EgressAskRejectedBefore.
+	Note string
 }
 
 // EgressDecision is an admin's decision on a request.
@@ -95,43 +150,52 @@ type EgressDecision struct {
 	At int64
 	// For is whose list an allow puts the host on.
 	For string
-	// Covered is the other pending requests the allow answers too, which
-	// are closed as allowed with it.
-	Covered []string
+	// Covered is the pending hosts of other requests that the allow answers
+	// too, which are closed as allowed with it.
+	Covered []EgressHostRef
+	// Hosts is the request's own hosts Covered was worked out from. An allow
+	// with Covered that is about others by now is ErrEgressRequestChanged,
+	// or it would close asks for a host it put on no list.
+	Hosts []EgressHostRef
 	// Note is a reject's word to the loops, "" for none.
 	Note string
+	// Version is the request's as the admin read it. 0, for one who can't
+	// say, decides only a request of one host.
+	Version int
 }
 
 // EgressRequestStore holds what loops ask to reach past the egress wall.
 type EgressRequestStore interface {
-	// Ask records the loop's ask and says what it came to: EgressAskCreated,
-	// or EgressAskJoined when its team has that host pending, its own ask
-	// included. EgressAskRejectedBefore, with the loop's rejected request for
-	// a port this host would open, and
-	// EgressAskTooManyPending, with none, store nothing. ErrNotFound for a
-	// loop the hub doesn't have.
-	Ask(ctx context.Context, ask EgressAsk) (outcome string, request *EgressRequest, err error)
+	// Ask records the loop's ask in one write and says what it came to for
+	// each host, in order. A host its team has pending is joined there, its
+	// own ask included, for EgressAskJoined; the others make one request,
+	// for EgressAskCreated. EgressAskRejectedBefore leaves out a host the
+	// loop was rejected for a port of. With too many requests pending,
+	// nothing is stored, and every other host is EgressAskTooManyPending.
+	// ErrNotFound for a loop the hub doesn't have.
+	Ask(ctx context.Context, ask EgressAsk) ([]EgressAskOutcome, error)
 	// Get returns one request, or ErrNotFound.
 	Get(ctx context.Context, id string) (*EgressRequest, error)
 	// List returns the requests in state, or every one for "", newest first.
 	List(ctx context.Context, state string) ([]*EgressRequest, error)
-	// Allow puts a pending or rejected request's host on the list decision
-	// names and marks it allowed, in one write. It returns
-	// ErrEgressRequestDecided for one already allowed or withdrawn,
+	// Allow puts the hosts of a pending or rejected request on the list
+	// decision names and marks them allowed, in one write. It returns
+	// ErrEgressRequestDecided for a request already allowed or withdrawn,
+	// ErrEgressRequestChanged when it isn't as the admin read it,
 	// ErrEgressRequestNoLoop when no loop asks any more, and
 	// ErrEgressRequestNoTeam for the team's list when there is no team.
 	Allow(ctx context.Context, id string, decision EgressDecision) error
-	// Reject marks a pending request rejected, with the decision's note, or
-	// returns ErrEgressRequestDecided.
+	// Reject marks a pending request's hosts rejected, with the decision's
+	// note, or returns ErrEgressRequestDecided or ErrEgressRequestChanged.
 	Reject(ctx context.Context, id string, decision EgressDecision) error
-	// Reopen makes a rejected request pending again. It returns
-	// ErrEgressRequestDecided for one in another state,
+	// Reopen makes a rejected request's hosts pending again. It returns
+	// ErrEgressRequestDecided for a request in another state,
 	// ErrEgressRequestNoLoop when no loop asks any more, and ErrDuplicate
-	// when the team has that host pending in another request.
+	// when the team has one of the hosts pending in another request.
 	Reopen(ctx context.Context, id string) error
-	// Cover marks the pending requests among ids allowed, for a host an
-	// admin put on a list by hand.
-	Cover(ctx context.Context, ids []string, decision EgressDecision) error
+	// Cover marks the pending hosts among refs allowed, for a host an admin
+	// put on a list by hand.
+	Cover(ctx context.Context, refs []EgressHostRef, decision EgressDecision) error
 	// Untold returns what came of the loop's asks that it has not been told,
 	// oldest first.
 	Untold(ctx context.Context, loopID string) ([]EgressOutcome, error)
@@ -148,6 +212,7 @@ type EgressRequestStore interface {
 // Why an egress request can't be decided as asked.
 const (
 	ErrEgressRequestDecided = sentinelError("store: egress request already decided")
-	ErrEgressRequestNoLoop  = sentinelError("store: no loop asks for this host any more")
+	ErrEgressRequestChanged = sentinelError("store: egress request is not as it was read")
+	ErrEgressRequestNoLoop  = sentinelError("store: no loop asks for these hosts any more")
 	ErrEgressRequestNoTeam  = sentinelError("store: egress request has no team")
 )

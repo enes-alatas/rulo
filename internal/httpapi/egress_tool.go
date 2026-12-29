@@ -53,7 +53,7 @@ func (server *Server) requestEgressHost(caller *store.Loop) func(context.Context
 		if in.Port != 0 {
 			host += ":" + strconv.Itoa(in.Port)
 		}
-		answer, refusal := server.askEgress(ctx, caller, host, in.Reason)
+		answers, refusal := server.askEgress(ctx, caller, []string{host}, in.Reason)
 		if refusal != nil {
 			if refusal.status == http.StatusInternalServerError {
 				server.Log.Error("request_egress_host", "loop", caller.Name, "err", refusal.msg)
@@ -61,6 +61,7 @@ func (server *Server) requestEgressHost(caller *store.Loop) func(context.Context
 			}
 			return nil, askEgressOut{}, errors.New(refusal.msg)
 		}
+		answer := answers[0]
 		if answer.Outcome == egressAskRefused {
 			// an error, as send_message's refusals are, so the loop corrects it
 			return nil, askEgressOut{}, fmt.Errorf("refused, and nothing was asked: %s", answer.Reason)

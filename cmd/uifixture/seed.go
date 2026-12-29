@@ -579,8 +579,8 @@ func seedEgressRequests(ctx context.Context, db store.Store, ids map[string]stri
 		{"watcher", "metrics.example.com:9090", "Last night's build times are only on this server.", -12 * time.Minute},
 	}
 	for _, ask := range asks {
-		if _, _, err := db.EgressRequests().Ask(ctx, store.EgressAsk{
-			LoopID: ids[ask.loop], Host: ask.host, Reason: ask.reason, At: ms(ask.at)}); err != nil {
+		if _, err := db.EgressRequests().Ask(ctx, store.EgressAsk{
+			LoopID: ids[ask.loop], Hosts: []store.EgressAskHost{{Host: ask.host}}, Reason: ask.reason, At: ms(ask.at)}); err != nil {
 			return fmt.Errorf("egress request by %s: %w", ask.loop, err)
 		}
 	}

@@ -2,12 +2,30 @@ package sqlite
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 
 	"github.com/enes-alatas/rulo/internal/store"
 )
+
+// askEgress asks for hosts as the loop and returns the request the first of
+// them is in.
+func askEgress(t *testing.T, db *DB, loopID string, hosts ...string) string {
+	t.Helper()
+	ask := store.EgressAsk{LoopID: loopID, Reason: "to build", At: 2}
+	for _, host := range hosts {
+		ask.Hosts = append(ask.Hosts, store.EgressAskHost{Host: host, Overlapping: []string{host}})
+	}
+	outcomes, err := db.EgressRequests().Ask(context.Background(), ask)
+	if err != nil || len(outcomes) != len(hosts) || outcomes[0].RequestID == "" {
+		t.Fatalf("asking for %q = %+v, %v", hosts, outcomes, err)
+	}
+	return outcomes[0].RequestID
+}
 
 // A team made from a channel takes loops that were in none, so what they
 // asked for in no team is withdrawn as by any other move (#2043).
@@ -24,15 +42,12 @@ func TestATeamMadeFromAChannelWithdrawsItsLoopsEgressAsks(t *testing.T) {
 	if err := db.Channels().AddLoop(ctx, "garden", asking.ID, 1); err != nil {
 		t.Fatal(err)
 	}
-	outcome, request, err := db.EgressRequests().Ask(ctx, store.EgressAsk{LoopID: asking.ID, Host: "pkg.example.dev", Reason: "to build", At: 2})
-	if err != nil || outcome != store.EgressAskCreated {
-		t.Fatalf("the ask = %s, %v", outcome, err)
-	}
+	id := askEgress(t, db, asking.ID, "pkg.example.dev")
 	if err := db.Teams().CreateFromChannel(ctx, &store.Team{Name: "red", HomeChannel: "garden", CreatedAt: 3}); err != nil {
 		t.Fatal(err)
 	}
-	got, err := db.EgressRequests().Get(ctx, request.ID)
-	if err != nil || got.State != store.EgressRequestWithdrawn || got.DecidedAt != 3 || got.Loops[0].WithdrawnAt != 3 {
+	got, err := db.EgressRequests().Get(ctx, id)
+	if err != nil || got.State != store.EgressRequestWithdrawn || got.Hosts[0].DecidedAt != 3 || got.Hosts[0].Loops[0].WithdrawnAt != 3 {
 		t.Fatalf("the ask after the team was made = %+v, %v; want it withdrawn at 3", got, err)
 	}
 }
@@ -50,19 +65,16 @@ func TestAnEgressAllowIsOneWrite(t *testing.T) {
 	if err := db.Loops().Create(ctx, asking); err != nil {
 		t.Fatal(err)
 	}
-	_, request, err := db.EgressRequests().Ask(ctx, store.EgressAsk{LoopID: asking.ID, Host: "pkg.example.dev", Reason: "to build", At: 2})
-	if err != nil {
-		t.Fatal(err)
-	}
-	// the list takes the host first, then the state fails its check
-	if err := db.EgressRequests().Allow(ctx, request.ID, store.EgressDecision{By: "ada", At: 3, For: "nobody"}); err == nil {
+	id := askEgress(t, db, asking.ID, "pkg.example.dev", "cdn.example.dev")
+	// the list takes the first host, then its state fails its check
+	if err := db.EgressRequests().Allow(ctx, id, store.EgressDecision{By: "ada", At: 3, For: "nobody", Version: 1}); err == nil {
 		t.Fatal("an allow for no list was stored")
 	}
 	red, err := db.Teams().Get(ctx, "red")
 	if err != nil || len(red.Egress.Hosts) != 0 {
 		t.Errorf("red's list after the failed allow = %+v, %v; want it empty", red.Egress, err)
 	}
-	if got, err := db.EgressRequests().Get(ctx, request.ID); err != nil || got.State != store.EgressRequestPending {
+	if got, err := db.EgressRequests().Get(ctx, id); err != nil || got.State != store.EgressRequestPending {
 		t.Errorf("the request after the failed allow = %+v, %v; want it pending", got, err)
 	}
 	if err := db.EgressRequests().Allow(ctx, "egress_none", store.EgressDecision{For: store.EgressForHub}); !errors.Is(err, store.ErrNotFound) {
@@ -90,11 +102,7 @@ func TestALoopStaysToldOfWhatIsNotNewToIt(t *testing.T) {
 			t.Fatal(err)
 		}
 		for host, id := range map[string]*string{"pkg.example.dev": &shared, "cdn.example.dev": &rejected} {
-			_, request, err := db.EgressRequests().Ask(ctx, store.EgressAsk{LoopID: asking.ID, Host: host, Reason: "to build", At: 2})
-			if err != nil {
-				t.Fatal(err)
-			}
-			*id = request.ID
+			*id = askEgress(t, db, asking.ID, host)
 		}
 	}
 	tell := func() {
@@ -109,7 +117,7 @@ func TestALoopStaysToldOfWhatIsNotNewToIt(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, asking := range request.Loops {
+		for _, asking := range request.Hosts[0].Loops {
 			want := gardenerTold
 			if asking.Name == "mason" {
 				want = masonTold
@@ -155,14 +163,7 @@ func TestALoopIsToldEachEgressOutcomeOnce(t *testing.T) {
 		loops[name] = asking.ID
 	}
 	requests := db.EgressRequests()
-	ask := func(name, host string) string {
-		t.Helper()
-		_, request, err := requests.Ask(ctx, store.EgressAsk{LoopID: loops[name], Host: host, Overlapping: []string{host}, Reason: "to build", At: 2})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return request.ID
-	}
+	ask := func(name, host string) string { return askEgress(t, db, loops[name], host) }
 	wantUntold := func(when, name string, want ...store.EgressOutcome) []store.EgressOutcome {
 		t.Helper()
 		got, err := requests.Untold(ctx, loops[name])
@@ -212,4 +213,150 @@ func TestALoopIsToldEachEgressOutcomeOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantUntold("told of the withdrawal", "gardener")
+}
+
+// A request whose loops have partly left is decided for the hosts still
+// asked for, and the rejected one nobody asks for any more doesn't hold it
+// back (#2072).
+func TestADecisionLeavesOutAHostNoLoopAsksForAnyMore(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	if err := db.Teams().Create(ctx, &store.Team{Name: "red", CreatedAt: 1}); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"gardener", "mason"} {
+		asking := testLoop()
+		asking.ID, asking.Name, asking.Team = "loop_"+name, name, "red"
+		if err := db.Loops().Create(ctx, asking); err != nil {
+			t.Fatal(err)
+		}
+	}
+	id := askEgress(t, db, "loop_gardener", "pkg.example.dev", "cdn.example.dev")
+	if joined := askEgress(t, db, "loop_mason", "cdn.example.dev"); joined != id {
+		t.Fatalf("mason's ask went into %s, want gardener's %s", joined, id)
+	}
+	if err := db.EgressRequests().Reject(ctx, id, store.EgressDecision{By: "ada", At: 3, Version: 1}); err != nil {
+		t.Fatal(err)
+	}
+	none := ""
+	if _, err := db.Loops().Edit(ctx, "loop_gardener", store.LoopEdit{Team: &none, UpdatedAt: 4}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.EgressRequests().Allow(ctx, id, store.EgressDecision{By: "ada", At: 5, For: store.EgressForTeam, Version: 1}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := db.EgressRequests().Get(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.State != store.EgressRequestAllowed || got.Hosts[0].State != store.EgressRequestWithdrawn || got.Hosts[1].State != store.EgressRequestAllowed {
+		t.Errorf("the request = %+v; want it allowed, for mason's host alone", got)
+	}
+	red, err := db.Teams().Get(ctx, "red")
+	if err != nil || !slices.Equal(red.Egress.Hosts, []string{"cdn.example.dev"}) {
+		t.Errorf("red's list = %q, %v; want cdn.example.dev alone", red.Egress.Hosts, err)
+	}
+}
+
+// An allow whose request lost a host since it was read stores nothing when
+// it would close other asks: one of them may be for the host that left, which
+// it puts on no list (#2072).
+func TestAnAllowClosesNoAskForAHostItNoLongerLists(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	teams := map[string]string{"gardener": "red", "mason": "red", "sailor": "blue"}
+	for _, team := range []string{"red", "blue"} {
+		if err := db.Teams().Create(ctx, &store.Team{Name: team, CreatedAt: 1}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, team := range teams {
+		asking := testLoop()
+		asking.ID, asking.Name, asking.Team = "loop_"+name, name, team
+		if err := db.Loops().Create(ctx, asking); err != nil {
+			t.Fatal(err)
+		}
+	}
+	id := askEgress(t, db, "loop_gardener", "pkg.example.dev", "cdn.example.dev")
+	askEgress(t, db, "loop_mason", "pkg.example.dev")
+	theirs := askEgress(t, db, "loop_sailor", "cdn.example.dev")
+	read, err := db.EgressRequests().Get(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	none := ""
+	if _, err := db.Loops().Edit(ctx, "loop_gardener", store.LoopEdit{Team: &none, UpdatedAt: 3}); err != nil {
+		t.Fatal(err)
+	}
+
+	decision := store.EgressDecision{By: "ada", At: 4, For: store.EgressForHub, Version: 1, Hosts: read.ToDecide(),
+		Covered: []store.EgressHostRef{{RequestID: theirs, Host: "cdn.example.dev"}}}
+	if err := db.EgressRequests().Allow(ctx, id, decision); !errors.Is(err, store.ErrEgressRequestChanged) {
+		t.Errorf("allowing a request that lost a host = %v, want ErrEgressRequestChanged", err)
+	}
+	for _, pending := range []string{id, theirs} {
+		if got, err := db.EgressRequests().Get(ctx, pending); err != nil || got.State != store.EgressRequestPending {
+			t.Errorf("after the refused allow %s = %+v, %v; want it pending", pending, got, err)
+		}
+	}
+	if sources, err := db.EgressRequests().Sources(ctx, ""); err != nil || len(sources) != 0 {
+		t.Errorf("the refused allow listed %v, %v", sources, err)
+	}
+}
+
+// An upgrade keeps each request of one host under its id, with what was
+// decided, who asked, and which list still holds its host (#2072).
+func TestTheUpgradeKeepsEachEgressRequest(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "test.db")
+	raw := openBefore(t, path, "0098_egress_request_hosts.sql")
+	for _, stmt := range []string{
+		`INSERT INTO teams (name, created_at) VALUES ('red', 1)`,
+		`INSERT INTO loops (id, name, team, created_at, updated_at) VALUES ('l1', 'gardener', 'red', 1, 1), ('l2', 'mason', 'red', 1, 1)`,
+		`INSERT INTO egress_requests (id, host, team, state, created_at, decided_at, decided_by, allowed_for, note, listed) VALUES
+			('egress_a', 'pkg.example.dev', 'red', 'allowed', 2, 5, 'ada', 'team', '', 1),
+			('egress_b', 'db.example.dev:5432', 'red', 'rejected', 3, 6, 'ada', '', 'use the mirror', 0),
+			('egress_c', 'cdn.example.dev', NULL, 'pending', 4, 0, '', '', '', 0)`,
+		`INSERT INTO egress_request_loops (request_id, loop_id, loop_name, reason, asked_at, withdrawn_at, told_at) VALUES
+			('egress_a', 'l1', 'gardener', 'to build', 2, 0, 7), ('egress_b', 'l1', 'gardener', 'the data', 3, 0, 0),
+			('egress_b', 'l2', 'mason', 'the same data', 4, 0, 8), ('egress_c', 'gone', 'smith', 'briefly', 4, 9, 0)`,
+	} {
+		if _, err := raw.Exec(stmt); err != nil {
+			t.Fatalf("%v\n%s", err, stmt)
+		}
+	}
+	raw.Close()
+	db, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	ctx := context.Background()
+	got, err := db.EgressRequests().List(ctx, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []*store.EgressRequest{
+		{ID: "egress_c", State: "pending", CreatedAt: 4, Version: 1, Hosts: []store.EgressRequestHost{{Host: "cdn.example.dev", State: "pending",
+			Loops: []store.EgressRequestLoop{{LoopID: "gone", Name: "smith", Reason: "briefly", AskedAt: 4, WithdrawnAt: 9}}}}},
+		{ID: "egress_b", Team: "red", State: "rejected", CreatedAt: 3, Version: 1, Hosts: []store.EgressRequestHost{{Host: "db.example.dev:5432", State: "rejected",
+			DecidedAt: 6, DecidedBy: "ada", Note: "use the mirror", Loops: []store.EgressRequestLoop{
+				{LoopID: "l1", Name: "gardener", Reason: "the data", AskedAt: 3}, {LoopID: "l2", Name: "mason", Reason: "the same data", AskedAt: 4, ToldAt: 8}}}}},
+		{ID: "egress_a", Team: "red", State: "allowed", CreatedAt: 2, Version: 1, Hosts: []store.EgressRequestHost{{Host: "pkg.example.dev", State: "allowed",
+			DecidedAt: 5, DecidedBy: "ada", AllowedFor: "team", Loops: []store.EgressRequestLoop{{LoopID: "l1", Name: "gardener", Reason: "to build", AskedAt: 2, ToldAt: 7}}}}},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("after the upgrade = %s, want %s", dump(t, got), dump(t, want))
+	}
+	if sources, err := db.EgressRequests().Sources(ctx, "red"); err != nil || sources["pkg.example.dev"] != "egress_a" {
+		t.Errorf("red's list came from %v, %v; want pkg.example.dev from egress_a", sources, err)
+	}
+}
+
+func dump(t *testing.T, value any) string {
+	t.Helper()
+	out, err := json.Marshal(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(out)
 }

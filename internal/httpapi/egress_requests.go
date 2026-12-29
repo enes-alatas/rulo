@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"slices"
@@ -40,8 +41,11 @@ const (
 	// codeEgressRequestNoTeam refuses the team's list for a request from
 	// loops in no team.
 	codeEgressRequestNoTeam = "egress_request_no_team"
+	// codeEgressRequestChanged refuses a decision on a request that isn't as
+	// the admin read it, with the request as it stands beside it.
+	codeEgressRequestChanged = "egress_request_changed"
 	// codeEgressRequestPending refuses to reopen a request while the team
-	// has the same host pending in another.
+	// has one of its hosts pending in another.
 	codeEgressRequestPending = "egress_request_pending"
 )
 
@@ -56,12 +60,13 @@ const (
 	egressAskRefused = "refused"
 )
 
-// egressAskAnswer is what a loop's ask came to.
+// egressAskAnswer is what a loop's ask for one host came to.
 type egressAskAnswer struct {
 	// Outcome is one of store.EgressAsk*, egressAskAllowed or
 	// egressAskRefused.
 	Outcome string `json:"outcome"`
-	// Host is the entry as the hub reads it, "" when it was refused.
+	// Host is the entry as the hub reads it, or as the loop wrote it when
+	// it was refused; "" when the ask as a whole was.
 	Host string `json:"host,omitempty"`
 	// Reason is why it was refused.
 	Reason string `json:"reason,omitempty"`
@@ -71,47 +76,31 @@ type egressAskAnswer struct {
 	Note string `json:"note,omitempty"`
 }
 
-// askEgress asks for host, "host" or "host:port", for the loop. It is the
-// one way a request is made, whichever way the loop called. A returned
-// error is the hub's own failure, or a requestError for a loop that has
-// nothing to ask for.
-func (server *Server) askEgress(ctx context.Context, asking *store.Loop, host, reason string) (egressAskAnswer, *requestError) {
+// askEgress asks for hosts, each "host" or "host:port", for the loop. It is
+// the one way a request is made, whichever way the loop called. When the hub
+// refuses one of the hosts, nothing is asked, and the answers are the
+// refused ones alone. A returned error is the hub's own failure, or a
+// requestError for a loop that has nothing to ask for.
+func (server *Server) askEgress(ctx context.Context, asking *store.Loop, hosts []string, reason string) ([]egressAskAnswer, *requestError) {
 	if !server.egressHolds(asking) {
-		return egressAskAnswer{}, refusalf(http.StatusConflict, codeEgressNotFiltered,
+		return nil, refusalf(http.StatusConflict, codeEgressNotFiltered,
 			"no egress allowlist holds this loop, so there is no host to ask for")
 	}
-	entry, err := egress.RequestEntry(host)
-	if err == nil {
-		entry, err = acceptEgressHost(entry)
-	}
-	if err != nil {
-		why := err.Error()
-		var refusal *egress.EntryError
-		if errors.As(err, &refusal) {
-			why = refusal.Reason
-		}
-		return egressAskAnswer{Outcome: egressAskRefused, Reason: why}, nil
-	}
 	reason = oneLine(reason)
-	switch length := utf8.RuneCountInString(reason); {
-	case length == 0:
-		return egressAskAnswer{Outcome: egressAskRefused, Reason: "say in a sentence what the host is for"}, nil
-	case length > maxEgressWords:
-		return egressAskAnswer{Outcome: egressAskRefused, Reason: "the reason is too long: at most 300 characters"}, nil
+	if why := refuseEgressAsk(hosts, reason); why != "" {
+		return []egressAskAnswer{{Outcome: egressAskRefused, Reason: why}}, nil
 	}
 
-	failed := func(err error) (egressAskAnswer, *requestError) {
-		return egressAskAnswer{}, refusalf(http.StatusInternalServerError, "", "%v", err)
+	failed := func(err error) ([]egressAskAnswer, *requestError) {
+		return nil, refusalf(http.StatusInternalServerError, "", "%v", err)
 	}
 	langfuse, err := loop.LoadLangfuse(ctx, server.Store.Settings())
 	if err != nil {
 		return failed(err)
 	}
-	if name, _ := egress.HostAndPorts(entry); egress.IsLangfuseHost(name, egress.LangfuseHosts(langfuse.RelayUpstream, langfuse.ReadAddress)) {
-		return egressAskAnswer{Outcome: egressAskRefused, Reason: "loops never reach Langfuse, whatever the allowlist says"}, nil
-	}
+	langfuseHosts := egress.LangfuseHosts(langfuse.RelayUpstream, langfuse.ReadAddress)
 
-	// Held to the write, so the host can't be allowed between the check and
+	// Held to the write, so a host can't be allowed between the check and
 	// the ask.
 	server.egressMu.Lock()
 	defer server.egressMu.Unlock()
@@ -124,22 +113,83 @@ func (server *Server) askEgress(ctx context.Context, asking *store.Loop, host, r
 	if err != nil {
 		return failed(err)
 	}
-	if lists.covers(current.Team, entry) {
-		return egressAskAnswer{Outcome: egressAskAllowed, Host: entry}, nil
+	var entries []string
+	var allowed, refused []egressAskAnswer
+	for _, host := range hosts {
+		entry, err := egressRequestEntry(host)
+		switch name, _ := egress.HostAndPorts(entry); {
+		case err != nil:
+			refused = append(refused, egressAskAnswer{Outcome: egressAskRefused, Host: host, Reason: err.Error()})
+		case egress.IsLangfuseHost(name, langfuseHosts):
+			refused = append(refused, egressAskAnswer{Outcome: egressAskRefused, Host: host, Reason: "loops never reach Langfuse, whatever the allowlist says"})
+		case lists.covers(current.Team, entry):
+			allowed = append(allowed, egressAskAnswer{Outcome: egressAskAllowed, Host: entry})
+		case server.isControlRoomName(entry):
+			refused = append(refused, egressAskAnswer{Outcome: egressAskRefused, Host: host, Reason: "this is the control room's own address, which loops don't reach"})
+		default:
+			entries = append(entries, entry)
+		}
 	}
-	if server.isControlRoomName(entry) {
-		return egressAskAnswer{Outcome: egressAskRefused, Reason: "this is the control room's own address, which loops don't reach"}, nil
+	if len(refused) > 0 {
+		return refused, nil
 	}
-	outcome, request, err := server.Store.EgressRequests().Ask(ctx, store.EgressAsk{
-		LoopID: asking.ID, Host: entry, Overlapping: egress.Overlapping(entry), Reason: reason, At: time.Now().UnixMilli()})
+	ask := store.EgressAsk{LoopID: asking.ID, Reason: reason, At: time.Now().UnixMilli()}
+	for _, entry := range withoutRepeats(entries) {
+		ask.Hosts = append(ask.Hosts, store.EgressAskHost{Host: entry, Overlapping: egress.Overlapping(entry)})
+	}
+	outcomes, err := server.Store.EgressRequests().Ask(ctx, ask)
 	if err != nil {
 		return failed(err)
 	}
-	answer := egressAskAnswer{Outcome: outcome, Host: entry}
-	if request != nil {
-		answer.Request, answer.Note = request.ID, request.Note
+	answers := make([]egressAskAnswer, 0, len(outcomes)+len(allowed))
+	for _, outcome := range outcomes {
+		answers = append(answers, egressAskAnswer{Outcome: outcome.Outcome, Host: outcome.Host, Request: outcome.RequestID, Note: outcome.Note})
 	}
-	return answer, nil
+	return append(answers, allowed...), nil
+}
+
+// refuseEgressAsk is why an ask is refused whatever its hosts are, or "".
+func refuseEgressAsk(hosts []string, reason string) string {
+	switch length := utf8.RuneCountInString(reason); {
+	case len(hosts) == 0:
+		return "name a host to ask for"
+	case len(hosts) > store.MaxEgressRequestHosts:
+		return fmt.Sprintf("too many hosts: at most %d in one request", store.MaxEgressRequestHosts)
+	case length == 0:
+		return "say in a sentence what the host is for"
+	case length > maxEgressWords:
+		return "the reason is too long: at most 300 characters"
+	}
+	return ""
+}
+
+// egressRequestEntry is host as a request holds it, or an error that says
+// why a loop can't ask for it.
+func egressRequestEntry(host string) (string, error) {
+	entry, err := egress.RequestEntry(host)
+	if err == nil {
+		entry, err = acceptEgressHost(entry)
+	}
+	var refusal *egress.EntryError
+	if errors.As(err, &refusal) {
+		return "", errors.New(refusal.Reason)
+	}
+	return entry, err
+}
+
+// withoutRepeats is entries without those another of them opens already: a
+// second spelling of a host, or a port of a host asked for without one.
+func withoutRepeats(entries []string) []string {
+	var kept []string
+	for i, entry := range entries {
+		repeats := slices.Contains(entries[:i], entry) || slices.ContainsFunc(entries, func(other string) bool {
+			return other != entry && egress.New([]string{other}).Covers(entry)
+		})
+		if !repeats {
+			kept = append(kept, entry)
+		}
+	}
+	return kept
 }
 
 // isControlRoomName reports whether entry's host, on any port, is a name
@@ -236,25 +286,27 @@ func EgressReach(ctx context.Context, from store.Store, wall EgressWall, asking 
 	return loop.EgressOpen
 }
 
-// coveredRequests is the pending requests the lists already answer, but
-// except.
-func (server *Server) coveredRequests(ctx context.Context, lists egressLists, except string) ([]string, error) {
+// coveredHosts is the pending hosts the lists already answer, but for those
+// of the request except.
+func (server *Server) coveredHosts(ctx context.Context, lists egressLists, except string) ([]store.EgressHostRef, error) {
 	pending, err := server.Store.EgressRequests().List(ctx, store.EgressRequestPending)
 	if err != nil {
 		return nil, err
 	}
-	var ids []string
+	var covered []store.EgressHostRef
 	for _, request := range pending {
-		if request.ID != except && lists.covers(request.Team, request.Host) {
-			ids = append(ids, request.ID)
+		for _, host := range request.Hosts {
+			if request.ID != except && host.State == store.EgressRequestPending && lists.covers(request.Team, host.Host) {
+				covered = append(covered, store.EgressHostRef{RequestID: request.ID, Host: host.Host})
+			}
 		}
 	}
-	return ids, nil
+	return covered, nil
 }
 
 // egressListEdited follows an admin's edit of a list by hand: a host taken
-// off no longer says which request it came from, and one put on closes the
-// pending requests it answers. The list is stored by now, so a failure is
+// off no longer says which request it came from, and one put on allows the
+// pending asks it answers. The list is stored by now, so a failure is
 // logged; the requests stay pending, and allowing one then changes nothing
 // else. The caller holds egressMu.
 func (server *Server) egressListEdited(ctx context.Context, team string, before, after []string, by string) {
@@ -270,7 +322,7 @@ func (server *Server) egressListEdited(ctx context.Context, team string, before,
 	}
 }
 
-// coverEgressRequests closes the pending requests the stored lists answer,
+// coverEgressRequests allows the pending hosts the stored lists answer,
 // as by's doing.
 func (server *Server) coverEgressRequests(ctx context.Context, by string) error {
 	lists, err := server.egressLists(ctx)
@@ -284,7 +336,7 @@ func (server *Server) coverEgressRequests(ctx context.Context, by string) error 
 		lists      egressLists
 		allowedFor string
 	}{{everyTeam, store.EgressForHub}, {lists, store.EgressForTeam}} {
-		covered, err := server.coveredRequests(ctx, step.lists, "")
+		covered, err := server.coveredHosts(ctx, step.lists, "")
 		if err != nil {
 			return err
 		}
@@ -296,30 +348,35 @@ func (server *Server) coverEgressRequests(ctx context.Context, by string) error 
 	return nil
 }
 
-// egressDecided wakes the loops that asked in the requests ids names, which
-// an admin has just allowed or rejected, to be told (#2046). A failure is
-// logged: the outcome is stored, and a loop's next turn tells it anyway.
-func (server *Server) egressDecided(ctx context.Context, ids []string) {
-	for _, id := range ids {
-		request, err := server.Store.EgressRequests().Get(ctx, id)
+// egressDecided wakes the loops that asked for hosts, which an admin has
+// just allowed or rejected, to be told (#2046). A failure is logged: the
+// outcome is stored, and a loop's next turn tells it anyway.
+func (server *Server) egressDecided(ctx context.Context, hosts []store.EgressHostRef) {
+	for _, ref := range hosts {
+		request, err := server.Store.EgressRequests().Get(ctx, ref.RequestID)
 		if err != nil {
-			server.Log.Warn("an egress request was decided, but its loops are not woken", "request", id, "err", err)
+			server.Log.Warn("an egress request was decided, but its loops are not woken", "request", ref.RequestID, "err", err)
 			continue
 		}
-		for _, asking := range request.Loops {
-			if asking.WithdrawnAt == 0 {
-				server.Manager.EgressDecided(asking.LoopID)
+		for _, host := range request.Hosts {
+			if host.Host != ref.Host {
+				continue
+			}
+			for _, asking := range host.Loops {
+				if asking.WithdrawnAt == 0 {
+					server.Manager.EgressDecided(asking.LoopID)
+				}
 			}
 		}
 	}
 }
 
 type egressAskReq struct {
-	Host   string `json:"host"`
-	Reason string `json:"reason"`
+	Hosts  []string `json:"hosts"`
+	Reason string   `json:"reason"`
 }
 
-// handleAskEgress is a loop asking for a host, on the loop listener. The
+// handleAskEgress is a loop asking for hosts, on the loop listener. The
 // loop is the one its token names, never one the body does.
 func (server *Server) handleAskEgress(w http.ResponseWriter, r *http.Request) {
 	asking, ok := server.mcpCaller(w, r)
@@ -331,17 +388,31 @@ func (server *Server) handleAskEgress(w http.ResponseWriter, r *http.Request) {
 		server.jsonErr(w, http.StatusBadRequest, "bad json: %v", err)
 		return
 	}
-	answer, refusal := server.askEgress(r.Context(), asking, req.Host, req.Reason)
+	answers, refusal := server.askEgress(r.Context(), asking, req.Hosts, req.Reason)
 	if refusal != nil {
 		server.refuse(w, refusal)
 		return
 	}
-	writeJSON(w, http.StatusOK, answer)
+	writeJSON(w, http.StatusOK, map[string]any{"hosts": answers})
 }
 
 // egressRequestView is one request as an admin reads it.
 type egressRequestView struct {
 	ID string `json:"id"`
+	// Version is what a decision on the request as read here names.
+	Version   int                     `json:"version"`
+	Team      string                  `json:"team"`
+	State     string                  `json:"state"`
+	CreatedAt int64                   `json:"created_at"`
+	Hosts     []egressRequestHostView `json:"hosts"`
+	// The first host's fields again, beside the request's own, for the
+	// control room's page until it reads Hosts (#2075). That page names no
+	// version, so it can't decide a request of several.
+	egressRequestHostView
+}
+
+// egressRequestHostView is one host of a request.
+type egressRequestHostView struct {
 	// Host is the entry the list would hold; Name and Ports are what
 	// allowing it opens.
 	Host  string   `json:"host"`
@@ -350,9 +421,7 @@ type egressRequestView struct {
 	// Punycode is set for an international name in its ASCII form, which
 	// can stand for one that draws like another.
 	Punycode   bool                    `json:"punycode,omitempty"`
-	Team       string                  `json:"team"`
 	State      string                  `json:"state"`
-	CreatedAt  int64                   `json:"created_at"`
 	DecidedAt  int64                   `json:"decided_at,omitempty"`
 	DecidedBy  string                  `json:"decided_by,omitempty"`
 	AllowedFor string                  `json:"allowed_for,omitempty"`
@@ -370,15 +439,26 @@ type egressRequestLoopView struct {
 }
 
 func viewEgressRequest(request *store.EgressRequest) egressRequestView {
-	name, ports := egress.HostAndPorts(request.Host)
-	view := egressRequestView{
-		ID: request.ID, Host: request.Host, Name: name, Ports: ports,
-		Punycode: slices.ContainsFunc(strings.Split(name, "."), func(label string) bool { return strings.HasPrefix(label, "xn--") }),
-		Team:     request.Team, State: request.State, CreatedAt: request.CreatedAt,
-		DecidedAt: request.DecidedAt, DecidedBy: request.DecidedBy, AllowedFor: request.AllowedFor, Note: request.Note,
-		Loops: make([]egressRequestLoopView, 0, len(request.Loops)),
+	view := egressRequestView{ID: request.ID, Version: request.Version, Team: request.Team, State: request.State,
+		CreatedAt: request.CreatedAt, Hosts: make([]egressRequestHostView, 0, len(request.Hosts))}
+	for _, host := range request.Hosts {
+		view.Hosts = append(view.Hosts, viewEgressRequestHost(host))
 	}
-	for _, asking := range request.Loops {
+	if len(view.Hosts) > 0 {
+		view.egressRequestHostView = view.Hosts[0]
+	}
+	return view
+}
+
+func viewEgressRequestHost(host store.EgressRequestHost) egressRequestHostView {
+	name, ports := egress.HostAndPorts(host.Host)
+	view := egressRequestHostView{
+		Host: host.Host, Name: name, Ports: ports,
+		Punycode: slices.ContainsFunc(strings.Split(name, "."), func(label string) bool { return strings.HasPrefix(label, "xn--") }),
+		State:    host.State, DecidedAt: host.DecidedAt, DecidedBy: host.DecidedBy, AllowedFor: host.AllowedFor, Note: host.Note,
+		Loops: make([]egressRequestLoopView, 0, len(host.Loops)),
+	}
+	for _, asking := range host.Loops {
 		view.Loops = append(view.Loops, egressRequestLoopView{Loop: asking.Name, Reason: asking.Reason,
 			AskedAt: asking.AskedAt, WithdrawnAt: asking.WithdrawnAt, ToldAt: asking.ToldAt})
 	}
@@ -428,12 +508,14 @@ func (server *Server) writeEgressRequest(w http.ResponseWriter, r *http.Request,
 	switch {
 	case errors.Is(decided, store.ErrEgressRequestDecided):
 		code, message = codeEgressRequestDecided, "this request is already "+request.State
+	case errors.Is(decided, store.ErrEgressRequestChanged):
+		code, message = codeEgressRequestChanged, "this request is not the one you read: read it again, and decide on the version it has now"
 	case errors.Is(decided, store.ErrEgressRequestNoLoop):
-		code, message = codeEgressRequestNoLoop, "no loop asks for this host any more: each was deleted or changed team"
+		code, message = codeEgressRequestNoLoop, "no loop asks for these hosts any more: each was deleted or changed team"
 	case errors.Is(decided, store.ErrEgressRequestNoTeam):
-		code, message = codeEgressRequestNoTeam, "the asking loops are in no team, so only the hub's list can take this host"
+		code, message = codeEgressRequestNoTeam, "the asking loops are in no team, so only the hub's list can take these hosts"
 	case errors.Is(decided, store.ErrDuplicate):
-		code, message = codeEgressRequestPending, "another request for this host is pending for the same loops' team: decide that one"
+		code, message = codeEgressRequestPending, "another request for one of these hosts is pending for the same loops' team: decide that one"
 	default:
 		server.jsonErr(w, http.StatusInternalServerError, "%v", decided)
 		return
@@ -445,12 +527,13 @@ func (server *Server) writeEgressRequest(w http.ResponseWriter, r *http.Request,
 	}{message, code, viewEgressRequest(request)})
 }
 
-// handleAllowEgressRequest puts the request's host on the list the admin
-// named and marks it allowed, in one write, with every other pending
-// request that answers.
+// handleAllowEgressRequest puts the request's hosts on the list the admin
+// named and marks them allowed, in one write, with every other pending ask
+// that answers.
 func (server *Server) handleAllowEgressRequest(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		For string `json:"for"`
+		For     string `json:"for"`
+		Version int    `json:"version"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		server.jsonErr(w, http.StatusBadRequest, "bad json: %v", err)
@@ -463,13 +546,13 @@ func (server *Server) handleAllowEgressRequest(w http.ResponseWriter, r *http.Re
 	server.egressMu.Lock()
 	defer server.egressMu.Unlock()
 	r = outlivingPage(r)
-	server.writeEgressRequest(w, r, server.allowEgressRequest(r, req.For))
+	server.writeEgressRequest(w, r, server.allowEgressRequest(r, req.For, req.Version))
 }
 
 // allowEgressRequest is handleAllowEgressRequest's work; the caller holds
 // egressMu. An apply that failed is logged, as an edit by hand is: the proxy
 // takes the list at the next wake.
-func (server *Server) allowEgressRequest(r *http.Request, allowFor string) error {
+func (server *Server) allowEgressRequest(r *http.Request, allowFor string, version int) error {
 	ctx := r.Context()
 	request, err := server.Store.EgressRequests().Get(ctx, r.PathValue("id"))
 	if err != nil {
@@ -479,30 +562,33 @@ func (server *Server) allowEgressRequest(r *http.Request, allowFor string) error
 	if err != nil {
 		return err
 	}
-	if allowFor == store.EgressForHub {
-		lists.hub = append(slices.Clone(lists.hub), request.Host)
-	} else if request.Team != "" {
-		lists.teams[request.Team] = append(slices.Clone(lists.teams[request.Team]), request.Host)
+	hosts := request.ToDecide()
+	for _, ref := range hosts {
+		if allowFor == store.EgressForHub {
+			lists.hub = append(slices.Clone(lists.hub), ref.Host)
+		} else if request.Team != "" {
+			lists.teams[request.Team] = append(slices.Clone(lists.teams[request.Team]), ref.Host)
+		}
 	}
-	covered, err := server.coveredRequests(ctx, lists, request.ID)
+	covered, err := server.coveredHosts(ctx, lists, request.ID)
 	if err != nil {
 		return err
 	}
 	if err := server.Store.EgressRequests().Allow(ctx, request.ID, store.EgressDecision{
-		By: authorOf(r, ""), At: time.Now().UnixMilli(), For: allowFor, Covered: covered}); err != nil {
+		By: authorOf(r, ""), At: time.Now().UnixMilli(), For: allowFor, Covered: covered, Hosts: hosts, Version: version}); err != nil {
 		return err
 	}
 	// once the proxy has the list, so the loops are told of an open host
-	defer server.egressDecided(ctx, append(covered, request.ID))
+	defer server.egressDecided(ctx, append(covered, hosts...))
 	if allowFor == store.EgressForTeam {
 		server.applyTeamEgress(ctx)
 		return nil
 	}
-	hosts, err := server.egressHosts(ctx)
+	hubList, err := server.egressHosts(ctx)
 	if err != nil {
 		return err
 	}
-	server.applyHubEgress(ctx, hosts.Hosts)
+	server.applyHubEgress(ctx, hubList.Hosts)
 	return nil
 }
 
@@ -510,7 +596,8 @@ func (server *Server) allowEgressRequest(r *http.Request, allowFor string) error
 // note its loops are told.
 func (server *Server) handleRejectEgressRequest(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Note string `json:"note"`
+		Note    string `json:"note"`
+		Version int    `json:"version"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		server.jsonErr(w, http.StatusBadRequest, "bad json: %v", err)
@@ -522,16 +609,25 @@ func (server *Server) handleRejectEgressRequest(w http.ResponseWriter, r *http.R
 		return
 	}
 	r = outlivingPage(r)
-	id := r.PathValue("id")
-	err := server.Store.EgressRequests().Reject(r.Context(), id, store.EgressDecision{By: authorOf(r, ""), At: time.Now().UnixMilli(), Note: note})
-	if err == nil {
-		server.egressDecided(r.Context(), []string{id})
-	}
-	server.writeEgressRequest(w, r, err)
+	server.writeEgressRequest(w, r, server.rejectEgressRequest(r, note, req.Version))
 }
 
-// handleReopenEgressRequest makes a rejected request pending again. One
-// whose host was allowed another way since is answered by that.
+// rejectEgressRequest is handleRejectEgressRequest's work.
+func (server *Server) rejectEgressRequest(r *http.Request, note string, version int) error {
+	request, err := server.Store.EgressRequests().Get(r.Context(), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	if err := server.Store.EgressRequests().Reject(r.Context(), request.ID, store.EgressDecision{
+		By: authorOf(r, ""), At: time.Now().UnixMilli(), Note: note, Version: version}); err != nil {
+		return err
+	}
+	server.egressDecided(r.Context(), request.ToDecide())
+	return nil
+}
+
+// handleReopenEgressRequest makes a rejected request pending again. A host
+// of it that was allowed another way since is answered by that.
 func (server *Server) handleReopenEgressRequest(w http.ResponseWriter, r *http.Request) {
 	server.egressMu.Lock()
 	defer server.egressMu.Unlock()

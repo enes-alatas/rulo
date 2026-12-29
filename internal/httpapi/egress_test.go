@@ -245,7 +245,7 @@ func TestAClosedPageCutsNoEgressDecisionShort(t *testing.T) {
 			if err := db.Loops().Create(ctx, asking); err != nil {
 				t.Fatal(err)
 			}
-			_, request, err := db.EgressRequests().Ask(ctx, store.EgressAsk{LoopID: asking.ID, Host: "pkg.example.dev", Reason: "to build", At: 1})
+			asked, err := db.EgressRequests().Ask(ctx, store.EgressAsk{LoopID: asking.ID, Hosts: []store.EgressAskHost{{Host: "pkg.example.dev"}}, Reason: "to build", At: 1})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -257,10 +257,10 @@ func TestAClosedPageCutsNoEgressDecisionShort(t *testing.T) {
 			closed, closePage := context.WithCancel(ctx)
 			closePage()
 			decision := httptest.NewRequest("POST", "/", strings.NewReader(row.body)).WithContext(closed)
-			decision.SetPathValue("id", request.ID)
+			decision.SetPathValue("id", asked[0].RequestID)
 			row.decide(server)(httptest.NewRecorder(), decision)
 
-			got, err := db.EgressRequests().Get(ctx, request.ID)
+			got, err := db.EgressRequests().Get(ctx, asked[0].RequestID)
 			if err != nil || got.State != row.state {
 				t.Errorf("the request = %+v, %v; want it %s", got, err, row.state)
 			}

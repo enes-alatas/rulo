@@ -478,8 +478,8 @@ member until it is, and a test fails until it is (#1240).
 its calls to a brokered server under `/mcp/connections/` (ADR-0026,
 ADR-0043), a contained loop's model requests under `/claude`
 (ADR-0058), a loop's fetch of its GitHub App installation token at
-`/github/token` (#887), and a docker loop's ask for an egress host at
-`/egress/requests` (#2043).
+`/github/token` (#887), and a docker loop's ask for egress hosts at
+`/egress/requests` (#2043, #2072).
 
 **Holds:**
 - **Every request carries the loop's own token**, looked up by hash. The
@@ -1235,13 +1235,20 @@ the CLI (ADR-0018).
   spelling a resolver reads (10.0.0.1, 127.1, 0x7f000001); one stored
   before that permits nothing, and the hub warns at boot (#901).
 - **A loop's ask opens nothing** (ADR-0028, #2043). A docker loop may ask the
-  hub for a host, and only an admin can allow it: a member, a management
-  token and a loop's own token are refused. The hub takes the loop from its
-  token, and holds the ask to one exact host in plain ASCII that the list
-  itself would take, never the hub's machine, a name the operator gave the
-  control room (`--trusted-host`, `--public-url`) or Langfuse's hosts. A loop has
-  at most five pending, and its reason is put on one line, refused over 300
-  characters, and redacted before it is stored.
+  hub for hosts, up to 10 in one request, and only an admin can allow them: a
+  member, a management token and a loop's own token are refused. The hub takes
+  the loop from its token, and holds each host to one exact name in plain
+  ASCII that the list itself would take, never the hub's machine, a name the
+  operator gave the control room (`--trusted-host`, `--public-url`) or
+  Langfuse's hosts. One host it refuses refuses the whole ask. A loop has at
+  most five requests pending, so at most 50 hosts, and its reason is put on
+  one line, refused over 300 characters, and redacted before it is stored.
+- **An admin allows no host they weren't shown** (#2072). One decision covers
+  every waiting host of a request, so a decision names the version of the
+  request it was made on. The hub refuses one made on another version, and
+  one that names none for a request of several hosts, and stores nothing of
+  it. A loop could still put a bad host among good ones: the admin has to
+  read them all, since one Allow opens every one.
 - **The hub is reachable** on the loop listener's port and no other.
 - **Outside names don't resolve** on the internal network, on Docker
   Engine 26.0.0 or later, or a 25.x from 25.0.5, or a 23.x from 23.0.11.

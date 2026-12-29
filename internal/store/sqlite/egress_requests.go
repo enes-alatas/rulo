@@ -16,15 +16,31 @@ import (
 // (ADR-0028, #2043).
 type egressRequests struct{ db *sql.DB }
 
-const egressRequestCols = `id, host, COALESCE(team, ''), state, created_at, decided_at, decided_by, allowed_for, note`
+// egressRequestState is the state of the request a query calls request,
+// from its hosts'.
+const egressRequestState = `(SELECT CASE
+	WHEN SUM(state='pending')>0 THEN 'pending'
+	WHEN SUM(state='rejected')>0 THEN 'rejected'
+	WHEN SUM(state='allowed')>0 THEN 'allowed'
+	ELSE 'withdrawn' END FROM egress_request_hosts WHERE request_id=request.id)`
 
 // queryer is a database or a transaction on it.
 type queryer interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
 }
 
+// readEgressRequests reads the requests where picks, newest first, each
+// with its hosts and their loops in the order they were asked for.
 func readEgressRequests(ctx context.Context, from queryer, where string, args ...any) ([]*store.EgressRequest, error) {
-	rows, err := from.QueryContext(ctx, `SELECT `+egressRequestCols+` FROM egress_requests `+where, args...)
+	rows, err := from.QueryContext(ctx, `SELECT request.id, request.created_at, request.version, `+egressRequestState+`,
+			COALESCE(asked.team, ''), asked.host, asked.state, asked.decided_at, asked.decided_by, asked.allowed_for, asked.note,
+			asking.loop_id, COALESCE(loops.name, asking.loop_name), asking.reason, asking.asked_at, asking.withdrawn_at, asking.told_at
+		FROM egress_requests AS request
+		JOIN egress_request_hosts AS asked ON asked.request_id=request.id
+		JOIN egress_request_loops AS asking ON asking.request_id=request.id AND asking.host=asked.host
+		LEFT JOIN loops ON loops.id=asking.loop_id
+		`+where+`
+		ORDER BY request.created_at DESC, request.rowid DESC, asked.rowid, asking.asked_at, asking.rowid`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -32,46 +48,28 @@ func readEgressRequests(ctx context.Context, from queryer, where string, args ..
 	out := []*store.EgressRequest{}
 	for rows.Next() {
 		var request store.EgressRequest
-		if err := rows.Scan(&request.ID, &request.Host, &request.Team, &request.State, &request.CreatedAt,
-			&request.DecidedAt, &request.DecidedBy, &request.AllowedFor, &request.Note); err != nil {
-			return nil, err
-		}
-		out = append(out, &request)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	rows.Close() // the one connection is needed for the loops
-	for _, request := range out {
-		if err := readEgressRequestLoops(ctx, from, request); err != nil {
-			return nil, err
-		}
-	}
-	return out, nil
-}
-
-func readEgressRequestLoops(ctx context.Context, from queryer, request *store.EgressRequest) error {
-	rows, err := from.QueryContext(ctx, `SELECT loop_id, COALESCE(loops.name, loop_name), reason, asked_at, withdrawn_at, told_at
-		FROM egress_request_loops LEFT JOIN loops ON loops.id = loop_id
-		WHERE request_id=? ORDER BY asked_at, egress_request_loops.rowid`, request.ID)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	for rows.Next() {
+		var host store.EgressRequestHost
 		var asking store.EgressRequestLoop
-		if err := rows.Scan(&asking.LoopID, &asking.Name, &asking.Reason, &asking.AskedAt,
-			&asking.WithdrawnAt, &asking.ToldAt); err != nil {
-			return err
+		if err := rows.Scan(&request.ID, &request.CreatedAt, &request.Version, &request.State,
+			&request.Team, &host.Host, &host.State, &host.DecidedAt, &host.DecidedBy, &host.AllowedFor, &host.Note,
+			&asking.LoopID, &asking.Name, &asking.Reason, &asking.AskedAt, &asking.WithdrawnAt, &asking.ToldAt); err != nil {
+			return nil, err
 		}
-		request.Loops = append(request.Loops, asking)
+		if len(out) == 0 || out[len(out)-1].ID != request.ID {
+			out = append(out, &request)
+		}
+		last := out[len(out)-1]
+		if len(last.Hosts) == 0 || last.Hosts[len(last.Hosts)-1].Host != host.Host {
+			last.Hosts = append(last.Hosts, host)
+		}
+		loops := &last.Hosts[len(last.Hosts)-1].Loops
+		*loops = append(*loops, asking)
 	}
-	return rows.Err()
+	return out, rows.Err()
 }
 
-// oneEgressRequest is the first request where picks, or ErrNotFound.
-func oneEgressRequest(ctx context.Context, from queryer, where string, args ...any) (*store.EgressRequest, error) {
-	found, err := readEgressRequests(ctx, from, where+` LIMIT 1`, args...)
+func getEgressRequest(ctx context.Context, from queryer, id string) (*store.EgressRequest, error) {
+	found, err := readEgressRequests(ctx, from, `WHERE request.id=?`, id)
 	if err != nil {
 		return nil, err
 	}
@@ -82,129 +80,192 @@ func oneEgressRequest(ctx context.Context, from queryer, where string, args ...a
 }
 
 func (table egressRequests) Get(ctx context.Context, id string) (*store.EgressRequest, error) {
-	return oneEgressRequest(ctx, table.db, `WHERE id=?`, id)
+	return getEgressRequest(ctx, table.db, id)
 }
 
 func (table egressRequests) List(ctx context.Context, state string) ([]*store.EgressRequest, error) {
-	return readEgressRequests(ctx, table.db, `WHERE ?1='' OR state=?1 ORDER BY created_at DESC, rowid DESC`, state)
+	return readEgressRequests(ctx, table.db, `WHERE ?1='' OR `+egressRequestState+`=?1`, state)
 }
 
-func (table egressRequests) Ask(ctx context.Context, ask store.EgressAsk) (string, *store.EgressRequest, error) {
+func (table egressRequests) Ask(ctx context.Context, ask store.EgressAsk) ([]store.EgressAskOutcome, error) {
 	tx, err := table.db.BeginTx(ctx, nil)
 	if err != nil {
-		return "", nil, err
+		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
 	var name, team string
 	err = tx.QueryRowContext(ctx, `SELECT name, COALESCE(team, '') FROM loops WHERE id=?`, ask.LoopID).Scan(&name, &team)
 	if errors.Is(err, sql.ErrNoRows) {
-		return "", nil, store.ErrNotFound
+		return nil, store.ErrNotFound
 	}
 	if err != nil {
-		return "", nil, err
+		return nil, err
 	}
-
-	// A rejection was for the team's loops as they were: one the loop left
-	// behind by changing team no longer answers for it.
-	overlapping, err := json.Marshal(ask.Overlapping)
+	waiting, err := pendingEgressRequests(ctx, tx, ask.LoopID)
 	if err != nil {
-		return "", nil, err
-	}
-	rejected, err := oneEgressRequest(ctx, tx, `WHERE (host=?1 OR host IN (SELECT value FROM json_each(?2))) AND state='rejected'
-		AND EXISTS (SELECT 1 FROM egress_request_loops WHERE request_id=id AND loop_id=?3 AND withdrawn_at=0)
-		ORDER BY host<>?1, decided_at DESC`, ask.Host, string(overlapping), ask.LoopID)
-	if err == nil {
-		return store.EgressAskRejectedBefore, rejected, nil
-	}
-	if !errors.Is(err, store.ErrNotFound) {
-		return "", nil, err
+		return nil, err
 	}
 
-	outcome := store.EgressAskJoined
-	pending, err := oneEgressRequest(ctx, tx, `WHERE host=? AND state='pending' AND COALESCE(team, '')=?`, ask.Host, team)
-	switch {
-	case errors.Is(err, store.ErrNotFound):
-		outcome = store.EgressAskCreated
-	case err != nil:
-		return "", nil, err
-	case slices.ContainsFunc(pending.Loops, func(asking store.EgressRequestLoop) bool {
-		return asking.LoopID == ask.LoopID && asking.WithdrawnAt == 0
-	}):
-		return outcome, pending, nil // its reason stays the one an admin may have read
+	created := "egress_" + rand.Text()
+	outcomes := make([]store.EgressAskOutcome, 0, len(ask.Hosts))
+	var adds []store.EgressAskOutcome // what the ask would write
+	for _, host := range ask.Hosts {
+		outcome, isNew, err := egressAskOutcome(ctx, tx, ask.LoopID, team, host)
+		if err != nil {
+			return nil, err
+		}
+		if outcome.Outcome == store.EgressAskCreated {
+			outcome.RequestID = created
+		}
+		if isNew {
+			adds = append(adds, outcome)
+			waiting[outcome.RequestID] = true
+		}
+		outcomes = append(outcomes, outcome)
+	}
+	if len(adds) == 0 {
+		return outcomes, nil
+	}
+	if len(waiting) > store.MaxPendingEgressRequests {
+		for i := range outcomes {
+			if slices.Contains(adds, outcomes[i]) {
+				outcomes[i] = store.EgressAskOutcome{Host: outcomes[i].Host, Outcome: store.EgressAskTooManyPending}
+			}
+		}
+		return outcomes, nil
 	}
 
-	var waiting int
-	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM egress_requests WHERE state='pending'
-		AND EXISTS (SELECT 1 FROM egress_request_loops WHERE request_id=id AND loop_id=? AND withdrawn_at=0)`, ask.LoopID).
-		Scan(&waiting); err != nil {
-		return "", nil, err
+	for _, add := range adds {
+		if add.Outcome == store.EgressAskCreated {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO egress_requests (id, created_at) VALUES (?,?) ON CONFLICT (id) DO NOTHING`,
+				created, ask.At); err != nil {
+				return nil, err
+			}
+			if _, err := tx.ExecContext(ctx, `INSERT INTO egress_request_hosts (request_id, host, team) VALUES (?,?,NULLIF(?, ''))`,
+				created, add.Host, team); err != nil {
+				return nil, err
+			}
+		}
+		// a loop that left the team and came back asks anew
+		if _, err := tx.ExecContext(ctx, `INSERT INTO egress_request_loops (request_id, host, loop_id, loop_name, reason, asked_at) VALUES (?,?,?,?,?,?)
+			ON CONFLICT (request_id, host, loop_id) DO UPDATE SET reason=excluded.reason, asked_at=excluded.asked_at, withdrawn_at=0, told_at=0`,
+			add.RequestID, add.Host, ask.LoopID, name, ask.Reason, ask.At); err != nil {
+			return nil, err
+		}
 	}
-	if waiting >= store.MaxPendingEgressRequests {
-		return store.EgressAskTooManyPending, nil, nil
-	}
-
-	id := "egress_" + rand.Text()
-	if outcome == store.EgressAskJoined {
-		id = pending.ID
-	} else if _, err := tx.ExecContext(ctx, `INSERT INTO egress_requests (id, host, team, created_at) VALUES (?,?,NULLIF(?, ''),?)`,
-		id, ask.Host, team, ask.At); err != nil {
-		return "", nil, err
-	}
-	// a loop that left the team and came back asks anew
-	if _, err := tx.ExecContext(ctx, `INSERT INTO egress_request_loops (request_id, loop_id, loop_name, reason, asked_at) VALUES (?,?,?,?,?)
-		ON CONFLICT (request_id, loop_id) DO UPDATE SET reason=excluded.reason, asked_at=excluded.asked_at, withdrawn_at=0, told_at=0`,
-		id, ask.LoopID, name, ask.Reason, ask.At); err != nil {
-		return "", nil, err
-	}
-	request, err := oneEgressRequest(ctx, tx, `WHERE id=?`, id)
-	if err != nil {
-		return "", nil, err
-	}
-	return outcome, request, tx.Commit()
+	return outcomes, tx.Commit()
 }
 
-// change runs decide on the request in one transaction, once the request
-// is in one of the states it can be decided from.
-func (table egressRequests) change(ctx context.Context, id string, from []string, decide func(tx *sql.Tx, request *store.EgressRequest) error) error {
+// pendingEgressRequests is the requests that hold a host the loop waits for.
+func pendingEgressRequests(ctx context.Context, tx *sql.Tx, loopID string) (map[string]bool, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT DISTINCT request_id FROM egress_request_loops JOIN egress_request_hosts USING (request_id, host)
+		WHERE loop_id=? AND withdrawn_at=0 AND state='pending'`, loopID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	waiting := map[string]bool{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		waiting[id] = true
+	}
+	return waiting, rows.Err()
+}
+
+// egressAskOutcome is what the loop's ask for one host comes to, before
+// anything is written. isNew is false for a host it is already answered on
+// or already waits for: its reason stays the one an admin may have read.
+func egressAskOutcome(ctx context.Context, tx *sql.Tx, loopID, team string, ask store.EgressAskHost) (outcome store.EgressAskOutcome, isNew bool, err error) {
+	outcome = store.EgressAskOutcome{Host: ask.Host, Outcome: store.EgressAskRejectedBefore}
+	overlapping, err := json.Marshal(ask.Overlapping)
+	if err != nil {
+		return outcome, false, err
+	}
+	// A rejection was for the team's loops as they were: one the loop left
+	// behind by changing team no longer answers for it.
+	err = tx.QueryRowContext(ctx, `SELECT request_id, note FROM egress_request_hosts JOIN egress_request_loops USING (request_id, host)
+		WHERE (host=?1 OR host IN (SELECT value FROM json_each(?2))) AND state='rejected' AND loop_id=?3 AND withdrawn_at=0
+		ORDER BY host<>?1, decided_at DESC LIMIT 1`, ask.Host, string(overlapping), loopID).Scan(&outcome.RequestID, &outcome.Note)
+	if !errors.Is(err, sql.ErrNoRows) {
+		return outcome, false, err
+	}
+	var asks bool
+	err = tx.QueryRowContext(ctx, `SELECT request_id, EXISTS (SELECT 1 FROM egress_request_loops AS asking
+			WHERE asking.request_id=pending.request_id AND asking.host=pending.host AND loop_id=? AND withdrawn_at=0)
+		FROM egress_request_hosts AS pending WHERE host=? AND state='pending' AND COALESCE(team, '')=?`,
+		loopID, ask.Host, team).Scan(&outcome.RequestID, &asks)
+	if errors.Is(err, sql.ErrNoRows) {
+		outcome.Outcome = store.EgressAskCreated
+		return outcome, true, nil
+	}
+	outcome.Outcome = store.EgressAskJoined
+	return outcome, !asks, err
+}
+
+// change runs decide on each host a decision is about, in one transaction,
+// once the request is in one of the states it can be decided from and is
+// still what the decision was made on.
+func (table egressRequests) change(ctx context.Context, id string, decision store.EgressDecision, from []string, decide func(tx *sql.Tx, team, host string) error) error {
 	tx, err := table.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	request, err := oneEgressRequest(ctx, tx, `WHERE id=?`, id)
+	request, err := getEgressRequest(ctx, tx, id)
 	if err != nil {
 		return err
 	}
 	if !slices.Contains(from, request.State) {
 		return store.ErrEgressRequestDecided
 	}
-	if !slices.ContainsFunc(request.Loops, func(asking store.EgressRequestLoop) bool { return asking.WithdrawnAt == 0 }) {
+	if decision.Version != request.Version && (decision.Version != 0 || len(request.Hosts) > 1) {
+		return store.ErrEgressRequestChanged
+	}
+	hosts := request.ToDecide()
+	if len(hosts) == 0 {
 		return store.ErrEgressRequestNoLoop
 	}
-	if err := decide(tx, request); err != nil {
-		return err
+	if len(decision.Covered) > 0 && !slices.Equal(hosts, decision.Hosts) {
+		return store.ErrEgressRequestChanged
 	}
-	// a new outcome is news to every loop that still asks
-	if _, err := tx.ExecContext(ctx, `UPDATE egress_request_loops SET told_at=0 WHERE request_id=? AND withdrawn_at=0`, id); err != nil {
-		return err
+	for _, ref := range hosts {
+		if err := decide(tx, request.Team, ref.Host); err != nil {
+			return err
+		}
+		// a new outcome is news to every loop that still asks
+		if _, err := tx.ExecContext(ctx, `UPDATE egress_request_loops SET told_at=0 WHERE request_id=? AND host=? AND withdrawn_at=0`, id, ref.Host); err != nil {
+			return err
+		}
+	}
+	// a rejected host no loop asks for any more would hold the request in
+	// that state once the others are taken up again
+	for _, host := range request.Hosts {
+		if host.State != store.EgressRequestRejected || host.Asked() {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE egress_request_hosts SET state='withdrawn', decided_by='', note='' WHERE request_id=? AND host=?`, id, host.Host); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }
 
 func (table egressRequests) Allow(ctx context.Context, id string, decision store.EgressDecision) error {
-	return table.change(ctx, id, []string{store.EgressRequestPending, store.EgressRequestRejected}, func(tx *sql.Tx, request *store.EgressRequest) error {
-		if decision.For == store.EgressForTeam && request.Team == "" {
+	return table.change(ctx, id, decision, []string{store.EgressRequestPending, store.EgressRequestRejected}, func(tx *sql.Tx, team, host string) error {
+		if decision.For == store.EgressForTeam && team == "" {
 			return store.ErrEgressRequestNoTeam
 		}
-		team := request.Team
 		if decision.For == store.EgressForHub {
 			team = ""
 		}
-		if err := listEgressHost(ctx, tx, team, request.Host, decision.At); err != nil {
+		if err := listEgressHost(ctx, tx, team, host, decision.At); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE egress_requests SET state='allowed', decided_at=?, decided_by=?, allowed_for=?, note='', listed=1 WHERE id=?`,
-			decision.At, decision.By, decision.For, id); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE egress_request_hosts SET state='allowed', decided_at=?, decided_by=?, allowed_for=?, note='', listed=1
+			WHERE request_id=? AND host=?`, decision.At, decision.By, decision.For, id, host); err != nil {
 			return err
 		}
 		return coverEgressRequests(ctx, tx, decision.Covered, decision)
@@ -256,41 +317,45 @@ func listEgressHost(ctx context.Context, tx *sql.Tx, team, host string, at int64
 	return err
 }
 
-// coverEgressRequests marks the pending requests among ids allowed by
-// decision, which listed no host of theirs.
-func coverEgressRequests(ctx context.Context, tx *sql.Tx, ids []string, decision store.EgressDecision) error {
-	for _, id := range ids {
-		if _, err := tx.ExecContext(ctx, `UPDATE egress_requests SET state='allowed', decided_at=?, decided_by=?, allowed_for=?
-			WHERE id=? AND state='pending'`, decision.At, decision.By, decision.For, id); err != nil {
+// coverEgressRequests marks the pending hosts among refs allowed by
+// decision, which put none of them on a list.
+func coverEgressRequests(ctx context.Context, tx *sql.Tx, refs []store.EgressHostRef, decision store.EgressDecision) error {
+	for _, ref := range refs {
+		if _, err := tx.ExecContext(ctx, `UPDATE egress_request_hosts SET state='allowed', decided_at=?, decided_by=?, allowed_for=?
+			WHERE request_id=? AND host=? AND state='pending'`, decision.At, decision.By, decision.For, ref.RequestID, ref.Host); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (table egressRequests) Cover(ctx context.Context, ids []string, decision store.EgressDecision) error {
+func (table egressRequests) Cover(ctx context.Context, refs []store.EgressHostRef, decision store.EgressDecision) error {
 	tx, err := table.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if err := coverEgressRequests(ctx, tx, ids, decision); err != nil {
+	if err := coverEgressRequests(ctx, tx, refs, decision); err != nil {
 		return err
 	}
 	return tx.Commit()
 }
 
 func (table egressRequests) Reject(ctx context.Context, id string, decision store.EgressDecision) error {
-	return table.change(ctx, id, []string{store.EgressRequestPending}, func(tx *sql.Tx, _ *store.EgressRequest) error {
-		_, err := tx.ExecContext(ctx, `UPDATE egress_requests SET state='rejected', decided_at=?, decided_by=?, note=? WHERE id=?`,
-			decision.At, decision.By, decision.Note, id)
+	return table.change(ctx, id, decision, []string{store.EgressRequestPending}, func(tx *sql.Tx, _, host string) error {
+		_, err := tx.ExecContext(ctx, `UPDATE egress_request_hosts SET state='rejected', decided_at=?, decided_by=?, note=? WHERE request_id=? AND host=?`,
+			decision.At, decision.By, decision.Note, id, host)
 		return err
 	})
 }
 
 func (table egressRequests) Reopen(ctx context.Context, id string) error {
-	return table.change(ctx, id, []string{store.EgressRequestRejected}, func(tx *sql.Tx, _ *store.EgressRequest) error {
-		_, err := tx.ExecContext(ctx, `UPDATE egress_requests SET state='pending', decided_at=0, decided_by='', note='' WHERE id=?`, id)
+	request, err := table.Get(ctx, id)
+	if err != nil {
+		return err
+	}
+	return table.change(ctx, id, store.EgressDecision{Version: request.Version}, []string{store.EgressRequestRejected}, func(tx *sql.Tx, _, host string) error {
+		_, err := tx.ExecContext(ctx, `UPDATE egress_request_hosts SET state='pending', decided_at=0, decided_by='', note='' WHERE request_id=? AND host=?`, id, host)
 		if err != nil && strings.Contains(err.Error(), "UNIQUE") {
 			return store.ErrDuplicate
 		}
@@ -298,15 +363,16 @@ func (table egressRequests) Reopen(ctx context.Context, id string) error {
 	})
 }
 
-// egressOutcomeAt is when one loop's part in a request came to what it is:
-// when the loop left it, or when it was decided.
-const egressOutcomeAt = `CASE WHEN withdrawn_at>0 THEN withdrawn_at ELSE (SELECT decided_at FROM egress_requests WHERE id=request_id) END`
+// egressOutcomeAt is when one loop's ask for a host came to what it is:
+// when the loop left it, or when the host was decided.
+const egressOutcomeAt = `CASE WHEN withdrawn_at>0 THEN withdrawn_at ELSE (SELECT decided_at FROM egress_request_hosts AS asked
+	WHERE asked.request_id=egress_request_loops.request_id AND asked.host=egress_request_loops.host) END`
 
 func (table egressRequests) Untold(ctx context.Context, loopID string) ([]store.EgressOutcome, error) {
-	rows, err := table.db.QueryContext(ctx, `SELECT id, host, state, decided_by, note, withdrawn_at, `+egressOutcomeAt+` AS outcome_at
-		FROM egress_request_loops JOIN egress_requests ON id=request_id
+	rows, err := table.db.QueryContext(ctx, `SELECT request_id, host, state, decided_by, note, withdrawn_at, `+egressOutcomeAt+` AS outcome_at
+		FROM egress_request_loops JOIN egress_request_hosts USING (request_id, host)
 		WHERE loop_id=? AND told_at=0 AND (withdrawn_at>0 OR state IN ('allowed', 'rejected'))
-		ORDER BY outcome_at, asked_at`, loopID)
+		ORDER BY outcome_at, asked_at, egress_request_loops.rowid`, loopID)
 	if err != nil {
 		return nil, err
 	}
@@ -329,7 +395,7 @@ func (table egressRequests) Untold(ctx context.Context, loopID string) ([]store.
 func (table egressRequests) MarkTold(ctx context.Context, loopID string, outcomes []store.EgressOutcome, at int64) error {
 	for _, outcome := range outcomes {
 		if _, err := table.db.ExecContext(ctx, `UPDATE egress_request_loops SET told_at=?
-			WHERE request_id=? AND loop_id=? AND `+egressOutcomeAt+`=?`, at, outcome.RequestID, loopID, outcome.At); err != nil {
+			WHERE request_id=? AND host=? AND loop_id=? AND `+egressOutcomeAt+`=?`, at, outcome.RequestID, outcome.Host, loopID, outcome.At); err != nil {
 			return err
 		}
 	}
@@ -341,7 +407,7 @@ func (table egressRequests) MarkTold(ctx context.Context, loopID string, outcome
 const egressListWhere = `listed=1 AND ((?1='' AND allowed_for='hub') OR (?1<>'' AND allowed_for='team' AND team=?1))`
 
 func (table egressRequests) Sources(ctx context.Context, team string) (map[string]string, error) {
-	rows, err := table.db.QueryContext(ctx, `SELECT host, id FROM egress_requests WHERE `+egressListWhere+` ORDER BY decided_at`, team)
+	rows, err := table.db.QueryContext(ctx, `SELECT host, request_id FROM egress_request_hosts WHERE `+egressListWhere+` ORDER BY decided_at`, team)
 	if err != nil {
 		return nil, err
 	}
@@ -359,7 +425,7 @@ func (table egressRequests) Sources(ctx context.Context, team string) (map[strin
 
 func (table egressRequests) Unlist(ctx context.Context, team string, hosts []string) error {
 	for _, host := range hosts {
-		if _, err := table.db.ExecContext(ctx, `UPDATE egress_requests SET listed=0 WHERE `+egressListWhere+` AND host=?2`, team, host); err != nil {
+		if _, err := table.db.ExecContext(ctx, `UPDATE egress_request_hosts SET listed=0 WHERE `+egressListWhere+` AND host=?2`, team, host); err != nil {
 			return err
 		}
 	}
@@ -367,15 +433,17 @@ func (table egressRequests) Unlist(ctx context.Context, team string, hosts []str
 }
 
 // withdrawEgressAsks takes back what the loops loopWhere picks still ask
-// for, as they leave their team or the hub, and withdraws each pending
-// request no loop asks for any more. A rejection stops answering for them.
+// for, as they leave their team or the hub, and withdraws each pending host
+// no loop asks for any more. A rejection stops answering for them.
 func withdrawEgressAsks(ctx context.Context, tx *sql.Tx, at int64, loopWhere string, args ...any) error {
 	if _, err := tx.ExecContext(ctx, `UPDATE egress_request_loops SET withdrawn_at=?
-		WHERE withdrawn_at=0 AND request_id IN (SELECT id FROM egress_requests WHERE state IN ('pending', 'rejected'))
+		WHERE withdrawn_at=0 AND EXISTS (SELECT 1 FROM egress_request_hosts AS asked WHERE asked.request_id=egress_request_loops.request_id
+			AND asked.host=egress_request_loops.host AND state IN ('pending', 'rejected'))
 		AND loop_id IN (SELECT id FROM loops WHERE `+loopWhere+`)`, append([]any{at}, args...)...); err != nil {
 		return err
 	}
-	_, err := tx.ExecContext(ctx, `UPDATE egress_requests SET state='withdrawn', decided_at=? WHERE state='pending' AND NOT EXISTS (
-		SELECT 1 FROM egress_request_loops WHERE request_id=egress_requests.id AND withdrawn_at=0)`, at)
+	_, err := tx.ExecContext(ctx, `UPDATE egress_request_hosts SET state='withdrawn', decided_at=? WHERE state='pending' AND NOT EXISTS (
+		SELECT 1 FROM egress_request_loops AS asking WHERE asking.request_id=egress_request_hosts.request_id
+			AND asking.host=egress_request_hosts.host AND withdrawn_at=0)`, at)
 	return err
 }
