@@ -361,7 +361,7 @@ try {
   // decision the hub refuses stays on the page with the reason.
   step = 'Egress request'
   const { requests } = await (await page.request.get(base + '/api/egress-requests')).json()
-  const asked = requests.find((request) => request.host === 'mirror.example.dev')
+  const asked = requests.find((request) => request.hosts[0].host === 'mirror.example.dev')
   if (!asked) throw new Error(`${step}: the fixture's request is not pending`)
   const signedOut = await browser.newContext({ viewport: { width: 390, height: 780 } })
   const linked = await signedOut.newPage()
@@ -404,7 +404,7 @@ try {
     await page.getByRole('button', { name: 'Manage', exact: true }).click()
   }
   await openEgress()
-  await see(page.getByText('1 request waiting'), 'the count on the summary line')
+  await see(page.getByText('2 requests waiting'), 'the count on the summary line')
   const allowedRow = egress.locator('.egress-row', { hasText: 'mirror.example.dev' })
   await see(allowedRow.getByRole('link', { name: 'from a request' }), "the allowed host's request")
   await egress.getByRole('link', { name: 'metrics.example.com:9090' }).click()
@@ -430,6 +430,55 @@ try {
   await waiting.waitFor({ state: 'detached', timeout: 5000 }).catch(() => {
     throw new Error(`${step}: the request was still listed 5s after its host was added`)
   })
+
+  // A request of several hosts (#2075) is decided as a whole: one of them is
+  // added by hand, so the decision covers the other two. A decision on a
+  // request that changed decides nothing, and the page says so.
+  step = 'Egress request of several hosts'
+  await egress.getByRole('button', { name: 'Add hosts' }).click()
+  await addHost.getByLabel('Hosts').fill('files.example.dev')
+  await addHost.getByRole('button', { name: 'Add', exact: true }).click()
+  await gone(addHost, 'Add hosts, once files.example.dev is added,')
+  await egress.getByRole('link', { name: 'packages.example.dev git.example.dev:8443' }).click()
+  const byHand = page.locator('.egress-hosts-asked li', { hasText: 'files.example.dev' })
+  await see(
+    byHand.getByText('Allowed for every docker loop by admin', { exact: false }),
+    'the host added by hand',
+  )
+  // The page's own read brings in another version with a host swapped: it stays
+  // out of sight, and Allow names the version on the page. The hub is made to
+  // say that changed, and the page then shows the other version. The hub never
+  // had that one, so it refuses the next Allow by itself.
+  const several = page.url().split('/').pop()
+  const original = await (await page.request.get(`${base}/api/egress-requests/${several}`)).json()
+  const hostsNow = original.hosts.map((entry) =>
+    entry.host === 'packages.example.dev' ? { ...entry, host: 'swapped.example.dev' } : entry,
+  )
+  const readOther = (route) =>
+    route.fulfill({ json: { ...original, version: original.version + 1, hosts: hostsNow } })
+  await page.route(`**/api/egress-requests/${several}`, readOther)
+  const allow = page.getByRole('button', { name: 'Allow 2 hosts for every docker loop' })
+  const swapped = page.locator('.egress-hosts-asked').getByText('swapped.example.dev', { exact: true })
+  await page.waitForResponse((res) => res.url().endsWith(`/api/egress-requests/${several}`))
+  await page.waitForTimeout(300)
+  if (await swapped.count()) throw new Error(`${step}: a version nobody read came in under a live Allow`)
+  let named
+  const changed = (route) => {
+    named = route.request().postDataJSON().version
+    return route.fulfill({ status: 409, json: { error: 'changed', code: 'egress_request_changed' } })
+  }
+  await page.route('**/api/egress-requests/*/allow', changed)
+  await allow.click()
+  await see(page.getByText('This request changed while you had it open', { exact: false }), 'the change')
+  await see(swapped, 'the request as it is now')
+  if (named !== original.version) throw new Error(`${step}: Allow named version ${named}, not the one shown`)
+  await page.unroute('**/api/egress-requests/*/allow', changed)
+  await page.unroute(`**/api/egress-requests/${several}`, readOther)
+  await allow.click()
+  await gone(swapped, 'the version the hub does not have')
+  await allow.click()
+  for (const host of ['packages.example.dev', 'git.example.dev:8443'])
+    await see(egress.locator('.egress-row.added').getByText(host, { exact: true }), `${host}, just allowed,`)
 
   // Many hosts go at once (#2060): Select all takes those the filter shows,
   // one unticked stays, and one confirmation naming them sends one request.

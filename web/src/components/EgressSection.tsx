@@ -132,7 +132,7 @@ function statusLine(view: EgressView): { text: string; tone: 'ok' | 'bad' | 'tod
 // box of its own a few rows high, so the dialog keeps its filter and its + in
 // view however long the list grows (#971). The + beside Your hosts opens a
 // dialog of its own on top, and the hosts it adds show here, scrolled to and
-// marked, as does the host of a request just allowed.
+// marked, as do the hosts of a request just allowed.
 export function EgressDialog({
   onClose,
   opensOn = '',
@@ -154,7 +154,7 @@ export function EgressDialog({
   const [filter, setFilter] = useState('')
   const [adding, setAdding] = useState(false)
   const [builtInOpen, setBuiltInOpen] = useState(false)
-  const [added, setAdded] = useState<string[]>(allowed ? [allowed.host] : [])
+  const [added, setAdded] = useState<string[]>(allowed?.hosts ?? [])
   const [ticked, setTicked] = useState<string[]>([])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState('')

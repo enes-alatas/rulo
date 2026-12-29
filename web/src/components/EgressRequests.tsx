@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { api, type EgressRequest } from '../api'
+import { asks, lastDecided, toDecide } from '../egressRequests'
 import { DisclosureIcon } from './Icons'
 import { messageTime } from './MessageKnot'
 import { useMay } from './Session'
@@ -66,9 +67,13 @@ function Rows({ requests }: { requests: EgressRequest[] }) {
     <div className="egress-extra egress-list">
       {requests.map((request) => (
         <Link key={request.id} className="egress-row egress-request" to={`/egress-requests/${request.id}`}>
-          <code>{request.host}</code>
+          <span className="egress-request-hosts">
+            {named(request).map(({ host }) => (
+              <code key={host}>{host}</code>
+            ))}
+          </span>
           <span className="egress-request-by">
-            {askers(request)}, {messageTime(request.decided_at ?? request.created_at)}
+            {askers(request)}, {messageTime(lastDecided(request)[0]?.decided_at ?? request.created_at)}
           </span>
           <span className="btn sm">{request.state === 'pending' ? 'Review' : 'Open'}</span>
         </Link>
@@ -77,9 +82,17 @@ function Rows({ requests }: { requests: EgressRequest[] }) {
   )
 }
 
-// Which loops ask, and their team; every loop that asked, once none does.
+// The hosts a row names: those a decision would cover, or every one once
+// there is none to take.
+function named(request: EgressRequest) {
+  const hosts = toDecide(request)
+  return hosts.length > 0 ? hosts : request.hosts
+}
+
+// Which loops ask for the hosts the row names, and their team; every loop that asked, once none does.
 export function askers(request: EgressRequest): string {
-  const asking = request.loops.filter((ask) => !ask.withdrawn_at)
-  const names = (asking.length > 0 ? asking : request.loops).map((ask) => ask.loop).join(', ')
+  const waiting = asks({ ...request, hosts: named(request) })
+  const asking = waiting.filter((ask) => !ask.withdrawn)
+  const names = [...new Set((asking.length > 0 ? asking : waiting).map((ask) => ask.loop))].join(', ')
   return request.team ? `${names} (team ${request.team})` : names
 }
