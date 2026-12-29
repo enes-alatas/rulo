@@ -23,9 +23,12 @@ every docker loop within seconds, with nothing restarted.
 A team can also hold hosts of its own, which only that team's loops reach,
 on top of the hub's. Pick the team at the top of the same dialog to see and
 edit them.
-A loop that is refused a host can ask for it: its `request_egress_host` tool
-keeps the host and the loop's reason as a request, and the loop tells its owner.
-The host stays closed until an admin allows it, and the decision wakes the loop.
+A loop that is refused a host can ask for it with its `request_egress_host`
+tool, which takes up to 10 hosts, each with its own port if it needs one, and
+one reason for them all. They become one request, which an admin allows or
+rejects as a whole, and the loop tells its owner. If a teammate already waits
+for one of the hosts, the loop joins that request for it. The hosts stay closed
+until an admin allows them, and the decision wakes the loop.
 An http MCP server you attach to a loop is reached through the hub, which adds
 its credential, so the loop calls the server without ever holding its secret.
 It cannot reach your control room API, your files, or the rest of your network.
