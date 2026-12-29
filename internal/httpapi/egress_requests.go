@@ -460,10 +460,6 @@ type egressRequestView struct {
 	State     string                  `json:"state"`
 	CreatedAt int64                   `json:"created_at"`
 	Hosts     []egressRequestHostView `json:"hosts"`
-	// The first host's fields again, beside the request's own, for the
-	// control room's page until it reads Hosts (#2075). That page names no
-	// version, so it can't decide a request of several.
-	egressRequestHostView
 }
 
 // egressRequestHostView is one host of a request.
@@ -498,9 +494,6 @@ func viewEgressRequest(request *store.EgressRequest) egressRequestView {
 		CreatedAt: request.CreatedAt, Hosts: make([]egressRequestHostView, 0, len(request.Hosts))}
 	for _, host := range request.Hosts {
 		view.Hosts = append(view.Hosts, viewEgressRequestHost(host))
-	}
-	if len(view.Hosts) > 0 {
-		view.egressRequestHostView = view.Hosts[0]
 	}
 	return view
 }

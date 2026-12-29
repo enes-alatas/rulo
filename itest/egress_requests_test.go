@@ -26,24 +26,13 @@ type egressRequestLoop struct {
 	WithdrawnAt int64  `json:"withdrawn_at"`
 }
 
-// egressRequest is a request as an admin reads it. The fields of its first
-// host stand beside its own, for the control room's page of one host.
+// egressRequest is a request as an admin reads it.
 type egressRequest struct {
 	ID      string              `json:"id"`
 	Version int                 `json:"version"`
 	Team    string              `json:"team"`
 	State   string              `json:"state"`
 	Hosts   []egressRequestHost `json:"hosts"`
-
-	Host       string              `json:"host"`
-	Name       string              `json:"name"`
-	Ports      []string            `json:"ports"`
-	Punycode   bool                `json:"punycode"`
-	DecidedAt  int64               `json:"decided_at"`
-	DecidedBy  string              `json:"decided_by"`
-	AllowedFor string              `json:"allowed_for"`
-	Note       string              `json:"note"`
-	Loops      []egressRequestLoop `json:"loops"`
 }
 
 type egressRequestHost struct {
@@ -218,8 +207,7 @@ func TestALoopsEgressAskIsKeptAndATeammateJoinsIt(t *testing.T) {
 
 	loops := []egressRequestLoop{{Loop: "gardener", Reason: "to install the package"}, {Loop: "mason", Reason: "same build"}}
 	want := egressRequest{ID: made.Request, Version: 1, Team: "red", State: "pending",
-		Hosts: []egressRequestHost{{Host: "pkg.example.dev", Name: "pkg.example.dev", Ports: []string{"80", "443"}, State: "pending", Loops: loops}},
-		Host:  "pkg.example.dev", Name: "pkg.example.dev", Ports: []string{"80", "443"}, Loops: loops}
+		Hosts: []egressRequestHost{{Host: "pkg.example.dev", Name: "pkg.example.dev", Ports: []string{"80", "443"}, State: "pending", Loops: loops}}}
 	if got := hub.egressRequest(made.Request); !reflect.DeepEqual(got, want) {
 		t.Errorf("the request = %+v, want %+v", got, want)
 	}
@@ -313,7 +301,7 @@ func TestALoopHasAtMostFivePendingEgressRequests(t *testing.T) {
 	}
 	hub.askEgress("mason", "sixth.example.dev", "mine", "created")
 	hub.askEgress("gardener", "sixth.example.dev", "even a teammate's", "too_many_pending")
-	if pending := hub.egressRequests("pending"); len(pending) != 6 || len(pending[0].Loops) != 1 {
+	if pending := hub.egressRequests("pending"); len(pending) != 6 || len(pending[0].Hosts[0].Loops) != 1 {
 		t.Fatalf("pending after the refused ask = %+v, want five of gardener's and mason's alone", pending)
 	}
 	hub.askEgress("gardener", "h1.example.dev", "again", "joined")
@@ -338,8 +326,8 @@ func TestAnAdminAllowsAnEgressRequestOnce(t *testing.T) {
 	if resp.StatusCode != http.StatusOK || json.Unmarshal(out, &allowed) != nil {
 		t.Fatalf("the allow = %d %s", resp.StatusCode, out)
 	}
-	if allowed.State != "allowed" || allowed.AllowedFor != "team" || allowed.DecidedBy != "ada" || allowed.DecidedAt == 0 ||
-		!reflect.DeepEqual(allowed.Ports, []string{"5432"}) {
+	if allowed.State != "allowed" || allowed.Hosts[0].AllowedFor != "team" || allowed.Hosts[0].DecidedBy != "ada" || allowed.Hosts[0].DecidedAt == 0 ||
+		!reflect.DeepEqual(allowed.Hosts[0].Ports, []string{"5432"}) {
 		t.Errorf("the allowed request = %+v, want ada's, for the team, on port 5432", allowed)
 	}
 	lists := hub.egressLists()
@@ -361,7 +349,7 @@ func TestAnAdminAllowsAnEgressRequestOnce(t *testing.T) {
 	hub.wantRefusal("POST", "/api/egress-requests/"+alone+"/allow", map[string]string{"for": "team"}, 409, "egress_request_no_team")
 	hub.wantRefusal("POST", "/api/egress-requests/"+alone+"/allow", map[string]string{}, 400, "egress_request_invalid")
 	hub.mustJSON("POST", "/api/egress-requests/"+alone+"/allow", map[string]string{"for": "hub"}, nil)
-	if got := hub.egressRequest(theirs); got.State != "allowed" || got.AllowedFor != "hub" {
+	if got := hub.egressRequest(theirs); got.State != "allowed" || got.Hosts[0].AllowedFor != "hub" {
 		t.Errorf("a request the hub's list now answers = %+v, want it allowed for the hub", got)
 	}
 	if got := hub.egressRequest(unrelated); got.State != "pending" {
@@ -374,7 +362,7 @@ func TestAnAdminAllowsAnEgressRequestOnce(t *testing.T) {
 	// a host an admin adds by hand answers what waits for it, and one taken
 	// off and added again came from no request
 	hub.mustJSON("POST", "/api/settings/egress/hosts", map[string]string{"host": "pkg.example.dev:8443", "team": "blue"}, nil)
-	if got := hub.egressRequest(unrelated); got.State != "allowed" || got.AllowedFor != "team" {
+	if got := hub.egressRequest(unrelated); got.State != "allowed" || got.Hosts[0].AllowedFor != "team" {
 		t.Errorf("a request a hand-added host answers = %+v, want it allowed for the team", got)
 	}
 	hub.mustJSON("DELETE", "/api/settings/egress/hosts/pkg.example.dev", nil, nil)
@@ -415,7 +403,7 @@ func TestARejectedEgressRequestStaysRejected(t *testing.T) {
 	hub.wantRefusal("POST", "/api/egress-requests/"+id+"/reopen", nil, 409, "egress_request_pending")
 	hub.mustJSON("POST", "/api/egress-requests/"+theirs+"/reject", map[string]string{}, nil)
 	hub.mustJSON("POST", "/api/egress-requests/"+id+"/reopen", nil, nil)
-	if got := hub.egressRequest(id); got.State != "pending" || got.DecidedAt != 0 || got.Note != "" {
+	if got := hub.egressRequest(id); got.State != "pending" || got.Hosts[0].DecidedAt != 0 || got.Hosts[0].Note != "" {
 		t.Errorf("the reopened request = %+v, want it pending with nothing decided", got)
 	}
 	hub.wantDecided(id, "reopen", nil, "pending")
@@ -483,15 +471,15 @@ func TestALoopThatLeavesWithdrawsItsEgressRequests(t *testing.T) {
 	hub.mustJSON("PATCH", "/api/loops/gardener", map[string]any{"team": "blue"}, nil)
 	hub.mustJSON("DELETE", "/api/loops/smith", nil, nil)
 	for _, id := range []string{moved, deleted} {
-		if got := hub.egressRequest(id); got.State != "withdrawn" || got.DecidedAt == 0 || got.Loops[0].WithdrawnAt == 0 {
+		if got := hub.egressRequest(id); got.State != "withdrawn" || got.Hosts[0].DecidedAt == 0 || got.Hosts[0].Loops[0].WithdrawnAt == 0 {
 			t.Errorf("a request whose only loop left = %+v, want it withdrawn", got)
 		}
 		hub.wantDecided(id, "allow", map[string]string{"for": "hub"}, "withdrawn")
 	}
-	if got := hub.egressRequest(deleted); got.Loops[0].Loop != "smith" {
-		t.Errorf("a deleted loop's request names %q, want smith", got.Loops[0].Loop)
+	if got := hub.egressRequest(deleted); got.Hosts[0].Loops[0].Loop != "smith" {
+		t.Errorf("a deleted loop's request names %q, want smith", got.Hosts[0].Loops[0].Loop)
 	}
-	if got := hub.egressRequest(shared); got.State != "pending" || got.Loops[0].WithdrawnAt == 0 || got.Loops[1].WithdrawnAt != 0 {
+	if got := hub.egressRequest(shared); got.State != "pending" || got.Hosts[0].Loops[0].WithdrawnAt == 0 || got.Hosts[0].Loops[1].WithdrawnAt != 0 {
 		t.Errorf("a request mason still asks for = %+v, want it pending with gardener's part withdrawn", got)
 	}
 	hub.wantRefusal("POST", "/api/egress-requests/"+rejected+"/reopen", nil, 409, "egress_request_no_loop")

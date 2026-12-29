@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -119,7 +120,7 @@ func TestAnAskPastTheLoopsLimitWritesNothing(t *testing.T) {
 	if want := (map[string]string{"b1.example.dev": "joined", "shared.example.dev": "too_many_pending", "new.example.dev": "too_many_pending"}); !reflect.DeepEqual(outcomes, want) {
 		t.Errorf("an ask for a fifth and a sixth request answered %v, want %v", outcomes, want)
 	}
-	if got := hub.egressRequest(theirs); len(got.Loops) != 1 || len(hub.egressRequests("pending")) != 5 {
+	if got := hub.egressRequest(theirs); len(got.Hosts[0].Loops) != 1 || len(hub.egressRequests("pending")) != 5 {
 		t.Errorf("the refused ask wrote something: mason's request is %+v", got)
 	}
 	hub.askEgress("gardener", "shared.example.dev", "a fifth alone", "joined")
@@ -205,4 +206,55 @@ func TestAnAdminAllowsSeveralHostsForTheTeam(t *testing.T) {
 	if len(lists.Extra) != 0 || len(lists.Teams[1].Extra) != 0 {
 		t.Errorf("the hub's list holds %q and blue's %q, want neither touched", lists.Extra, lists.Teams[1].Extra)
 	}
+}
+
+// Every answer that carries a request has its hosts' fields inside hosts
+// alone: beside it they would be one host's, and read as the request's
+// (#2082).
+func TestAnEgressRequestHasItsHostsFieldsInHostsAlone(t *testing.T) {
+	t.Parallel()
+	hub := startEgressHub(t)
+	hub.dockerLoops("red", "gardener")
+	id := hub.askEgressHosts("gardener", "to build", "pkg.example.dev", "cdn.example.dev")[0].Request
+	path := "/api/egress-requests/" + id
+	wantShape := func(where string, request map[string]any) {
+		t.Helper()
+		var fields []string
+		for field := range request {
+			fields = append(fields, field)
+		}
+		slices.Sort(fields)
+		if want := []string{"created_at", "hosts", "id", "state", "team", "version"}; !reflect.DeepEqual(fields, want) {
+			t.Errorf("the request %s has the fields %q, want %q", where, fields, want)
+		}
+	}
+	refused := func(where, code string, body map[string]any) {
+		t.Helper()
+		resp, out := hub.do("POST", path+"/reject", body)
+		var refusal struct {
+			Code    string         `json:"code"`
+			Request map[string]any `json:"request"`
+		}
+		if err := json.Unmarshal(out, &refusal); err != nil || resp.StatusCode != http.StatusConflict || refusal.Code != code {
+			t.Fatalf("the decision %s = %d %s, want 409 %s", where, resp.StatusCode, out, code)
+		}
+		wantShape(where, refusal.Request)
+	}
+
+	var alone map[string]any
+	hub.mustJSON("GET", path, nil, &alone)
+	wantShape("read alone", alone)
+	var list struct {
+		Requests []map[string]any `json:"requests"`
+	}
+	hub.mustJSON("GET", "/api/egress-requests", nil, &list)
+	if len(list.Requests) != 1 {
+		t.Fatalf("the list holds %d requests, want one", len(list.Requests))
+	}
+	wantShape("in the list", list.Requests[0])
+	refused("beside a decision on another version", "egress_request_changed", map[string]any{"version": 2})
+	var decided map[string]any
+	hub.mustJSON("POST", path+"/reject", map[string]any{"version": 1}, &decided)
+	wantShape("a decision answers with", decided)
+	refused("beside a second decision", "egress_request_decided", map[string]any{"version": 1})
 }
