@@ -1037,24 +1037,34 @@ export interface FixedWake {
   zone: string
 }
 
-// A request docker loops made for a host past the egress wall (#2043),
-// mirrored from egressRequestView in internal/httpapi/egress_requests.go:
-// loops of one team that ask for the same host share it, each with its own
-// reason. `host` is the entry a list would hold, `name` and `ports` what
-// allowing it opens. `punycode` marks an international name in its ASCII
-// form, which can draw like another. `team` is '' for loops in none. The
-// decision's fields are absent until there is one; a withdrawn request has
-// no `decided_by`.
+// A request a docker loop made for hosts past the egress wall (#2043, #2072),
+// mirrored from egressRequestView in internal/httpapi/egress_requests.go. An
+// admin decides its hosts together, naming the `version` they read. It is
+// pending while any host is, then rejected if one is, then allowed if one is.
+// `team` is '' for loops in none.
 export type EgressList = 'team' | 'hub'
 export interface EgressRequest {
   id: string
+  version: number
+  team: string
+  state: 'pending' | 'allowed' | 'rejected' | 'withdrawn'
+  created_at: number
+  hosts: EgressRequestHost[]
+}
+
+// One host of a request. `host` is the entry a list would hold, `name` and
+// `ports` what allowing it opens. `punycode` marks an international name in
+// its ASCII form, which can draw like another. The decision's fields are
+// absent until there is one, which can come ahead of the other hosts', as
+// when an admin adds the host by hand; a withdrawn one has no `decided_by`.
+// `loops` is who asks: the loop that made the request, and teammates that
+// asked for the same host since, each with its own reason.
+export interface EgressRequestHost {
   host: string
   name: string
   ports: string[]
   punycode?: boolean
-  team: string
-  state: 'pending' | 'allowed' | 'rejected' | 'withdrawn'
-  created_at: number
+  state: EgressRequest['state']
   decided_at?: number
   decided_by?: string
   allowed_for?: EgressList
@@ -2323,15 +2333,15 @@ export const api = {
   // The requests in one state, newest first, for an admin.
   egressRequests: (state: EgressRequest['state']) =>
     req<{ requests: EgressRequest[] }>(`/api/egress-requests?state=${state}`).then((list) => list.requests),
-  allowEgressRequest: (id: string, list: EgressList) =>
+  allowEgressRequest: (id: string, list: EgressList, version: number) =>
     req<EgressRequest>(`/api/egress-requests/${encodeURIComponent(id)}/allow`, {
       method: 'POST',
-      body: JSON.stringify({ for: list }),
+      body: JSON.stringify({ for: list, version }),
     }),
-  rejectEgressRequest: (id: string, note: string) =>
+  rejectEgressRequest: (id: string, note: string, version: number) =>
     req<EgressRequest>(`/api/egress-requests/${encodeURIComponent(id)}/reject`, {
       method: 'POST',
-      body: JSON.stringify({ note }),
+      body: JSON.stringify({ note, version }),
     }),
   removeEgressHost: (host: string, team = '') =>
     req<EgressView>(

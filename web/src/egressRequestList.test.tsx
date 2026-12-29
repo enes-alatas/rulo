@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, parsePath } from 'react-router'
-import type { EgressRequest, EgressView } from './api'
+import type { EgressRequest, EgressRequestHost, EgressView } from './api'
 import { EgressDialog, EgressSection } from './components/EgressSection'
 import { decidedOn, EGRESS_DIALOG } from './egressRequests'
 import Settings from './pages/Settings'
@@ -10,17 +10,16 @@ import Settings from './pages/Settings'
 // The requests on Settings → Egress (#2047): counted on its summary line,
 // listed over the hosts in its dialog, for an admin alone.
 
-const request = (id: string, host: string, over: Partial<EgressRequest> = {}): EgressRequest => ({
-  id,
-  host,
-  name: host,
-  ports: ['80', '443'],
-  team: '',
-  state: 'pending',
-  created_at: 1,
-  loops: [{ loop: 'gardener', reason: 'the build needs it', asked_at: 1 }],
-  ...over,
-})
+const request = (
+  id: string,
+  host: string,
+  { team = '', ...over }: Partial<EgressRequestHost> & { team?: string } = {},
+): EgressRequest => {
+  const state = over.state ?? 'pending'
+  const loops = [{ loop: 'gardener', reason: 'the build needs it', asked_at: 1 }]
+  const asked = { host, name: host, ports: ['80', '443'], state, loops, ...over }
+  return { id, version: 1, team, state, created_at: 1, hosts: [asked] }
+}
 
 const pending = [
   request('er_1', 'mirror.example.dev', {
@@ -104,6 +103,19 @@ describe('the requests in the dialog', () => {
     expect(html).toContain('gardener, archivist (team docs)')
     expect(html).not.toContain('scout')
     expect(html.indexOf('files.example.net')).toBeLessThan(html.indexOf('Your hosts'))
+  })
+
+  it('names every host still waiting in a request of several', () => {
+    const several = request('er_5', 'one.example.net')
+    const [first] = several.hosts
+    several.hosts.push(
+      { ...first, host: 'two.example.net:8443' },
+      { ...first, host: 'by-hand.example.net', state: 'allowed' },
+    )
+    const html = show('dialog', { lists: { pending: [several], rejected } })
+    expect(html).toContain('<code>one.example.net</code><code>two.example.net:8443</code>')
+    expect(html).not.toContain('by-hand.example.net')
+    expect(html).toContain('>gardener, ')
   })
 
   it('folds the rejected ones under the pending ones', () => {

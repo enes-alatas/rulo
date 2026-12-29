@@ -625,6 +625,53 @@ textarea {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* several hosts in one request (#2075): each on a line with its ports, all of
+   them in view, as one Allow opens them all */
+.egress-hosts-asked {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--hairline);
+}
+.egress-hosts-asked li {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+.egress-host-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+}
+.egress-host-line code {
+  font-family: var(--mono);
+  font-size: var(--fs-body);
+  overflow-wrap: anywhere;
+}
+.egress-hosts-asked li.apart code {
+  color: var(--text-muted);
+}
+.egress-host-apart {
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+.egress-host-apart.allowed {
+  color: var(--ready);
+}
+.egress-covers {
+  margin: 0;
+  font-size: var(--fs-body);
+}
+.egress-changed {
+  padding: 8px 12px;
+  border: 1px solid var(--active);
+  border-radius: 8px;
+  font-size: var(--fs-body);
+}
 .egress-lists {
   display: flex;
   flex-wrap: wrap;
@@ -3319,6 +3366,12 @@ textarea {
 .egress-request {
   color: inherit;
   text-decoration: none;
+}
+.egress-request-hosts {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-right: auto;
 }
 .egress-request-by {
   font-size: var(--fs-small);
