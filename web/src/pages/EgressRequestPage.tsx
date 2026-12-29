@@ -324,11 +324,13 @@ function ListChoice({
 function Outcome({ request }: { request: EgressRequest }) {
   const host = lastDecided(request).at(0)
   if (!host) return null
+  // The hub doesn't say which: the loop took it back, was deleted or changed
+  // team (#2083).
   if (request.state === 'withdrawn')
     return (
       <div className="egress-outcome">
-        <b>Withdrawn{host.decided_at ? `, ${messageTime(host.decided_at)}` : ''}.</b> The loop was deleted or
-        changed team, so there is nothing to decide.
+        <b>Withdrawn{host.decided_at ? `, ${messageTime(host.decided_at)}` : ''}.</b> No loop asks for it any
+        more, so there is nothing to decide.
       </div>
     )
   return (

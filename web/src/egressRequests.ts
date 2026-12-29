@@ -22,9 +22,10 @@ export interface Ask {
   hosts: string[]
 }
 
-// Who asks in the request. A loop that was deleted or changed team no longer
-// asks, though its ask for a host allowed before it left says nothing of that:
-// so one that took back an ask, and has none on a host to decide, has left.
+// Who asks in the request. A loop that took it back, was deleted or changed
+// team no longer asks, though its ask for a host allowed before it left
+// says nothing of that: so one that took back an ask, and has none on a host to
+// decide, has left.
 export function asks(request: Pick<EgressRequest, 'state' | 'hosts'>): Ask[] {
   const found = new Map<string, Ask & { live: boolean }>()
   const open = toDecide(request)

@@ -1072,8 +1072,8 @@ export interface EgressRequestHost {
   loops: EgressRequestLoop[]
 }
 
-// One asking loop. withdrawn_at is when it left the team or the hub, and so
-// no longer asks.
+// One asking loop. withdrawn_at is when it left the team or the hub, or took
+// the whole request back, and so no longer asks.
 export interface EgressRequestLoop {
   loop: string
   reason: string
