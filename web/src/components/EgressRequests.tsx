@@ -18,6 +18,14 @@ export function useEgressRequests(state: 'pending' | 'rejected') {
   })
 }
 
+// How many requests wait for a decision: none for anyone but an admin, even
+// where a list read for one is still cached.
+export function useWaitingRequests(): number {
+  const manage = useMay()('manage')
+  const { data } = useEgressRequests('pending')
+  return manage ? (data?.length ?? 0) : 0
+}
+
 // What loops asked for, over the hosts in the Egress dialog (#2047), on
 // whichever list they would go: the requests waiting for a decision, then
 // the rejected ones, folded away, since one can still be allowed. A row opens

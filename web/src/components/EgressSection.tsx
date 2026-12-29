@@ -17,7 +17,7 @@ import {
 } from '../egress'
 import { EGRESS_PARAM, type Decided } from '../egressRequests'
 import { Copyable } from './Copyable'
-import { EgressRequests, useEgressRequests } from './EgressRequests'
+import { EgressRequests, useWaitingRequests } from './EgressRequests'
 import { Marked } from './Marked'
 import { DisclosureIcon, PlusIcon } from './Icons'
 import { StepDialog } from './StepDialog'
@@ -94,7 +94,7 @@ function useEgress() {
 function EgressSummary({ view, onOpen }: { view: EgressView; onOpen: () => void }) {
   const builtIn = countHosts(view.built_in)
   const status = statusLine(view)
-  const waiting = useEgressRequests('pending').data?.length ?? 0
+  const waiting = useWaitingRequests()
   return (
     <div className="egress-summary">
       <div className={`cloud-step ${status.tone}`}>

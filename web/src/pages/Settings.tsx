@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from 'react'
+import { Link } from 'react-router'
 import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   api,
@@ -14,6 +15,7 @@ import { formatAgo } from '../format'
 import { buildFacts, useVersion } from '../version'
 import { useMay, useSignOut } from '../components/Session'
 import { SignOutIcon } from '../components/Icons'
+import { useWaitingRequests } from '../components/EgressRequests'
 import { EgressSection } from '../components/EgressSection'
 import { CloudSection } from '../components/CloudSection'
 import { ClaudeLoginSection } from '../components/ClaudeLogin'
@@ -23,6 +25,7 @@ import { LinksSection } from '../components/LinksSection'
 import { CapBanners, useCloudOnly, useMinuteClock } from '../components/PlanUsage'
 import { ManagementTokensSection } from '../components/ManagementTokens'
 import { ManageAddressSection } from '../components/ManageAddress'
+import { EGRESS_DIALOG, requestsWaiting } from '../egressRequests'
 import { capFields, capGate, capReach, capValue, type CapDraft } from '../planCap'
 import {
   ERROR_TURN_STOPS,
@@ -47,6 +50,7 @@ export default function Settings() {
   return (
     <div className="page measure">
       <h1>Settings</h1>
+      <WaitingNotice />
       <AccountSection />
       {/* An owner's Users section carries the rest of Access under its
           list; an admin, who manages no users, gets that part alone. */}
@@ -71,6 +75,20 @@ export default function Settings() {
       )}
       {!may('manage') && <ManageAddressSection />}
       <Build />
+    </div>
+  )
+}
+
+// What the mark on the Settings icon stands for (#2071), and the way to it.
+function WaitingNotice() {
+  const waiting = useWaitingRequests()
+  if (waiting === 0) return null
+  return (
+    <div className="waiting-notice">
+      <span>{requestsWaiting(waiting)}</span>
+      <Link className="btn sm" to={EGRESS_DIALOG}>
+        Review
+      </Link>
     </div>
   )
 }
