@@ -96,9 +96,10 @@ describe('a decided request', () => {
     expect(buttons(html)).toEqual(['Allow after all…'])
   })
 
-  it('says a withdrawn one has nothing to decide', () => {
+  it('says a withdrawn one has nothing to decide, and gives no reason the hub did not', () => {
     const html = show(one({ state: 'withdrawn', decided_at: 3 }))
-    expect(html).toContain('there is nothing to decide')
+    expect(html).toContain('No loop asks for it any more, so there is nothing to decide.')
+    expect(html).not.toMatch(/deleted|changed team/)
     expect(buttons(html)).toEqual([])
   })
 })
