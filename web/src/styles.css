@@ -396,6 +396,7 @@ textarea {
   gap: 26px;
 }
 .nav-item {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -415,6 +416,22 @@ textarea {
 }
 .nav-item[aria-current='page'] svg {
   filter: drop-shadow(0 0 8px color-mix(in srgb, var(--text) 30%, transparent));
+}
+/* something waits behind the destination: a dot on its icon's corner, cut out
+   of the icon by a ring of the bar's own colour */
+.nav-icon {
+  position: relative;
+  display: flex;
+}
+.nav-mark {
+  position: absolute;
+  top: -1px;
+  right: -2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--active);
+  box-shadow: 0 0 0 2px var(--canvas);
 }
 /* keyboard focus is its own signal, never folded into selection */
 .nav-item:focus-visible {
@@ -1078,6 +1095,23 @@ textarea {
   border-radius: 7px;
   padding: 7px 11px;
   margin-bottom: 12px;
+}
+/* what waits for the admin, at the top of Settings */
+.waiting-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  font-size: var(--fs-body);
+  color: var(--active);
+  background: var(--active-wash);
+  border: 1px solid var(--active-line);
+  border-radius: 7px;
+  padding: 8px 12px;
+  margin-bottom: 16px;
+}
+.waiting-notice .btn {
+  flex: none;
 }
 /* a workstation the operator switched off — deliberate, so not an alarm */
 .ws-off-note {

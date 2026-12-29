@@ -113,6 +113,11 @@ export async function decideOrRead(
   }
 }
 
+// How many requests wait, said away from the Egress section.
+export function requestsWaiting(count: number): string {
+  return `${count} egress request${count === 1 ? '' : 's'} waiting`
+}
+
 // The address of the Egress dialog, open over Settings (#2070).
 export const EGRESS_PARAM = 'egress'
 export const EGRESS_DIALOG = `/settings?${EGRESS_PARAM}`

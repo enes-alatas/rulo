@@ -4,6 +4,8 @@ import { api } from './api'
 import { useGlobalStream } from './stream'
 import { RuloGlyph } from './components/Rulo'
 import { useMay } from './components/Session'
+import { useWaitingRequests } from './components/EgressRequests'
+import { requestsWaiting } from './egressRequests'
 import { loopsNeedingClaudeToken, missingTokenNotice } from './claudeToken'
 import {
   ActivityIcon,
@@ -27,14 +29,20 @@ const DESTINATIONS = [
 ]
 
 function Destinations({ variant }: { variant: 'top' | 'bottom' }) {
+  // Where an admin decides on them, so its icon says that some wait (#2071).
+  const waiting = useWaitingRequests()
   return (
     <nav className={`nav nav-${variant}`} aria-label="Primary">
       {DESTINATIONS.map(({ to, label, Icon, end }) => (
         <NavLink key={to} to={to} end={end} className="nav-item">
-          <Icon />
+          <span className="nav-icon">
+            <Icon />
+            {to === '/settings' && waiting > 0 && <span className="nav-mark" aria-hidden />}
+          </span>
           {/* The bottom bar is icons only: seven labels do not fit a phone's
               width (#506). The label stays as the link's accessible name. */}
           <span className={variant === 'bottom' ? 'sr-only' : undefined}>{label}</span>
+          {to === '/settings' && waiting > 0 && <span className="sr-only">, {requestsWaiting(waiting)}</span>}
         </NavLink>
       ))}
     </nav>
