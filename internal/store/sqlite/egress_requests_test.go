@@ -347,9 +347,71 @@ func TestTheUpgradeKeepsEachEgressRequest(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("after the upgrade = %s, want %s", dump(t, got), dump(t, want))
 	}
+	var makers string
+	if err := db.db.QueryRow(`SELECT group_concat(id || ' ' || made_by) FROM egress_requests`).Scan(&makers); err != nil ||
+		makers != "egress_a l1,egress_b l1,egress_c gone" {
+		t.Errorf("the requests were made by %q, %v; want the first loop to ask in each", makers, err)
+	}
 	if sources, err := db.EgressRequests().Sources(ctx, "red"); err != nil || sources["pkg.example.dev"] != "egress_a" {
 		t.Errorf("red's list came from %v, %v; want pkg.example.dev from egress_a", sources, err)
 	}
+}
+
+// A loop is not told later of what it took back itself, whether that was the
+// whole request or a host of it. A teammate that changed team before is
+// still told that its ask was withdrawn (#2073).
+func TestALoopIsNotToldOfWhatItTookBack(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "test.db")
+	db, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	for _, stmt := range []string{
+		`INSERT INTO teams (name, created_at) VALUES ('red', 1), ('blue', 1)`,
+		`INSERT INTO loops (id, name, team, created_at, updated_at) VALUES ('l1', 'gardener', 'red', 1, 1), ('l2', 'mason', 'red', 1, 1)`,
+	} {
+		if _, err := db.db.Exec(stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ctx := context.Background()
+	requests := db.EgressRequests()
+	id := askEgress(t, db, "l1", "pkg.example.dev", "cdn.example.dev")
+	askEgress(t, db, "l2", "pkg.example.dev")
+	tx, err := db.db.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := withdrawEgressAsks(ctx, tx, 3, `id='l2'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+
+	change := func(at int64, state string, hosts ...string) {
+		t.Helper()
+		ask := store.EgressAsk{LoopID: "l1", Reason: "to build", At: at}
+		for _, host := range hosts {
+			ask.Hosts = append(ask.Hosts, store.EgressAskHost{Host: host, Overlapping: []string{host}})
+		}
+		if _, err := requests.Change(ctx, id, ask); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := requests.Get(ctx, id); err != nil || got.State != state {
+			t.Errorf("after the change to %q the request is %s, %v; want it %s", hosts, dump(t, got), err, state)
+		}
+		if untold, err := requests.Untold(ctx, "l1"); err != nil || len(untold) != 0 {
+			t.Errorf("after the change to %q gardener would be told %+v, %v; want nothing", hosts, untold, err)
+		}
+		if untold, err := requests.Untold(ctx, "l2"); err != nil || len(untold) != 1 || untold[0].State != store.EgressRequestWithdrawn {
+			t.Errorf("after the change to %q mason would be told %+v, %v; want its withdrawal", hosts, untold, err)
+		}
+	}
+	change(4, "pending", "cdn.example.dev")
+	change(5, "pending", "cdn.example.dev", "pkg.example.dev") // asked for anew where it was withdrawn
+	change(6, "withdrawn")
 }
 
 func dump(t *testing.T, value any) string {

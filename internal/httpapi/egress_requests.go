@@ -70,25 +70,39 @@ type egressAskAnswer struct {
 	Host string `json:"host,omitempty"`
 	// Reason is why it was refused.
 	Reason string `json:"reason,omitempty"`
-	// Request is the request the ask made, joined or was rejected in.
+	// Request is the request the ask made, changed, joined or was rejected
+	// in.
 	Request string `json:"request,omitempty"`
 	// Note is what the admin who rejected it wrote.
 	Note string `json:"note,omitempty"`
 }
 
-// askEgress asks for hosts, each "host" or "host:port", for the loop. It is
-// the one way a request is made, whichever way the loop called. When the hub
-// refuses one of the hosts, nothing is asked, and the answers are the
-// refused ones alone. A returned error is the hub's own failure, or a
-// requestError for a loop that has nothing to ask for.
-func (server *Server) askEgress(ctx context.Context, asking *store.Loop, hosts []string, reason string) ([]egressAskAnswer, *requestError) {
+// egressAskReq is what a loop asks for.
+type egressAskReq struct {
+	// Hosts is each "host" or "host:port".
+	Hosts  []string `json:"hosts"`
+	Reason string   `json:"reason"`
+	// Request is the loop's waiting request that Hosts and Reason replace
+	// what it asked for in, "" for a new ask. No hosts takes it back.
+	Request string `json:"request"`
+}
+
+// askEgress asks for hosts for the loop, or changes what it asked for. It
+// is the one way a request is made or changed, whichever way the loop
+// called. When the hub refuses one of the hosts, nothing is asked, and the
+// answers are the refused ones alone. A returned error is the hub's own
+// failure, or a requestError for a loop that has nothing to ask for.
+func (server *Server) askEgress(ctx context.Context, asking *store.Loop, req egressAskReq) ([]egressAskAnswer, *requestError) {
 	if !server.egressHolds(asking) {
 		return nil, refusalf(http.StatusConflict, codeEgressNotFiltered,
 			"no egress allowlist holds this loop, so there is no host to ask for")
 	}
-	reason = oneLine(reason)
-	if why := refuseEgressAsk(hosts, reason); why != "" {
+	req.Reason = oneLine(req.Reason)
+	refusedWhole := func(why string) ([]egressAskAnswer, *requestError) {
 		return []egressAskAnswer{{Outcome: egressAskRefused, Reason: why}}, nil
+	}
+	if why := refuseEgressAsk(req); why != "" {
+		return refusedWhole(why)
 	}
 
 	failed := func(err error) ([]egressAskAnswer, *requestError) {
@@ -115,7 +129,7 @@ func (server *Server) askEgress(ctx context.Context, asking *store.Loop, hosts [
 	}
 	var entries []string
 	var allowed, refused []egressAskAnswer
-	for _, host := range hosts {
+	for _, host := range req.Hosts {
 		entry, err := egressRequestEntry(host)
 		switch name, _ := egress.HostAndPorts(entry); {
 		case err != nil:
@@ -133,12 +147,31 @@ func (server *Server) askEgress(ctx context.Context, asking *store.Loop, hosts [
 	if len(refused) > 0 {
 		return refused, nil
 	}
-	ask := store.EgressAsk{LoopID: asking.ID, Reason: reason, At: time.Now().UnixMilli()}
+	ask := store.EgressAsk{LoopID: asking.ID, Reason: req.Reason, At: time.Now().UnixMilli()}
 	for _, entry := range withoutRepeats(entries) {
 		ask.Hosts = append(ask.Hosts, store.EgressAskHost{Host: entry, Overlapping: egress.Overlapping(entry)})
 	}
-	outcomes, err := server.Store.EgressRequests().Ask(ctx, ask)
-	if err != nil {
+	var outcomes []store.EgressAskOutcome
+	if req.Request == "" {
+		outcomes, err = server.Store.EgressRequests().Ask(ctx, ask)
+	} else {
+		outcomes, err = server.Store.EgressRequests().Change(ctx, req.Request, ask)
+	}
+	switch {
+	case req.Request != "" && errors.Is(err, store.ErrNotFound):
+		return refusedWhole(fmt.Sprintf("the hub has no request %q that you ask in", req.Request))
+	case errors.Is(err, store.ErrEgressRequestNotMaker):
+		return refusedWhole("a teammate made this request, so you can change your reason in it or take back a host you asked for, " +
+			"not add one: ask for a new host without naming a request")
+	case errors.Is(err, store.ErrEgressRequestFull):
+		return refusedWhole(fmt.Sprintf("too many hosts: at most %d wait in one request, those a teammate asks for in it among them", store.MaxEgressRequestHosts))
+	case errors.Is(err, store.ErrEgressRequestDecided):
+		decided, err := server.Store.EgressRequests().Get(ctx, req.Request)
+		if err != nil {
+			return failed(err)
+		}
+		return refusedWhole(egressRequestOver(decided, asking.ID))
+	case err != nil:
 		return failed(err)
 	}
 	answers := make([]egressAskAnswer, 0, len(outcomes)+len(allowed))
@@ -148,12 +181,39 @@ func (server *Server) askEgress(ctx context.Context, asking *store.Loop, hosts [
 	return append(answers, allowed...), nil
 }
 
+// egressRequestOver is why the loop can't change a request that no longer
+// waits: what became of each host it asked for in it.
+func egressRequestOver(request *store.EgressRequest, loopID string) string {
+	if request.State == store.EgressRequestWithdrawn {
+		return "this request was taken back: ask again without naming it"
+	}
+	var became []string
+	for _, host := range request.Hosts {
+		if !slices.ContainsFunc(host.Loops, func(asking store.EgressRequestLoop) bool { return asking.LoopID == loopID && asking.WithdrawnAt == 0 }) {
+			continue
+		}
+		line := host.Host + " was " + host.State
+		if host.DecidedBy != "" {
+			line += " by " + host.DecidedBy
+		}
+		if host.Note != "" {
+			line += fmt.Sprintf(", with the note %q", host.Note)
+		}
+		became = append(became, line)
+	}
+	return "an admin has decided this request, so it can't change: " + strings.Join(became, "; ")
+}
+
 // refuseEgressAsk is why an ask is refused whatever its hosts are, or "".
-func refuseEgressAsk(hosts []string, reason string) string {
-	switch length := utf8.RuneCountInString(reason); {
-	case len(hosts) == 0:
+func refuseEgressAsk(req egressAskReq) string {
+	switch length := utf8.RuneCountInString(req.Reason); {
+	case len(req.Hosts) == 0 && req.Request == "":
 		return "name a host to ask for"
-	case len(hosts) > store.MaxEgressRequestHosts:
+	case req.Hosts == nil:
+		return "name every host the request should ask for now, or give an empty list to take it back"
+	case len(req.Hosts) == 0:
+		return ""
+	case len(req.Hosts) > store.MaxEgressRequestHosts:
 		return fmt.Sprintf("too many hosts: at most %d in one request", store.MaxEgressRequestHosts)
 	case length == 0:
 		return "say in a sentence what the host is for"
@@ -371,11 +431,6 @@ func (server *Server) egressDecided(ctx context.Context, hosts []store.EgressHos
 	}
 }
 
-type egressAskReq struct {
-	Hosts  []string `json:"hosts"`
-	Reason string   `json:"reason"`
-}
-
 // handleAskEgress is a loop asking for hosts, on the loop listener. The
 // loop is the one its token names, never one the body does.
 func (server *Server) handleAskEgress(w http.ResponseWriter, r *http.Request) {
@@ -388,7 +443,7 @@ func (server *Server) handleAskEgress(w http.ResponseWriter, r *http.Request) {
 		server.jsonErr(w, http.StatusBadRequest, "bad json: %v", err)
 		return
 	}
-	answers, refusal := server.askEgress(r.Context(), asking, req.Hosts, req.Reason)
+	answers, refusal := server.askEgress(r.Context(), asking, req)
 	if refusal != nil {
 		server.refuse(w, refusal)
 		return

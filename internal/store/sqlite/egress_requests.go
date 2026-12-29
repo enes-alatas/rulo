@@ -93,11 +93,7 @@ func (table egressRequests) Ask(ctx context.Context, ask store.EgressAsk) ([]sto
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	var name, team string
-	err = tx.QueryRowContext(ctx, `SELECT name, COALESCE(team, '') FROM loops WHERE id=?`, ask.LoopID).Scan(&name, &team)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, store.ErrNotFound
-	}
+	asking, err := readAskingLoop(ctx, tx, ask.LoopID)
 	if err != nil {
 		return nil, err
 	}
@@ -110,7 +106,7 @@ func (table egressRequests) Ask(ctx context.Context, ask store.EgressAsk) ([]sto
 	outcomes := make([]store.EgressAskOutcome, 0, len(ask.Hosts))
 	var adds []store.EgressAskOutcome // what the ask would write
 	for _, host := range ask.Hosts {
-		outcome, isNew, err := egressAskOutcome(ctx, tx, ask.LoopID, team, host)
+		outcome, isNew, err := egressAskOutcome(ctx, tx, asking, host)
 		if err != nil {
 			return nil, err
 		}
@@ -127,33 +123,220 @@ func (table egressRequests) Ask(ctx context.Context, ask store.EgressAsk) ([]sto
 		return outcomes, nil
 	}
 	if len(waiting) > store.MaxPendingEgressRequests {
-		for i := range outcomes {
-			if slices.Contains(adds, outcomes[i]) {
-				outcomes[i] = store.EgressAskOutcome{Host: outcomes[i].Host, Outcome: store.EgressAskTooManyPending}
-			}
-		}
-		return outcomes, nil
+		return tooManyPending(outcomes, adds), nil
 	}
 
+	if slices.ContainsFunc(adds, func(add store.EgressAskOutcome) bool { return add.RequestID == created }) {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO egress_requests (id, created_at, made_by) VALUES (?,?,?)`, created, ask.At, ask.LoopID); err != nil {
+			return nil, err
+		}
+	}
+	if err := addEgressAsks(ctx, tx, asking, adds, ask); err != nil {
+		return nil, err
+	}
+	return outcomes, tx.Commit()
+}
+
+func (table egressRequests) Change(ctx context.Context, id string, ask store.EgressAsk) ([]store.EgressAskOutcome, error) {
+	tx, err := table.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	asking, err := readAskingLoop(ctx, tx, ask.LoopID)
+	if err != nil {
+		return nil, err
+	}
+	request, err := getEgressRequest(ctx, tx, id)
+	if err != nil {
+		return nil, err
+	}
+	// a loop that changed team took back only what was not allowed, so what
+	// is left of its asks there gives it no part in the team's request
+	if asking.team != request.Team || !request.AskedBy(ask.LoopID) {
+		return nil, store.ErrNotFound
+	}
+	if request.State != store.EgressRequestPending {
+		return nil, store.ErrEgressRequestDecided
+	}
+
+	// the loop's own part: each host it waits for here, with its reason
+	reasons := map[string]string{}
+	waitingHere := 0
+	for _, host := range request.Hosts {
+		if host.State != store.EgressRequestPending {
+			continue
+		}
+		waitingHere++
+		for _, part := range host.Loops {
+			if part.LoopID == ask.LoopID && part.WithdrawnAt == 0 {
+				reasons[host.Host] = part.Reason
+			}
+		}
+	}
+	outcomes := make([]store.EgressAskOutcome, 0, len(ask.Hosts)+len(reasons))
+	var adds []store.EgressAskOutcome
+	altered := false
+	for _, host := range ask.Hosts {
+		if reason, asked := reasons[host.Host]; asked {
+			altered = altered || reason != ask.Reason
+			outcomes = append(outcomes, store.EgressAskOutcome{Host: host.Host, Outcome: store.EgressAskKept, RequestID: id})
+			continue
+		}
+		outcome, isNew, err := egressAskOutcome(ctx, tx, asking, host)
+		if err != nil {
+			return nil, err
+		}
+		if outcome.Outcome == store.EgressAskCreated {
+			outcome.RequestID = id
+			waitingHere++
+		}
+		if isNew {
+			adds = append(adds, outcome)
+			altered = altered || outcome.RequestID == id
+		}
+		outcomes = append(outcomes, outcome)
+	}
+	created := slices.ContainsFunc(adds, func(add store.EgressAskOutcome) bool { return add.Outcome == store.EgressAskCreated })
+	if created {
+		var maker string
+		if err := tx.QueryRowContext(ctx, `SELECT made_by FROM egress_requests WHERE id=?`, id).Scan(&maker); err != nil {
+			return nil, err
+		}
+		if maker != ask.LoopID {
+			return nil, store.ErrEgressRequestNotMaker
+		}
+	}
+
+	var gone []string // the hosts no loop would ask for any more
+	var takenBack []store.EgressAskOutcome
+	for _, host := range request.Hosts {
+		if _, asked := reasons[host.Host]; !asked || slices.ContainsFunc(ask.Hosts, func(kept store.EgressAskHost) bool { return kept.Host == host.Host }) {
+			continue
+		}
+		takenBack = append(takenBack, store.EgressAskOutcome{Host: host.Host, Outcome: store.EgressAskTakenBack, RequestID: id})
+		if !slices.ContainsFunc(host.Loops, func(part store.EgressRequestLoop) bool { return part.LoopID != ask.LoopID && part.WithdrawnAt == 0 }) {
+			gone = append(gone, host.Host)
+			waitingHere--
+		}
+	}
+	if created && waitingHere > store.MaxEgressRequestHosts {
+		return nil, store.ErrEgressRequestFull
+	}
+	waiting, err := pendingEgressRequests(ctx, tx, ask.LoopID)
+	if err != nil {
+		return nil, err
+	}
+	if len(takenBack) == len(reasons) {
+		delete(waiting, id)
+	}
+	for _, add := range adds {
+		waiting[add.RequestID] = true
+	}
+	if len(adds) > 0 && len(waiting) > store.MaxPendingEgressRequests {
+		return tooManyPending(outcomes, adds), nil
+	}
+
+	if len(gone) == len(request.Hosts) && !created {
+		// nothing would be left to show, so the request keeps what it held
+		err = withdrawEgressRequest(ctx, tx, id, ask)
+	} else {
+		err = takeBackEgressAsks(ctx, tx, id, ask, takenBack)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := addEgressAsks(ctx, tx, asking, adds, ask); err != nil {
+		return nil, err
+	}
+	if altered || len(takenBack) > 0 {
+		// the hosts it kept are asked for as of now too, so the ask reads as one
+		if _, err := tx.ExecContext(ctx, `UPDATE egress_request_loops SET reason=?1, asked_at=?2 WHERE request_id=?3 AND loop_id=?4 AND withdrawn_at=0
+			AND host IN (SELECT host FROM egress_request_hosts WHERE request_id=?3 AND state='pending')`, ask.Reason, ask.At, id, ask.LoopID); err != nil {
+			return nil, err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE egress_requests SET version=version+1 WHERE id=?`, id); err != nil {
+			return nil, err
+		}
+	}
+	return append(outcomes, takenBack...), tx.Commit()
+}
+
+// withdrawEgressRequest takes back a request whose every host the loop
+// alone asks for. It did so itself, so it is not told of it later.
+func withdrawEgressRequest(ctx context.Context, tx *sql.Tx, id string, ask store.EgressAsk) error {
+	if _, err := tx.ExecContext(ctx, `UPDATE egress_request_loops SET withdrawn_at=?1, told_at=?1 WHERE request_id=?2 AND loop_id=?3 AND withdrawn_at=0`,
+		ask.At, id, ask.LoopID); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `UPDATE egress_request_hosts SET state='withdrawn', decided_at=? WHERE request_id=? AND state='pending'`, ask.At, id)
+	return err
+}
+
+// takeBackEgressAsks takes the loop's part out of hosts of the request, and
+// each host out of it that no loop then asks for.
+func takeBackEgressAsks(ctx context.Context, tx *sql.Tx, id string, ask store.EgressAsk, takenBack []store.EgressAskOutcome) error {
+	for _, taken := range takenBack {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM egress_request_loops WHERE request_id=? AND host=? AND loop_id=?`, id, taken.Host, ask.LoopID); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM egress_request_hosts WHERE request_id=?1 AND host=?2
+			AND NOT EXISTS (SELECT 1 FROM egress_request_loops WHERE request_id=?1 AND host=?2)`, id, taken.Host); err != nil {
+			return err
+		}
+		// one that a loop left before stays, withdrawn, until it is told so
+		if _, err := tx.ExecContext(ctx, `UPDATE egress_request_hosts SET state='withdrawn', decided_at=?3 WHERE request_id=?1 AND host=?2
+			AND NOT EXISTS (SELECT 1 FROM egress_request_loops WHERE request_id=?1 AND host=?2 AND withdrawn_at=0)`, id, taken.Host, ask.At); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// askingLoop is the loop an ask is from, as it is now.
+type askingLoop struct{ id, name, team string }
+
+func readAskingLoop(ctx context.Context, tx *sql.Tx, id string) (askingLoop, error) {
+	asking := askingLoop{id: id}
+	err := tx.QueryRowContext(ctx, `SELECT name, COALESCE(team, '') FROM loops WHERE id=?`, id).Scan(&asking.name, &asking.team)
+	if errors.Is(err, sql.ErrNoRows) {
+		return asking, store.ErrNotFound
+	}
+	return asking, err
+}
+
+// tooManyPending is outcomes for an ask that is not written: each of adds
+// comes to nothing.
+func tooManyPending(outcomes, adds []store.EgressAskOutcome) []store.EgressAskOutcome {
+	for i := range outcomes {
+		if slices.Contains(adds, outcomes[i]) {
+			outcomes[i] = store.EgressAskOutcome{Host: outcomes[i].Host, Outcome: store.EgressAskTooManyPending}
+		}
+	}
+	return outcomes
+}
+
+// addEgressAsks writes the loop's ask for each host of adds into the request
+// it names, which is there by now.
+func addEgressAsks(ctx context.Context, tx *sql.Tx, asking askingLoop, adds []store.EgressAskOutcome, ask store.EgressAsk) error {
 	for _, add := range adds {
 		if add.Outcome == store.EgressAskCreated {
-			if _, err := tx.ExecContext(ctx, `INSERT INTO egress_requests (id, created_at) VALUES (?,?) ON CONFLICT (id) DO NOTHING`,
-				created, ask.At); err != nil {
-				return nil, err
-			}
-			if _, err := tx.ExecContext(ctx, `INSERT INTO egress_request_hosts (request_id, host, team) VALUES (?,?,NULLIF(?, ''))`,
-				created, add.Host, team); err != nil {
-				return nil, err
+			// a changed request can hold the host already, decided or
+			// withdrawn, and asks for it anew
+			if _, err := tx.ExecContext(ctx, `INSERT INTO egress_request_hosts (request_id, host, team) VALUES (?,?,NULLIF(?, ''))
+				ON CONFLICT (request_id, host) DO UPDATE SET state='pending', decided_at=0, decided_by='', allowed_for='', note='', listed=0`,
+				add.RequestID, add.Host, asking.team); err != nil {
+				return err
 			}
 		}
 		// a loop that left the team and came back asks anew
 		if _, err := tx.ExecContext(ctx, `INSERT INTO egress_request_loops (request_id, host, loop_id, loop_name, reason, asked_at) VALUES (?,?,?,?,?,?)
 			ON CONFLICT (request_id, host, loop_id) DO UPDATE SET reason=excluded.reason, asked_at=excluded.asked_at, withdrawn_at=0, told_at=0`,
-			add.RequestID, add.Host, ask.LoopID, name, ask.Reason, ask.At); err != nil {
-			return nil, err
+			add.RequestID, add.Host, asking.id, asking.name, ask.Reason, ask.At); err != nil {
+			return err
 		}
 	}
-	return outcomes, tx.Commit()
+	return nil
 }
 
 // pendingEgressRequests is the requests that hold a host the loop waits for.
@@ -178,7 +361,7 @@ func pendingEgressRequests(ctx context.Context, tx *sql.Tx, loopID string) (map[
 // egressAskOutcome is what the loop's ask for one host comes to, before
 // anything is written. isNew is false for a host it is already answered on
 // or already waits for: its reason stays the one an admin may have read.
-func egressAskOutcome(ctx context.Context, tx *sql.Tx, loopID, team string, ask store.EgressAskHost) (outcome store.EgressAskOutcome, isNew bool, err error) {
+func egressAskOutcome(ctx context.Context, tx *sql.Tx, asking askingLoop, ask store.EgressAskHost) (outcome store.EgressAskOutcome, isNew bool, err error) {
 	outcome = store.EgressAskOutcome{Host: ask.Host, Outcome: store.EgressAskRejectedBefore}
 	overlapping, err := json.Marshal(ask.Overlapping)
 	if err != nil {
@@ -188,7 +371,7 @@ func egressAskOutcome(ctx context.Context, tx *sql.Tx, loopID, team string, ask 
 	// behind by changing team no longer answers for it.
 	err = tx.QueryRowContext(ctx, `SELECT request_id, note FROM egress_request_hosts JOIN egress_request_loops USING (request_id, host)
 		WHERE (host=?1 OR host IN (SELECT value FROM json_each(?2))) AND state='rejected' AND loop_id=?3 AND withdrawn_at=0
-		ORDER BY host<>?1, decided_at DESC LIMIT 1`, ask.Host, string(overlapping), loopID).Scan(&outcome.RequestID, &outcome.Note)
+		ORDER BY host<>?1, decided_at DESC LIMIT 1`, ask.Host, string(overlapping), asking.id).Scan(&outcome.RequestID, &outcome.Note)
 	if !errors.Is(err, sql.ErrNoRows) {
 		return outcome, false, err
 	}
@@ -196,7 +379,7 @@ func egressAskOutcome(ctx context.Context, tx *sql.Tx, loopID, team string, ask 
 	err = tx.QueryRowContext(ctx, `SELECT request_id, EXISTS (SELECT 1 FROM egress_request_loops AS asking
 			WHERE asking.request_id=pending.request_id AND asking.host=pending.host AND loop_id=? AND withdrawn_at=0)
 		FROM egress_request_hosts AS pending WHERE host=? AND state='pending' AND COALESCE(team, '')=?`,
-		loopID, ask.Host, team).Scan(&outcome.RequestID, &asks)
+		asking.id, ask.Host, asking.team).Scan(&outcome.RequestID, &asks)
 	if errors.Is(err, sql.ErrNoRows) {
 		outcome.Outcome = store.EgressAskCreated
 		return outcome, true, nil
@@ -221,7 +404,7 @@ func (table egressRequests) change(ctx context.Context, id string, decision stor
 	if !slices.Contains(from, request.State) {
 		return store.ErrEgressRequestDecided
 	}
-	if decision.Version != request.Version && (decision.Version != 0 || len(request.Hosts) > 1) {
+	if decision.Version != request.Version && (decision.Version != 0 || len(request.Hosts) > 1 || request.Version > 1) {
 		return store.ErrEgressRequestChanged
 	}
 	hosts := request.ToDecide()

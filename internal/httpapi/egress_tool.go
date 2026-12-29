@@ -23,12 +23,15 @@ var askEgressTool = &mcp.Tool{
 	Description: "Ask for hosts your workstation's egress allowlist doesn't hold. The sign of one " +
 		"is a 403 from the proxy: curl and git say \"CONNECT tunnel failed, response 403\", Python " +
 		"\"Tunnel connection failed: 403 Forbidden\". An admin decides, and asking opens nothing by " +
-		"itself. Name every host one piece of work needs in one call, so the admin decides them together.",
+		"itself. Name every host one piece of work needs in one call, so the admin decides them together. To change " +
+		"a request that still waits, name it in request.",
 }
 
 type askEgressIn struct {
 	Hosts  []string `json:"hosts" jsonschema:"up to 10 exact host names, each host for ports 80 and 443 or host:port for one other, such as pkg.example.com or db.example.com:5432: no URL, IP address or wildcard"`
-	Reason string   `json:"reason" jsonschema:"what you need the hosts for, in a sentence the admin reads, at most 300 characters"`
+	Reason string   `json:"reason,omitempty" jsonschema:"what you need the hosts for, in a sentence the admin reads, at most 300 characters; omit only to take a request back"`
+	// Request is what makes the call a change.
+	Request string `json:"request,omitempty" jsonschema:"id of your waiting request to change, as an answer gave it: hosts and reason replace what you asked for in it, and an empty hosts takes it back; omit for a new ask"`
 }
 
 type askEgressOut struct {
@@ -43,6 +46,8 @@ type askedEgressHost struct {
 	// Outcome is an egressAskAnswer's, but for egressAskRefused, which is a
 	// tool error.
 	Outcome string `json:"outcome"`
+	// Request is the id a later call changes the request by.
+	Request string `json:"request,omitempty"`
 }
 
 // egressHolds reports whether the egress wall holds the loop, so that it
@@ -54,7 +59,7 @@ func (server *Server) egressHolds(asking *store.Loop) bool {
 // requestEgressHost is the request_egress_host tool for caller.
 func (server *Server) requestEgressHost(caller *store.Loop) func(context.Context, *mcp.CallToolRequest, askEgressIn) (*mcp.CallToolResult, askEgressOut, error) {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in askEgressIn) (*mcp.CallToolResult, askEgressOut, error) {
-		answers, refusal := server.askEgress(ctx, caller, in.Hosts, in.Reason)
+		answers, refusal := server.askEgress(ctx, caller, egressAskReq(in))
 		if refusal != nil {
 			if refusal.status == http.StatusInternalServerError {
 				server.Log.Error("request_egress_host", "loop", caller.Name, "err", refusal.msg)
@@ -64,11 +69,15 @@ func (server *Server) requestEgressHost(caller *store.Loop) func(context.Context
 		}
 		if refused := refusedEgressHosts(answers); refused != "" {
 			// an error, as send_message's refusals are, so the loop corrects it
-			return nil, askEgressOut{}, errors.New("refused, and nothing was asked: " + refused)
+			nothing := "nothing was asked: "
+			if in.Request != "" {
+				nothing = "nothing changed: "
+			}
+			return nil, askEgressOut{}, errors.New("refused, and " + nothing + refused)
 		}
 		out := askEgressOut{Next: nextAfterAsk(answers, server.egressRequestLink)}
 		for _, answer := range answers {
-			out.Hosts = append(out.Hosts, askedEgressHost{Host: answer.Host, Outcome: answer.Outcome})
+			out.Hosts = append(out.Hosts, askedEgressHost{Host: answer.Host, Outcome: answer.Outcome, Request: answer.Request})
 		}
 		return nil, out, nil
 	}
@@ -103,19 +112,20 @@ func (server *Server) egressRequestLink(id string) string {
 // thing to do once, with the hosts it is about. link is a request's page, or
 // "" when the hub can't name it.
 func nextAfterAsk(answers []egressAskAnswer, link func(request string) string) string {
-	var steps, requests, allowed, tooMany []string
+	var steps, requests, allowed, tooMany, takenBack []string
 	var rejected []egressAskAnswer
-	// a request is made by this ask or joined, never both
 	pending := map[string][]string{}
-	joined := map[string]bool{}
+	own := map[string]bool{} // the requests this call made or changed
 	for _, answer := range answers {
 		switch answer.Outcome {
-		case store.EgressAskCreated, store.EgressAskJoined:
+		case store.EgressAskCreated, store.EgressAskKept, store.EgressAskJoined:
 			if !slices.Contains(requests, answer.Request) {
 				requests = append(requests, answer.Request)
 			}
 			pending[answer.Request] = append(pending[answer.Request], answer.Host)
-			joined[answer.Request] = answer.Outcome == store.EgressAskJoined
+			own[answer.Request] = own[answer.Request] || answer.Outcome != store.EgressAskJoined
+		case store.EgressAskTakenBack:
+			takenBack = append(takenBack, answer.Host)
 		case egressAskAllowed:
 			allowed = append(allowed, answer.Host)
 		case store.EgressAskRejectedBefore:
@@ -133,7 +143,7 @@ func nextAfterAsk(answers []egressAskAnswer, link func(request string) string) s
 			send = "Send your owner each link here with send_message"
 		}
 		decides := "An admin decides " + where + " on " + strings.Join(pending[request], ", ") + "."
-		if joined[request] {
+		if !own[request] {
 			decides = "You or a teammate already asked for what follows, and it is still waiting. " + decides
 		}
 		steps = append(steps, decides)
@@ -141,6 +151,10 @@ func nextAfterAsk(answers []egressAskAnswer, link func(request string) string) s
 	if len(requests) > 0 {
 		steps = append(steps, send+", naming the hosts and why you need them. Each stays closed until it is allowed: "+
 			"carry on with what doesn't need it. You are woken with the decision, so don't ask again.")
+	}
+	if len(takenBack) > 0 {
+		steps = append(steps, "You no longer ask for "+strings.Join(takenBack, ", ")+". A host a teammate asks for in the same request "+
+			"stays in it for them. If you told your owner of the request, tell them what changed.")
 	}
 	if len(allowed) > 0 {
 		steps = append(steps, "Your allowlist already holds "+strings.Join(allowed, ", ")+". Try again: a host just added takes a few "+
@@ -154,8 +168,11 @@ func nextAfterAsk(answers []egressAskAnswer, link func(request string) string) s
 		steps = append(steps, said+". Don't ask for it again: do without it, or tell your owner if you can't.")
 	}
 	if len(tooMany) > 0 {
-		steps = append(steps, fmt.Sprintf("Not asked for: %s. You would be waiting on more than %d requests, the most a loop may have. "+
+		steps = append(steps, fmt.Sprintf("Not asked for: %s, and nothing changed. You would be waiting on more than %d requests, the most a loop may have. "+
 			"Ask again once one of them is decided.", strings.Join(tooMany, ", "), store.MaxPendingEgressRequests))
+	}
+	if len(steps) == 0 {
+		return "Nothing changed: nothing you asked for in this request still waits. What you asked for there is already decided."
 	}
 	return strings.Join(steps, " ")
 }

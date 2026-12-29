@@ -1246,9 +1246,17 @@ the CLI (ADR-0018).
 - **An admin allows no host they weren't shown** (#2072). One decision covers
   every waiting host of a request, so a decision names the version of the
   request it was made on. The hub refuses one made on another version, and
-  one that names none for a request of several hosts, and stores nothing of
-  it. A loop could still put a bad host among good ones: the admin has to
-  read them all, since one Allow opens every one.
+  one that names none for a request of several hosts or one that has changed,
+  and stores nothing of it. A loop could still put a bad host among good
+  ones: the admin has to read them all, since one Allow opens every one.
+- **A loop changes only its own ask, and only while it waits** (#2073). Every
+  change gives the request a new version, so a page opened before it can't
+  allow what came after. New hosts pass the checks of a new ask. A decided
+  request never changes, so a loop can't reword its way around a rejection.
+  Only the loop that made a request adds hosts to it, and a loop with no part
+  in one, or that has changed team since, is told the hub has no such request.
+  A loop that keeps changing a request it has a part in can keep an admin from
+  deciding it. That opens nothing, and pausing the loop ends it.
 - **The hub is reachable** on the loop listener's port and no other.
 - **Outside names don't resolve** on the internal network, on Docker
   Engine 26.0.0 or later, or a 25.x from 25.0.5, or a 23.x from 23.0.11.

@@ -267,7 +267,12 @@ func (recorder *recordingPolls) Create(_ context.Context, poll *store.Poll) erro
 
 type recordingEgressRequests struct {
 	store.EgressRequestStore
-	reason, note string
+	reason, changed, note string
+}
+
+func (recorder *recordingEgressRequests) Change(_ context.Context, _ string, ask store.EgressAsk) ([]store.EgressAskOutcome, error) {
+	recorder.changed = ask.Reason
+	return nil, nil
 }
 
 func (recorder *recordingEgressRequests) Ask(_ context.Context, ask store.EgressAsk) ([]store.EgressAskOutcome, error) {
@@ -296,11 +301,14 @@ func TestEgressRequestWordsAreRedacted(t *testing.T) {
 	if _, err := redacting.Ask(context.Background(), store.EgressAsk{Reason: "needs " + secretValue}); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := redacting.Change(context.Background(), "egress_x", store.EgressAsk{Reason: "still needs " + secretValue}); err != nil {
+		t.Fatal(err)
+	}
 	if err := redacting.Reject(context.Background(), "egress_x", store.EgressDecision{Note: "not with " + secretValue}); err != nil {
 		t.Fatal(err)
 	}
-	if recorder.reason != "needs <redacted:GH_TOKEN>" || recorder.note != "not with <redacted:GH_TOKEN>" {
-		t.Errorf("stored reason %q and note %q", recorder.reason, recorder.note)
+	if recorder.reason != "needs <redacted:GH_TOKEN>" || recorder.changed != "still needs <redacted:GH_TOKEN>" || recorder.note != "not with <redacted:GH_TOKEN>" {
+		t.Errorf("stored reason %q, changed to %q, and note %q", recorder.reason, recorder.changed, recorder.note)
 	}
 }
 
@@ -618,7 +626,7 @@ func TestEveryStoreWriteIsClassified(t *testing.T) {
 			// Why the loop wants the host, in its own words, and an
 			// admin's note back to it (#2043). The host itself is held to a
 			// host name's characters before it gets here.
-			"Ask": true, "Reject": true,
+			"Ask": true, "Change": true, "Reject": true,
 			// Ids, list names, user names and times.
 			"Allow": false, "Reopen": false, "Cover": false, "Unlist": false,
 			"Get": false, "List": false, "Sources": false,
