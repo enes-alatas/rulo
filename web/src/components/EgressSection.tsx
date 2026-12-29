@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link } from 'react-router'
+import { Link, useLocation, useSearchParams } from 'react-router'
 import { api, ApiError, type EgressView, type RefusedHost } from '../api'
 import { messageTime } from './MessageKnot'
 import {
@@ -15,6 +15,7 @@ import {
   tickAll,
   tickedHosts,
 } from '../egress'
+import { EGRESS_PARAM, type Decided } from '../egressRequests'
 import { Copyable } from './Copyable'
 import { EgressRequests, useEgressRequests } from './EgressRequests'
 import { Marked } from './Marked'
@@ -29,10 +30,21 @@ import { StepDialog } from './StepDialog'
 // the dialog, and the hub's one egress proxy, shared by every docker loop,
 // takes the list while the hub runs, so both say when it did. Cloud loops
 // don't go through it: they reach what each one's environment on
-// claude.ai allows (ADR-0061), which the dialog says.
+// claude.ai allows (ADR-0061), which the dialog says. The address says that the
+// dialog is open, so a request's page can lead back to it (#2070).
 export function EgressSection() {
   const { data, error: loadError } = useEgress()
-  const [open, setOpen] = useState(false)
+  const [params, setParams] = useSearchParams()
+  const decided = useLocation().state as Decided | null
+  const setOpen = (open: boolean) =>
+    setParams(
+      (p) => {
+        if (open) p.set(EGRESS_PARAM, '')
+        else p.delete(EGRESS_PARAM)
+        return p
+      },
+      { replace: true },
+    )
 
   // A hub from before #542 has no such route.
   const missing = loadError instanceof ApiError && loadError.status === 404
@@ -56,7 +68,9 @@ export function EgressSection() {
       ) : !data ? null : (
         <>
           <EgressSummary view={data} onOpen={() => setOpen(true)} />
-          {open && <EgressDialog onClose={() => setOpen(false)} />}
+          {params.has(EGRESS_PARAM) && (
+            <EgressDialog onClose={() => setOpen(false)} decided={decided ?? undefined} />
+          )}
         </>
       )}
     </section>
@@ -118,20 +132,29 @@ function statusLine(view: EgressView): { text: string; tone: 'ok' | 'bad' | 'tod
 // box of its own a few rows high, so the dialog keeps its filter and its + in
 // view however long the list grows (#971). The + beside Your hosts opens a
 // dialog of its own on top, and the hosts it adds show here, scrolled to and
-// marked.
-export function EgressDialog({ onClose, opensOn = '' }: { onClose: () => void; opensOn?: string }) {
+// marked, as does the host of a request just allowed.
+export function EgressDialog({
+  onClose,
+  opensOn = '',
+  decided,
+}: {
+  onClose: () => void
+  opensOn?: string
+  decided?: Decided
+}) {
+  const allowed = decided && !decided.rejected ? decided : undefined
   const qc = useQueryClient()
   const { data } = useEgress()
   // The list the dialog shows and edits: the hub's (''), or a team's own
   // (#1765), picked as the fleet rules page picks its scope (ADR-0066).
-  const [scope, setScope] = useState(opensOn)
+  const [scope, setScope] = useState(allowed?.team ?? opensOn)
   // The line on cloud loops shows only on a hub that has one.
   const { data: loops } = useQuery({ queryKey: ['loops'], queryFn: api.loops })
   const hasCloudLoops = loops?.some((l) => l.runtime === 'cloud') ?? false
   const [filter, setFilter] = useState('')
   const [adding, setAdding] = useState(false)
   const [builtInOpen, setBuiltInOpen] = useState(false)
-  const [added, setAdded] = useState<string[]>([])
+  const [added, setAdded] = useState<string[]>(allowed ? [allowed.host] : [])
   const [ticked, setTicked] = useState<string[]>([])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState('')
@@ -190,7 +213,7 @@ export function EgressDialog({ onClose, opensOn = '' }: { onClose: () => void; o
 
   return (
     <StepDialog title="Egress" className="egress-dialog" busy={busy !== ''} onClose={onClose}>
-      <EgressRequests />
+      <EgressRequests showRejected={decided?.rejected} />
       {scopes.length > 1 && (
         <div className="figures-windows egress-scopes" role="group" aria-label="Hosts for">
           {scopes.map((option) => (

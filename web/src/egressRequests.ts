@@ -35,15 +35,30 @@ export function offered(
 }
 
 // Sends a decision, and answers the request as it now stands: as decided
-// here, or, when another admin was first, as they decided it.
+// here, or, when another admin was first, as they decided it (not `taken`).
 export async function decideOrRead(
   send: () => Promise<EgressRequest>,
   read: () => Promise<EgressRequest>,
-): Promise<EgressRequest> {
+): Promise<{ request: EgressRequest; taken: boolean }> {
   try {
-    return await send()
+    return { request: await send(), taken: true }
   } catch (e) {
-    if (e instanceof ApiError && e.code === 'egress_request_decided') return read()
+    if (e instanceof ApiError && e.code === 'egress_request_decided')
+      return { request: await read(), taken: false }
     throw e
   }
+}
+
+// The address of the Egress dialog, open over Settings (#2070).
+export const EGRESS_PARAM = 'egress'
+export const EGRESS_DIALOG = `/settings?${EGRESS_PARAM}`
+
+// Where the Egress dialog shows a request just decided: an allowed host on
+// the list it went to, a rejected request under Rejected. It travels as the
+// navigation's state, so the address opens the dialog plainly.
+export type Decided = { rejected: true } | { rejected: false; team: string; host: string }
+
+export function decidedOn(request: Pick<EgressRequest, 'state' | 'team' | 'allowed_for' | 'host'>): Decided {
+  if (request.state === 'rejected') return { rejected: true }
+  return { rejected: false, team: request.allowed_for === 'team' ? request.team : '', host: request.host }
 }

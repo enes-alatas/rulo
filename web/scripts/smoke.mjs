@@ -355,8 +355,10 @@ try {
     await see(egress.getByRole('link', { name: host }), `the request for ${host}`)
 
   // The link a loop sends for an egress host (#2045), opened by an admin who
-  // is signed out: they sign in and land on the request, reject it with a
-  // note, then allow it after all, and the host is on the list.
+  // is signed out: they sign in and land on the request and reject it with a
+  // note. A decision leads back to the Egress dialog (#2070), so they open it
+  // from Rejected, allow it after all, and the host is marked on the list. A
+  // decision the hub refuses stays on the page with the reason.
   step = 'Egress request'
   const { requests } = await (await page.request.get(base + '/api/egress-requests')).json()
   const asked = requests.find((request) => request.host === 'mirror.example.dev')
@@ -373,12 +375,23 @@ try {
     await see(linked.locator('.egress-ask', { hasText: name }).locator('blockquote'), `${name}'s reason`)
   await linked.getByRole('button', { name: 'Reject…' }).click()
   await linked.getByLabel('Note for the loop, optional').fill('not this week')
+  const refuse = (route) => route.fulfill({ status: 500, json: { error: 'disk full' } })
+  await linked.route('**/api/egress-requests/*/reject', refuse)
   await linked.getByRole('button', { name: 'Reject', exact: true }).click()
+  await see(linked.getByRole('alert').getByText('disk full'), "the hub's reason on the request's page")
+  await linked.unroute('**/api/egress-requests/*/reject', refuse)
+  await linked.getByRole('button', { name: 'Reject', exact: true }).click()
+  const back = linked.getByRole('dialog', { name: 'Egress' })
+  await back.getByRole('link', { name: 'mirror.example.dev' }).click()
   await see(linked.getByText('Note: not this week'), 'the reject with its note')
   await linked.getByRole('button', { name: 'Allow after all…' }).click()
   await linked.getByRole('button', { name: 'Allow for every docker loop' }).click()
+  const listed = back.locator('.egress-row.added', { hasText: 'mirror.example.dev' })
+  await listed.getByRole('link', { name: 'from a request' }).click()
   await see(linked.getByText('Allowed for every docker loop by admin', { exact: false }), 'the allow')
   await gone(linked.getByRole('button'), 'a button on the allowed request')
+  await linked.getByRole('link', { name: 'Egress in Settings' }).click()
+  await see(back, 'the Egress dialog, from the request')
   await signedOut.close()
   const { extra } = await (await page.request.get(base + '/api/settings/egress')).json()
   if (!extra.includes('mirror.example.dev')) throw new Error(`${step}: the allowed host is not on the list`)
@@ -397,9 +410,6 @@ try {
   await egress.getByRole('link', { name: 'metrics.example.com:9090' }).click()
   await page.getByRole('button', { name: 'Reject…' }).click()
   await page.getByRole('button', { name: 'Reject', exact: true }).click()
-  await see(page.getByRole('button', { name: 'Allow after all…' }), 'the reject')
-  await openEgress()
-  await egress.getByRole('button', { name: /^Rejected/ }).click()
   await see(egress.getByRole('link', { name: 'metrics.example.com:9090' }), 'the rejected request')
 
   // Adding a host by hand closes the request it answers, and the open dialog

@@ -20,11 +20,12 @@ export function useEgressRequests(state: 'pending' | 'rejected') {
 // What loops asked for, over the hosts in the Egress dialog (#2047), on
 // whichever list they would go: the requests waiting for a decision, then
 // the rejected ones, folded away, since one can still be allowed. A row opens
-// the request's page, where it is decided.
-export function EgressRequests() {
+// the request's page, where it is decided. `showRejected` unfolds them, for an
+// admin who just rejected one.
+export function EgressRequests({ showRejected = false }: { showRejected?: boolean }) {
   const { data: pending, error } = useEgressRequests('pending')
   const { data: rejected = [], error: rejectedError } = useEgressRequests('rejected')
-  const [rejectedOpen, setRejectedOpen] = useState(false)
+  const [rejectedOpen, setRejectedOpen] = useState(showRejected)
   const failed = error ?? rejectedError
   if (!failed && !pending?.length && rejected.length === 0) return null
   return (

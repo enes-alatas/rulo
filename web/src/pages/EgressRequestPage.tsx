@@ -1,8 +1,17 @@
 import { useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { api, ApiError, type EgressList, type EgressRequest } from '../api'
-import { allowedFor, decideOrRead, offered, opens, stillAsking, type Step } from '../egressRequests'
+import {
+  allowedFor,
+  decidedOn,
+  decideOrRead,
+  EGRESS_DIALOG,
+  offered,
+  opens,
+  stillAsking,
+  type Step,
+} from '../egressRequests'
 import { RuloGlyph } from '../components/Rulo'
 import { messageTime } from '../components/MessageKnot'
 import { useMay } from '../components/Session'
@@ -58,8 +67,11 @@ export function NoRequest({ error }: { error: Error }) {
 
 // The request, with the decision it waits for or the one it got. A rejected
 // one can still be allowed; an allowed or withdrawn one has nothing to press.
+// A decision taken here goes back to the Egress dialog, which lists what came
+// of it (#2070); one the hub refused, or another admin took first, stays.
 export function Decision({ request }: { request: EgressRequest }) {
   const qc = useQueryClient()
+  const navigate = useNavigate()
   const [list, setList] = useState<EgressList>(request.team ? 'team' : 'hub')
   const [step, setStep] = useState<Step>('shown')
   const [note, setNote] = useState('')
@@ -70,11 +82,12 @@ export function Decision({ request }: { request: EgressRequest }) {
     setBusy(true)
     setError('')
     try {
-      const decided = await decideOrRead(send, () => api.egressRequest(request.id))
+      const { request: decided, taken } = await decideOrRead(send, () => api.egressRequest(request.id))
       qc.setQueryData(['egress-request', request.id], decided)
       void qc.invalidateQueries({ queryKey: ['egress'] })
       void qc.invalidateQueries({ queryKey: ['egress-requests'] })
-      setStep('shown')
+      if (taken) navigate(EGRESS_DIALOG, { replace: true, state: decidedOn(decided) })
+      else setStep('shown')
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -254,7 +267,7 @@ function Outcome({ request }: { request: EgressRequest }) {
 
 function SettingsLink() {
   return (
-    <Link className="egress-settings-link" to="/settings">
+    <Link className="egress-settings-link" to={EGRESS_DIALOG}>
       Egress in Settings
     </Link>
   )
