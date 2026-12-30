@@ -39,6 +39,8 @@
 # the operator token is read into a variable and masked, and the backup stays
 # on the runner. Each check prints `bridge: PASS <name>` or
 # `bridge: FAIL <name>`, and the script exits 1 when any FAIL was printed.
+# The rename's anonymous API check can also print `bridge: NOT MEASURED <name>`,
+# which fails nothing: the runner's shared quota was spent, so it has no answer.
 set -euo pipefail
 
 usage='usage: bridge-measure.sh publish|rename <scratch-owner> <tag>, measure <scratch-owner> <tag> [none|unowned|empty], or patch <scratch-owner> <tag> <dir>'
@@ -387,12 +389,17 @@ rename() {
 	GH_TOKEN=$BRIDGE_TOKEN gh api -X PATCH "repos/$scratch" -f name=rulo > /dev/null
 	echo "bridge: renamed $scratch to $owner/rulo"
 	sleep 10
+	local unmeasured=75 # what a check returns when it could get no answer
 	measured() { # name, command...
-		local name=$1
+		local name=$1 got=0
 		shift
-		if "$@" > "$work/out" 2>&1; then
+		"$@" > "$work/out" 2>&1 || got=$?
+		if [ "$got" = 0 ]; then
 			pass "$name"
 			summary "- passes: $name"
+		elif [ "$got" = "$unmeasured" ]; then
+			echo "bridge: NOT MEASURED $name: the runner's shared anonymous API quota is spent"
+			summary "- not measured, the runner's shared anonymous API quota is spent: $name"
 		else
 			fail "$name"
 			tail -8 "$work/out" | sed 's/^/bridge:   /'
@@ -418,7 +425,19 @@ rename() {
 		grep -iE '^(HTTP/|location:|x-ratelimit-remaining:)' "$work/latest.h" | tr -d '\r'
 		[ "$code" = 200 ]
 	}
-	measured "the API's latest release under the old name answers, by redirect, anonymously as v0.9 asks" latest
+	# Runners share an address, so its anonymous quota is often spent before
+	# this asks. That refusal says nothing about the redirect, which the
+	# signed-in check measures on a quota of its own.
+	latest_anonymous() {
+		! latest || return 0
+		# the last answer's headers: a redirect's own come before them
+		tr -d '\r' < "$work/latest.h" | awk '
+			/^HTTP\// { status = $2; left = "" }
+			tolower($1) == "x-ratelimit-remaining:" { left = $2 }
+			END { exit !((status == 403 || status == 429) && left == "0") }' || return 1
+		return "$unmeasured"
+	}
+	measured "the API's latest release under the old name answers, by redirect, anonymously as v0.9 asks" latest_anonymous
 	measured "the API's latest release under the old name answers, by redirect, signed in" \
 		latest -H "Authorization: Bearer $GH_TOKEN"
 	measured "the archive downloads under the old name, by redirect" \
