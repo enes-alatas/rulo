@@ -2,9 +2,10 @@
 # Exercises what scripts/bridge-measure.sh can be shown doing without a
 # scratch repository, systemd or docker (#1791): it refuses an owner or a tag
 # that isn't one, and its one-line patch of v0.9.0 passes on the tag's own
-# source and refuses a checkout that differs by anything more.
+# source and refuses a checkout that differs by anything more. The rename runs
+# against a stand-in curl and gh, for what it makes of each API answer.
 #
-# The rest, the install, the upgrade and the rename, runs only in the
+# The rest, the install, the upgrade and the real rename, runs only in the
 # dispatched bridge-measure workflow, which is new and so cannot be
 # dispatched before it lands (CONVENTIONS.md, "Proving an event-driven
 # workflow").
@@ -59,6 +60,60 @@ else
 	refused 'a checkout with a file added is refused' 1 patch rulo-bridge-scratch v1.0.0-rc.1 "$work/src"
 	rm -f "$work/src/cmd/spool/extra.go"
 fi
+
+# The rename phase, with GitHub's answers to the latest-release request set
+# per case: $ANON for the anonymous one, $SIGNED for the signed-in one, each
+# "<status> <x-ratelimit-remaining>". Both come after a redirect, unless
+# $DIRECT is set: a spent quota refuses the first request, before any.
+mkdir "$work/bin"
+cat > "$work/bin/curl" << 'EOF'
+#!/usr/bin/env bash
+answer=$ANON headers=""
+while [ $# -gt 0 ]; do
+	case $1 in
+	-D) headers=$2; shift ;;
+	Authorization:*) answer=$SIGNED ;;
+	https://api.github.com/*) api=1 ;;
+	esac
+	shift
+done
+[ -n "${api:-}" ] || exit 0
+read -r status left <<< "$answer"
+{
+	[ -n "${DIRECT:-}" ] || printf 'HTTP/2 301 \r\nx-ratelimit-remaining: %s\r\n\r\n' "${REDIRECT_LEFT:-9}"
+	printf 'HTTP/2 %s \r\nX-RateLimit-Remaining: %s\r\n\r\n' "$status" "$left"
+} > "$headers"
+printf '%s' "$status"
+EOF
+# verify refuses the new name, as GitHub does; everything else gh is asked passes
+cat > "$work/bin/gh" << 'EOF'
+#!/usr/bin/env bash
+case "$*" in *"--repo rulo-bridge-scratch/rulo") exit 1 ;; esac
+EOF
+printf '#!/bin/sh\n' > "$work/bin/sleep"
+chmod +x "$work/bin/"*
+
+renamed() { # name, exit status wanted, a line wanted in the output, anonymous answer, signed-in answer
+	local name=$1 want=$2 line=$3 got=0 out
+	out=$(ANON=$4 SIGNED=$5 PATH="$work/bin:$PATH" BRIDGE_TOKEN=synthetic GH_TOKEN=synthetic GITHUB_STEP_SUMMARY='' \
+		bash "$bridge" rename rulo-bridge-scratch v1.0.0-rc.1 2>&1) || got=$?
+	if [ "$got" = "$want" ] && grep -qF "$line" <<< "$out"; then
+		pass "$name"
+	else
+		fail "$name (exit $got, want $want)"
+		sed 's/^/     /' <<< "$out"
+	fi
+}
+anon="the API's latest release under the old name answers, by redirect, anonymously as v0.9 asks"
+signed="the API's latest release under the old name answers, by redirect, signed in"
+renamed 'a rename whose requests all answer passes' 0 "PASS $anon" '200 59' '200 4999'
+renamed 'a spent anonymous quota (403) is not measured, and fails nothing' 0 "NOT MEASURED $anon" '403 0' '200 4999'
+DIRECT=1 renamed 'a spent anonymous quota refused before any redirect is not measured' 0 "NOT MEASURED $anon" '403 0' '200 4999'
+renamed 'a spent anonymous quota (429) is not measured, and fails nothing' 0 "NOT MEASURED $anon" '429 0' '200 4999'
+renamed 'an anonymous 403 with quota left fails' 1 "FAIL $anon" '403 12' '200 4999'
+REDIRECT_LEFT=0 renamed "an anonymous 403 fails when only the redirect's quota reads 0" 1 "FAIL $anon" '403 12' '200 4999'
+renamed 'an anonymous 404 on the last of the quota fails' 1 "FAIL $anon" '404 0' '200 4999'
+renamed 'a signed-in request with its quota spent fails' 1 "FAIL $signed" '403 0' '403 0'
 
 if [ "$failures" -gt 0 ]; then
 	echo "bridge-measure-test: $failures failed"
