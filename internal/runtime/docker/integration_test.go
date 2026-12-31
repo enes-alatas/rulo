@@ -12,6 +12,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -625,5 +626,198 @@ func TestGetFileReadsWhatTheLoopCanRead(t *testing.T) {
 		if _, err := rt.GetFile(context.Background(), spec.LoopID, runtime.WorkstationHome, c.path, c.limit); !errors.Is(err, c.want) {
 			t.Errorf("%s (limit %d): %v, want %v", c.path, c.limit, err, c.want)
 		}
+	}
+}
+
+// A loop network made before the hub asked for an isolated one (#2093) is
+// made again under its workstation at a hub's start, its loop asleep. The
+// workstation is the same container with what it runs still running, it
+// reaches the proxy by name, and it no longer reaches a server on every
+// address of the host's. One that was stopped then starts on the new
+// network.
+func TestALoopNetworkFromBeforeIsolationIsMadeAgain(t *testing.T) {
+	rt := requireDocker(t)
+	ctx := context.Background()
+	if options, err := rt.isolatedGateway(ctx); err != nil || len(options) == 0 {
+		t.Skipf("the engine has no isolated gateway mode (%v)", err)
+	}
+	// every address the host has, IPv6 included
+	listener, err := net.Listen("tcp", ":0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = listener.Close() })
+	go func() {
+		for {
+			conn, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			_ = conn.Close()
+		}
+	}()
+	served := listener.Addr().(*net.TCPAddr).Port
+
+	running, stopped := testSpec(t, rt), testSpec(t, rt)
+	gateway := map[string]string{}
+	for _, spec := range []runtime.Spec{running, stopped} {
+		network := rt.loopNetwork(spec.LoopID)
+		argv := []string{"network", "create", "--internal"}
+		for _, label := range rt.loopNetworkLabels(spec.LoopID) {
+			argv = append(argv, "--label", label)
+		}
+		if out, err := dockerOut(t, append(argv, network)...); err != nil {
+			t.Fatalf("create the old network: %v (%s)", err, out)
+		}
+		// the hub that made it had already checked its wall
+		rt.isolationTried.Store(true)
+		mustEnsure(t, rt, spec)
+		address, err := dockerOut(t, "network", "inspect", "--format", "{{range .IPAM.Config}}{{.Gateway}}{{end}}", network)
+		if err != nil || net.ParseIP(address) == nil {
+			t.Fatalf("the old network's gateway = %q (%v)", address, err)
+		}
+		gateway[spec.LoopID] = address
+	}
+	connect := func(spec runtime.Spec, host string, port int) error {
+		_, err := dockerOut(t, "exec", containerName(spec.LoopID), "timeout", "5", "bash", "-c", fmt.Sprintf("exec 3<>/dev/tcp/%s/%d", host, port))
+		return err
+	}
+	if err := connect(running, gateway[running.LoopID], served); err != nil {
+		t.Fatalf("the probe found no server on a network that isn't isolated: %v", err)
+	}
+	if out, err := dockerOut(t, "exec", "--detach", containerName(running.LoopID), "sleep", "4321"); err != nil {
+		t.Fatalf("start a background process: %v (%s)", err, out)
+	}
+	before, _ := dockerOut(t, "inspect", "--format", "{{.Id}}", containerName(running.LoopID))
+	if err := rt.Halt(ctx, stopped.LoopID); err != nil {
+		t.Fatal(err)
+	}
+
+	next := New(Options{DefaultImage: testImage, EgressImage: testEgressImage, HealthTTL: time.Second})
+	next.IsolateNetworks(ctx)
+	mustEnsure(t, next, stopped)
+	if after, _ := dockerOut(t, "inspect", "--format", "{{.Id}}", containerName(running.LoopID)); after != before {
+		t.Errorf("the workstation was made again (%s, was %s), so what was installed in it is gone", after, before)
+	}
+	if out, err := dockerOut(t, "exec", containerName(running.LoopID), "pgrep", "-f", "sleep 4321"); err != nil {
+		t.Errorf("the background process ended: %v (%s)", err, out)
+	}
+	for name, spec := range map[string]runtime.Spec{"running": running, "stopped": stopped} {
+		network := next.loopNetwork(spec.LoopID)
+		if out, err := dockerOut(t, "network", "inspect", "--format", gatewayModeFormat, network); err != nil || out != network+" true isolated" {
+			t.Errorf("%s: the network reads %q (%v), want it internal and isolated", name, out, err)
+		}
+		if err := connect(spec, gateway[spec.LoopID], served); err == nil {
+			t.Errorf("%s: the workstation still reaches the host at %s", name, gateway[spec.LoopID])
+		}
+		for _, address := range bridgeAddresses(t, network) {
+			if err := connect(spec, address, served); err == nil {
+				t.Errorf("%s: the workstation reaches the host at %s", name, address)
+			}
+		}
+		if err := connect(spec, next.egressContainer(), 3128); err != nil {
+			t.Errorf("%s: the workstation lost the proxy: %v", name, err)
+		}
+	}
+	// a restart comes back on the new network too
+	if out, err := dockerOut(t, "restart", "--time", "1", containerName(running.LoopID)); err != nil {
+		t.Fatalf("restart: %v (%s)", err, out)
+	}
+	if err := connect(running, next.egressContainer(), 3128); err != nil {
+		t.Errorf("after a restart the workstation lost the proxy: %v", err)
+	}
+}
+
+// bridgeAddresses are the addresses the host has on a docker network's
+// bridge, as a container on it would dial them. Isolation leaves it no IPv4
+// one; an IPv6 link-local one is the kernel's to give.
+func bridgeAddresses(t *testing.T, network string) []string {
+	t.Helper()
+	networkID, err := dockerOut(t, "network", "inspect", "--format", "{{.Id}}", network)
+	if err != nil {
+		t.Fatalf("network inspect: %v (%s)", err, networkID)
+	}
+	bridge, err := net.InterfaceByName("br-" + networkID[:12])
+	if err != nil {
+		t.Skipf("the engine's bridges aren't on this machine: %v", err)
+	}
+	addresses, err := bridge.Addrs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var dialed []string
+	for _, address := range addresses {
+		ip := address.(*net.IPNet).IP
+		if ip.To4() != nil {
+			t.Errorf("the host has the IPv4 address %s on %s", ip, network)
+		}
+		if ip.IsLinkLocalUnicast() && ip.To4() == nil {
+			dialed = append(dialed, ip.String()+"%eth0", ip.String()+"%eth1")
+			continue
+		}
+		dialed = append(dialed, ip.String())
+	}
+	t.Logf("the host's addresses on %s: %v", network, addresses)
+	return dialed
+}
+
+// The wall's own network, where login checks and sign-ins run, is made
+// again as an isolated one too, with the proxy on it, and Langfuse under the
+// name the trace relay reaches it by.
+func TestTheWallsNetworkFromBeforeIsolationIsMadeAgain(t *testing.T) {
+	requireDocker(t)
+	ctx := context.Background()
+	image := "spool-egress-itest-isolate"
+	if out, err := dockerOut(t, "tag", testEgressImage, image); err != nil {
+		t.Fatalf("tag: %v (%s)", err, out)
+	}
+	rt := New(Options{DefaultImage: testImage, EgressImage: image})
+	langfuse := "spool-itest-langfuse-" + randomHex(4)
+	t.Cleanup(func() {
+		_, _ = dockerOut(t, "rm", "--force", rt.egressContainer(), langfuse)
+		_, _ = dockerOut(t, "network", "rm", rt.egressNetwork())
+		_, _ = dockerOut(t, "rmi", image)
+	})
+	if options, err := rt.isolatedGateway(ctx); err != nil || len(options) == 0 {
+		t.Skipf("the engine has no isolated gateway mode (%v)", err)
+	}
+	if out, err := dockerOut(t, "network", "create", "--internal", rt.egressNetwork()); err != nil {
+		t.Fatalf("create the old wall: %v (%s)", err, out)
+	}
+	if out, err := dockerOut(t, "run", "--detach", "--init", "--name", langfuse, "--label", "com.docker.compose.service="+langfuseService,
+		"--network", rt.egressNetwork(), "--network-alias", langfuseService, testImage, "sleep", "infinity"); err != nil {
+		t.Fatalf("run Langfuse's stand-in: %v (%s)", err, out)
+	}
+	if err := rt.ensureEgress(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := dockerOut(t, "network", "inspect", "--format", gatewayModeFormat, rt.egressNetwork()); err != nil || out != rt.egressNetwork()+" true isolated" {
+		t.Errorf("the wall reads %q (%v), want it internal and isolated", out, err)
+	}
+	for _, name := range []string{langfuseService, rt.egressContainer()} {
+		if out, err := dockerOut(t, "run", "--rm", "--network", rt.egressNetwork(), testImage, "getent", "hosts", name); err != nil {
+			t.Errorf("%s doesn't resolve on the wall: %v (%s)", name, err, out)
+		}
+	}
+}
+
+// A workstation taken off its loop network by a hub that stopped halfway
+// through isolating it is put back at its loop's next wake.
+func TestAWorkstationOffItsNetworkRejoinsIt(t *testing.T) {
+	rt := requireDocker(t)
+	spec := testSpec(t, rt)
+	mustEnsure(t, rt, spec)
+	name, network := containerName(spec.LoopID), rt.loopNetwork(spec.LoopID)
+	for _, member := range []string{name, rt.egressContainer()} {
+		if out, err := dockerOut(t, "network", "disconnect", "--force", network, member); err != nil {
+			t.Fatalf("disconnect %s: %v (%s)", member, err, out)
+		}
+	}
+	if out, err := dockerOut(t, "network", "rm", network); err != nil {
+		t.Fatalf("network rm: %v (%s)", err, out)
+	}
+	mustEnsure(t, rt, spec)
+	if out, err := dockerOut(t, "exec", name, "timeout", "5", "bash", "-c", "exec 3<>/dev/tcp/"+rt.egressContainer()+"/"+egressPort); err != nil {
+		t.Fatalf("the workstation has no way to the proxy after a wake: %v (%s)", err, out)
 	}
 }

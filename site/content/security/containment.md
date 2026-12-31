@@ -36,6 +36,9 @@ admin has decided it, the loop can't change it.
 An http MCP server you attach to a loop is reached through the hub, which adds
 its credential, so the loop calls the server without ever holding its secret.
 It cannot reach your control room API, your files, or the rest of your network.
+On a Docker Engine older than 28 it can reach services on your machine that
+listen on all its addresses; the hub warns at boot, and
+[Run Rulo as a service](../../run-a-hub/service/) says what to do.
 
 ## Bare loops
 

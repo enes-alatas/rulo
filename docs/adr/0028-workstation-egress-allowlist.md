@@ -1,6 +1,6 @@
 # ADR-0028: Workstation egress runs through an allowlist proxy
 
-Date: 2026-09-20 · Status: accepted · Amends: ADR-0017 (decision 9, "open egress") · Amended 2026-09-20 (decision 3: the hub entry is the MCP listener, #238); 2026-10-01 (consequences: a docker loop behind a loopback listener is refused, #474); 2026-10-01 (decision 3: the loop listener does not refuse a host.docker.internal Host, #508); 2026-10-05 (decision 4: a loop's own entries, keyed by its proxy token, #599); 2026-10-06 (decision 4: the operator's extra hosts are stored and change while the hub runs, #542); 2026-10-06 (decision 4: brokered MCP servers open no host, #622); 2026-10-07 (decision 4: a loop's own entries are removed, #626); 2026-10-08 (decision 5: the wall is ensured at every docker wake, #657); 2026-10-11 (decision 5: a rebuilt proxy image replaces the proxy, #715); 2026-10-16 (decision 1: each workstation has a network of its own, and no NET_RAW, #906); 2026-10-20 (decision 4: `*.example.com` is the domain form, #972); 2026-10-20 (decision 4: a domain form names a domain, not a top-level one, #981); 2026-11-29 (decision 4: a loop is known by the proxy's address on its network, for its team's hosts, #1737); 2026-12-24 (decision 4: the routes take a host with a port of its own, #2022); 2026-12-25 (decision 4: a loop asks for a host and an admin decides, #2043); 2026-12-25 (decision 4: the request's link is built from --public-url, #2049); 2026-12-25 (decision 4: a loop can't ask for the control room's own name, #2058); 2026-12-25 (decision 4: a decision wakes the asking loops, #2046); 2026-12-29 (decision 4: a request holds several hosts, #2072); 2026-12-29 (decision 4: a loop changes its waiting request, #2073)
+Date: 2026-09-20 · Status: accepted · Amends: ADR-0017 (decision 9, "open egress") · Amended 2026-09-20 (decision 3: the hub entry is the MCP listener, #238); 2026-10-01 (consequences: a docker loop behind a loopback listener is refused, #474); 2026-10-01 (decision 3: the loop listener does not refuse a host.docker.internal Host, #508); 2026-10-05 (decision 4: a loop's own entries, keyed by its proxy token, #599); 2026-10-06 (decision 4: the operator's extra hosts are stored and change while the hub runs, #542); 2026-10-06 (decision 4: brokered MCP servers open no host, #622); 2026-10-07 (decision 4: a loop's own entries are removed, #626); 2026-10-08 (decision 5: the wall is ensured at every docker wake, #657); 2026-10-11 (decision 5: a rebuilt proxy image replaces the proxy, #715); 2026-10-16 (decision 1: each workstation has a network of its own, and no NET_RAW, #906); 2026-10-20 (decision 4: `*.example.com` is the domain form, #972); 2026-10-20 (decision 4: a domain form names a domain, not a top-level one, #981); 2026-11-29 (decision 4: a loop is known by the proxy's address on its network, for its team's hosts, #1737); 2026-12-24 (decision 4: the routes take a host with a port of its own, #2022); 2026-12-25 (decision 4: a loop asks for a host and an admin decides, #2043); 2026-12-25 (decision 4: the request's link is built from --public-url, #2049); 2026-12-25 (decision 4: a loop can't ask for the control room's own name, #2058); 2026-12-25 (decision 4: a decision wakes the asking loops, #2046); 2026-12-29 (decision 4: a request holds several hosts, #2072); 2026-12-29 (decision 4: a loop changes its waiting request, #2073); 2026-12-31 (decisions 1 and 3: a loop network is isolated from the host, #2093)
 
 ## Context
 
@@ -116,6 +116,42 @@ by asking the agent nicely (#193).
    sees it, and a page that rebinds a name to 127.0.0.1 cannot know one, so
    the token is what keeps such a page out. The operator approved the change
    on 2026-10-01.
+
+   **Amendment (2026-12-31, #2093): a loop network is isolated from the
+   host.** Decision 1 and this one took `--internal` to leave no route to
+   the operator's machine. It leaves one: Docker gives the host an address
+   on every internal bridge network, so a workstation could connect to
+   anything the host serves on all its addresses, and the proxy never saw
+   it. Measured on Docker 29.4.2.
+   - **The host has no address on a new loop network.** The hub makes each
+     with the bridge driver's `isolated` gateway mode, for IPv4 and IPv6,
+     and the wall's own network, where login checks and sign-ins run, the
+     same way. The proxy still reaches the hub over the default bridge, as
+     before.
+   - **Existing networks are made again** at the hub's start, their loops
+     awake or not, since a network's options are fixed when it is made. If
+     Docker isn't up yet, that waits for the first docker loop's wake. A
+     hub with no docker loop leaves them alone, since they may be another
+     hub's on the same Docker (decision 4, #542). Each
+     container is taken off the old network and put on the new one, so a
+     workstation keeps its processes and what is installed in it;
+     connections open at that moment are cut.
+   - **It is tried once a hub run,** before any docker loop's turn, since a
+     later try could cut a loop off in the middle of one. When it fails, the
+     containers go back on the network as it was, the hub warns, and its
+     next start tries again.
+   - **It needs Docker Engine 28.** On an older one, or one whose version
+     the hub can't read, it makes the networks as before and warns. It
+     doesn't refuse to run: the operator can upgrade, or have the services
+     listen on 127.0.0.1. After an engine upgrade the hub has to be
+     restarted.
+   - **Networks from before the rename stay as they are** (ADR-0074). A
+     workstation still on one can reach the host until its loop's next wake
+     makes it again behind this wall. The hub doesn't cut it off sooner,
+     because the hub that a failed upgrade rolls back to needs that network
+     and puts no workstation back on one.
+
+   The operator approved closing this on 2026-12-31.
 
 4. **The allowlist is a default fleet-wide list, extendable per loop later.**
    The default is what a loop needs to do its job: Anthropic's API and Claude

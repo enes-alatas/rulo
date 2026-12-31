@@ -230,7 +230,8 @@ and a warning while the list isn't confirmed. A cloud loop never moves runtime.
 The session's GitHub reach is Claude's GitHub App through the account's connection,
 which covers every repository that GitHub user's installations do (ADR-0061).
 Each docker workstation sits on an internal network of its own, shared with
-the proxy alone and with no route off it; its only
+the proxy alone and with no route off it, the host's own address left out on
+Docker Engine 28 or later (#2093); its only
 way out is `rulo-egress-proxy`, a container running `cmd/rulo-egress` that
 forwards to the hosts in `internal/egress`, plus the operator's stored extra
 hosts (`/api/settings/egress`) and the loop's team's, and refuses the rest

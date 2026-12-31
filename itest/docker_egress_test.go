@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	dockerruntime "github.com/enes-alatas/rulo/internal/runtime/docker"
 )
 
 // dockerEgressAllowlist is the evidence #193 asked for: from inside a
@@ -439,4 +441,39 @@ func dockerAllowedLoopReachesItsHost(t *testing.T) {
 	hub.waitTurn("wsjoins", 90*time.Second, func(done turn) bool {
 		return strings.Contains(done.ResultText, "- "+host+": allowed by operator. It is open now.")
 	})
+}
+
+// dockerWorkstationCannotReachTheHost: a server on every address of the
+// host's answers no loop that connects to it past the proxy (#2093). The
+// loop tries the first address of its own subnet, where docker puts the
+// host on a network that isn't isolated. The proxy, tried the same way,
+// answers: the probe itself works.
+func dockerWorkstationCannotReachTheHost(t *testing.T) {
+	served := startHostReachableServer(t)
+	hub := startDockerServer(t, t.TempDir())
+	requireIsolatedGateway(t)
+	hub.createLoop("wshost", nil)
+	cleanupWorkstation(t, hub.loop("wshost").ID)
+	hub.scriptLoop("wshost", fmt.Sprintf(`!sh own=$(hostname -i); try() { timeout 5 bash -c "exec 3<>/dev/tcp/$1/$2" 2>/dev/null && echo "$3 reached" || echo "$3 refused"; }; `+
+		`try "${own%%.*}.1" %d host; try %s-proxy 3128 proxy`, served, egressTestWall)+"\n")
+	hub.message("wshost", "reach the host")
+	probed := hub.waitTurn("wshost", 90*time.Second, func(tn turn) bool {
+		return tn.Trigger == "message" && strings.HasPrefix(tn.ResultText, "sh: ")
+	})
+	if !strings.Contains(probed.ResultText, "host refused") || !strings.Contains(probed.ResultText, "proxy reached") {
+		t.Fatalf("a loop must reach the proxy and not the host, got:\n%s", probed.ResultText)
+	}
+}
+
+// requireIsolatedGateway skips on an engine before 28, which can't keep the
+// host off a loop network; the hub warns there instead (#2093).
+func requireIsolatedGateway(t *testing.T) {
+	t.Helper()
+	version, err := exec.Command("docker", "version", "--format", "{{.Server.Version}}").Output()
+	if err != nil {
+		t.Fatalf("reading the engine's version: %v", err)
+	}
+	if dockerruntime.ReachesTheHost(strings.TrimSpace(string(version))) {
+		t.Skipf("engine %s has no isolated gateway mode", strings.TrimSpace(string(version)))
+	}
 }

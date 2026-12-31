@@ -27,6 +27,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/enes-alatas/rulo/internal/claude"
@@ -72,6 +73,11 @@ type Runtime struct {
 	// loop's beside another's is no collision, but beside a proxy being
 	// replaced it is.
 	egressMu sync.RWMutex
+	// isolationTried is whether this run has moved the wall's network and
+	// the loop networks to isolated ones, or tried to (isolateNetworks).
+	isolationTried atomic.Bool
+	// hostReachableOnce says once a run that the engine can't isolate them.
+	hostReachableOnce sync.Once
 	// wallChecks and imageIDs share the reads a burst of wakes makes alike:
 	// the egress wall's check, and an image's ID (#1133).
 	wallChecks flight[struct{}]
@@ -239,6 +245,7 @@ func (rt *Runtime) Preflight(ctx context.Context) (string, error) {
 // read, not their sum (#1133). Nothing is provisioned, started or replaced
 // until the wall is up.
 func (rt *Runtime) Ensure(ctx context.Context, spec runtime.Spec) error {
+	isolating := rt.egressEnabled() && !rt.isolationTried.Load()
 	walled := make(chan error, 1)
 	go func() { walled <- rt.ensureEgress(ctx) }()
 	image := workstationImage(spec, rt.defaultImage)
@@ -256,9 +263,15 @@ func (rt *Runtime) Ensure(ctx context.Context, spec runtime.Spec) error {
 	if wallErr := <-walled; wallErr != nil {
 		return wallErr
 	}
-	// A workstation running on its loop network shows that network is up:
-	// docker removes no network a running container is on, and the proxy
-	// joined it before the workstation was provisioned. A wake that finds
+	// the wall's check may have taken the workstation off its network and
+	// put it back on another since it was read (isolateNetworks)
+	if isolating {
+		name, state, err = rt.workstation(ctx, spec.LoopID)
+	}
+	// A workstation running on its loop network shows that network is up,
+	// with the proxy on it: docker removes no network a container is on,
+	// and the proxy joins one before the workstation does, when it is
+	// provisioned and when the hub isolates its network. A wake that finds
 	// one so leaves the network unread. A proxy disconnected from it by
 	// hand is no longer rejoined by that wake, then, but by the next one
 	// that provisions the workstation, or replaces the proxy.
@@ -282,6 +295,9 @@ func (rt *Runtime) Ensure(ctx context.Context, spec runtime.Spec) error {
 	if err == nil {
 		var stale bool
 		if stale, err = rt.replaceStale(ctx, spec, name, state, current.id, current.err); err != nil || stale {
+			return err
+		}
+		if err := rt.rejoinLoopNetwork(ctx, spec.LoopID, name, state.Networks); err != nil {
 			return err
 		}
 	}

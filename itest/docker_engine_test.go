@@ -72,6 +72,7 @@ func TestDockerRows(t *testing.T) {
 		{"DockerAllowedLoopReachesItsHost", dockerAllowedLoopReachesItsHost},
 		{"DockerSessionExportsToTheRelay", dockerSessionExportsToTheRelay},
 		{"DockerWorkstationCannotReachTheAPI", dockerWorkstationCannotReachTheAPI},
+		{"DockerWorkstationCannotReachTheHost", dockerWorkstationCannotReachTheHost},
 		{"DockerEchoTurn", dockerEchoTurn},
 		{"DockerScriptedTurn", dockerScriptedTurn},
 		{"DockerHookRefusesASharedStateCommand", dockerHookRefusesASharedStateCommand},
