@@ -99,13 +99,16 @@ type containerState struct {
 	// Volume is the volume mounted as a workstation's home, "" for any
 	// other container.
 	Volume string `json:"-"`
+	// Runtime is the runtime docker runs the container under, "runc" for a
+	// plain one and gvisorRuntime for one under gVisor.
+	Runtime string `json:"-"`
 }
 
 func (rt *Runtime) inspectState(ctx context.Context, name string) (*containerState, error) {
 	// --type container matters: the loop's volume can share the name, and an
 	// unscoped inspect would resolve to it once the container is gone.
 	out, err := rt.command(ctx, queryTimeout, "inspect", "--type", "container",
-		"--format", `{"State":{{json .State}},"Image":{{json .Image}},"Labels":{{json .Config.Labels}},"Networks":{{json .NetworkSettings.Networks}},"Mounts":{{json .Mounts}}}`, name)
+		"--format", `{"State":{{json .State}},"Image":{{json .Image}},"Labels":{{json .Config.Labels}},"Networks":{{json .NetworkSettings.Networks}},"Mounts":{{json .Mounts}},"Runtime":{{json .HostConfig.Runtime}}}`, name)
 	if err != nil {
 		if notFound(err) {
 			return nil, errNotFound
@@ -118,11 +121,13 @@ func (rt *Runtime) inspectState(ctx context.Context, name string) (*containerSta
 		Labels   map[string]string
 		Networks map[string]json.RawMessage
 		Mounts   []struct{ Name, Destination string }
+		Runtime  string
 	}
 	if err := json.Unmarshal(bytes.TrimSpace(out), &inspected); err != nil {
 		return nil, fmt.Errorf("docker inspect %s: %w", name, err)
 	}
 	inspected.State.Image = inspected.Image
+	inspected.State.Runtime = inspected.Runtime
 	inspected.State.Posture = labelOf(inspected.Labels, postureKey)
 	inspected.State.EgressSpec = labelOf(inspected.Labels, egressSpecKey)
 	for _, mount := range inspected.Mounts {
@@ -229,6 +234,11 @@ func withImageRemedy(err error, image string, loopsOwn bool, runName string) err
 	if !noSuchImage(err) {
 		return err
 	}
+	return missingImage(image, loopsOwn, runName)
+}
+
+// missingImage is the error for an image that is not here.
+func missingImage(image string, loopsOwn bool, runName string) error {
 	if loopsOwn {
 		return fmt.Errorf("image %q is not in the local Docker, and the hub never pulls one: "+
 			"it is this loop's own image, so build or pull it under that name, "+

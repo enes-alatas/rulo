@@ -82,6 +82,8 @@ func testSpec(t *testing.T, rt *Runtime) runtime.Spec {
 		SessionID: "sess-" + randomHex(6),
 		MemMB:     512,
 		CPUs:      1,
+
+		Containment: testContainment(),
 	}
 }
 
@@ -636,6 +638,9 @@ func TestGetFileReadsWhatTheLoopCanRead(t *testing.T) {
 // address of the host's. One that was stopped then starts on the new
 // network.
 func TestALoopNetworkFromBeforeIsolationIsMadeAgain(t *testing.T) {
+	if testContainment() == runtime.ContainmentGVisor {
+		t.Skip("a workstation under gVisor is restarted for it: TestAGVisorWorkstationSurvivesItsNetworkBeingIsolated")
+	}
 	rt := requireDocker(t)
 	ctx := context.Background()
 	if options, err := rt.isolatedGateway(ctx); err != nil || len(options) == 0 {

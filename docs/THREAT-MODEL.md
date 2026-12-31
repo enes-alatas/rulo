@@ -1166,6 +1166,10 @@ the CLI (ADR-0018).
   on (ADR-0042).
 - **A workstation can't forge packets.** It runs without `NET_RAW`, so it
   can't pose as another container on a network it is on (ADR-0028).
+- **A loop whose containment is `gvisor` reaches gVisor's kernel, not the
+  machine's** (ADR-0077). It never runs a turn in plain Docker: a
+  workstation found there, or a registration of gVisor with any flag but
+  the two the hub asks for, is stopped, and the wake fails with the reason.
 - **One reading can't lift or stretch a login's plan cap.** A stream's
   plan-usage reading can only raise a window that hasn't reset, never
   moves that window's reset, and is refused with a reset beyond the
@@ -1196,6 +1200,15 @@ the CLI (ADR-0018).
   the hook guards against slips, not an adversary (ADR-0042).
 - **Docker's other default capabilities are kept.** Only `NET_RAW` is
   dropped (ADR-0028).
+- **A `standard` workstation shares the machine's kernel,** so a kernel flaw
+  it can reach is a way out of the container (ADR-0010).
+- **gVisor covers the workstation alone.** The egress proxy and the hub's
+  helper containers run on the machine's kernel, and a `gvisor` loop can
+  still send the proxy traffic. The helper that moves an old home reads
+  the loop's files as root, with no network, and runs nothing from them
+  (ADR-0077).
+- **The check of gVisor's flags catches mistakes,** not an operator who
+  wants to get round it (ADR-0077).
 - **A bare loop is uncontained.** It is a host process that can read
   everything the operator can, the data directory included (ADR-0017,
   SECURITY.md).
