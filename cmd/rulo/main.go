@@ -473,6 +473,18 @@ func main() {
 	if err := dockerRuntime.SetRelay(context.Background(), relaySettings(langfuse)); err != nil {
 		log.Warn("the trace relay's settings were not handed to the egress proxy; the next wake retries", "err", err)
 	}
+	// Only for a hub with a docker loop: one without never touches a wall
+	// that another hub on the daemon may be running (ADR-0028). Beside the
+	// rest of the start, which it would hold up by a second or so a loop. A
+	// docker loop that wakes meanwhile waits for it.
+	loopRecords, err := db.Loops().List(context.Background())
+	if err != nil {
+		log.Error("loops", "err", err)
+		os.Exit(1)
+	}
+	if slices.ContainsFunc(loopRecords, func(loopRecord *store.Loop) bool { return loopRecord.Runtime == store.RuntimeDocker }) {
+		go dockerRuntime.IsolateNetworks(context.Background())
+	}
 
 	// The installation tokens the hub mints for github-app connections are
 	// held nowhere but in the minter, so it is a redaction source of its
@@ -1391,7 +1403,9 @@ func selectDefaultRuntime(log *slog.Logger, choice string, runtimes map[string]r
 // workstation egress is up (ADR-0028). Both warnings describe a fleet that
 // runs — with open egress, or with contained loops that cannot wake until the
 // image exists — so neither is fatal. A wall on an engine without the
-// CVE-2024-29018 fix is up for HTTP and open for DNS, and says so too (#899).
+// CVE-2024-29018 fix is up for HTTP and open for DNS, and says so too (#899),
+// as does one on an engine that can't keep the host off a loop network
+// (#2093).
 func logEgressPosture(log *slog.Logger, rt *docker.Runtime) {
 	ctx := context.Background()
 	image, ready := rt.EgressWall(ctx)
@@ -1404,6 +1418,7 @@ func logEgressPosture(log *slog.Logger, rt *docker.Runtime) {
 	default:
 		log.Info("workstation egress allowlisted", "proxy_image", image)
 	}
+	rt.WarnIfHostReachable(ctx)
 	if version, err := rt.EngineVersion(ctx); err == nil && docker.ForwardsOutsideNames(version) {
 		log.Warn("this docker engine lets a workstation resolve outside names, which can carry data past the egress allowlist (CVE-2024-29018): "+
 			"use 26.0.0 or later, or 25.0.5 on 25.x, or 23.0.11 on 23.x", "engine", version)

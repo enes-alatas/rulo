@@ -45,7 +45,7 @@ On its first start, Rulo prints a one-time password for the user `admin`. Open h
 
 ## Security in brief
 
-- **Contained by default.** Each loop runs in its own container with an egress allowlist (**Settings → Egress**) and no route to your machine but one hub port, which serves only what loops use and never the control room or its API.
+- **Contained by default.** Each loop runs in its own container with an egress allowlist (**Settings → Egress**) and no route to your machine but one hub port, which serves only what loops use and never the control room or its API. This takes Docker Engine 28 or later: on an older one, a loop also reaches services on your machine that listen on all its addresses.
 - **Uncontained only when you ask.** Loops run with permission prompts bypassed. Without Docker, Rulo refuses to start rather than run them on your host; `--runtime bare` runs each one as a subprocess under your own account, with your network and your files, badged *uncontained*.
 - **Signed in.** The control room asks for a username and password, and scripts use the operator token (`rulo token`). Binding to localhost is not a boundary on its own.
 - **Secrets sealed.** Claude logins, bot tokens and connection secrets, and the setup-token if you still use one, are sealed under `hub.key` in the data directory. Back it up apart from `rulo.db`.

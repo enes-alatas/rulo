@@ -16,10 +16,16 @@ you own. The other Run a hub pages assume this layout:
 | The control room | `127.0.0.1:8080`, reached only through the proxy |
 | The proxy | Caddy on 443, with a certificate for `rulo.example.com` |
 
-Use Docker Engine 26.0.0 or later. Of the older lines, only a 25.x from
-25.0.5 and a 23.x from 23.0.11 are fixed; no 24.x is. Any other engine lets a workstation resolve outside
-names, which can carry data past the egress allowlist (CVE-2024-29018),
-and the hub warns at boot when it finds one.
+Use Docker Engine 28 or later. On an older one, a docker loop can connect to
+services on this machine that listen on all its addresses, such as a database
+on `0.0.0.0`, without passing the egress allowlist. The hub warns at boot when
+it finds one. If you can't upgrade yet, have those services listen on
+`127.0.0.1`. After upgrading Docker, restart the hub. As it starts, it closes
+this for the loops you already have, and warns if it can't.
+
+Engines before 26.0.0 also let a workstation resolve outside names, which can
+carry data past the allowlist (CVE-2024-29018), except a 25.x from 25.0.5 and a
+23.x from 23.0.11. The hub warns about that too.
 `docker version --format '{{.Server.Version}}'` prints yours.
 
 Each docker loop gets a network of its own, and Docker's default

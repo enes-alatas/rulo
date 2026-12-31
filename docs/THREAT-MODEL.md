@@ -1258,6 +1258,15 @@ the CLI (ADR-0018).
   A loop that keeps changing a request it has a part in can keep an admin from
   deciding it. That opens nothing, and pausing the loop ends it.
 - **The hub is reachable** on the loop listener's port and no other.
+- **The host's own services are out of reach** (#2093) on Docker Engine 28 or
+  later. The host has no address on a loop network, so a workstation can't
+  connect to what the host serves on all its addresses. The hub isolates the
+  networks it already has when it starts, or at the first docker loop's wake
+  if Docker isn't up yet. A workstation can still reach the host, and the hub
+  warns, on an older engine, on one whose version the hub can't read, and when
+  isolating its network failed, which the hub's next start tries again. One
+  still on a network from before the rename (ADR-0074) can until its loop's
+  next wake, and the hub doesn't warn of that.
 - **Outside names don't resolve** on the internal network, on Docker
   Engine 26.0.0 or later, or a 25.x from 25.0.5, or a 23.x from 23.0.11.
   Other engines forward them to the host's resolvers, and no 24.x is

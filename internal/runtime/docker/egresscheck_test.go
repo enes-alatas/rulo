@@ -27,7 +27,7 @@ func TestABurstOfWakesChecksTheWallOnce(t *testing.T) {
 		networkReads int
 	}{
 		{"running on its loop network", `{"Running":true}`, `{"rulo-egress-loop-'"${last#*-ws-}"'":{}}`, 0},
-		{"stopped", `{"Running":false}`, `{}`, wakeBurst},
+		{"stopped", `{"Running":false}`, `{"rulo-egress-loop-'"${last#*-ws-}"'":{}}`, wakeBurst},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -48,6 +48,7 @@ case "$*" in
 'network inspect --format '*' rulo-egress-loop-'*) echo true spool-ws-x ` + rt.egressContainer() + ` ;;
 *'{{.Id}}'*) echo sha256:1 ;;
 'inspect --format {{json .NetworkSettings.Networks}} '*) echo '` + proxyNetworks(rt, burstLoops()...) + `' ;;
+*'.State'*' rulo-egress-proxy') echo '{"State":{"Running":true},"Labels":{"` + legacyLabelPrefix + egressSpecKey + `":"` + rt.egressSpecHash("sha256:1") + `"},"Networks":{"rulo-egress":{}}}' ;;
 *'.State'*) echo '{"State":` + tc.state + `,"Image":"sha256:1","Labels":{"` + legacyLabelPrefix + postureKey + `":"--cap-drop NET_RAW --network rulo-egress-loop-'"${last#*-ws-}"'","` + legacyLabelPrefix + egressSpecKey + `":"` + rt.egressSpecHash("sha256:1") + `"},"Networks":` + tc.networks + `}' ;;
 esac
 `

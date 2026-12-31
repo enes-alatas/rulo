@@ -178,6 +178,14 @@ func (rt *Runtime) checkEgress(ctx context.Context) error {
 	if proxyFound.err == nil {
 		rt.relayProxyStarted(proxyFound.state.StartedAt)
 	}
+	// A hub stopped halfway through isolating the wall's network left the
+	// proxy off it.
+	if proxyFound.err == nil && !slices.Contains(proxyFound.state.Networks, rt.egressNetwork()) {
+		if err := rt.connectProxy(ctx, rt.egressNetwork()); err != nil {
+			return err
+		}
+	}
+	rt.isolateNetworks(ctx)
 	rt.joinLangfuse(ctx)
 	if err := rt.catchUpEgressFile(ctx); err != nil {
 		return err
@@ -197,8 +205,7 @@ func (rt *Runtime) ensureLoopNetwork(ctx context.Context, loopID string) error {
 	rt.egressMu.RLock()
 	defer rt.egressMu.RUnlock()
 	network := rt.loopNetwork(loopID)
-	members, err := rt.ensureInternalNetwork(ctx, network, rt.readNetwork(ctx, network),
-		labels("egress=loop-network", loopNetworkWallKey+"="+rt.egressNetwork(), "loop.id="+loopID)...)
+	members, err := rt.ensureInternalNetwork(ctx, network, rt.readNetwork(ctx, network), rt.loopNetworkLabels(loopID)...)
 	if err != nil {
 		return withPoolRemedy(err)
 	}
@@ -208,6 +215,11 @@ func (rt *Runtime) ensureLoopNetwork(ctx context.Context, loopID string) error {
 		return nil
 	}
 	return rt.connectProxy(ctx, network)
+}
+
+// loopNetworkLabels labels a loop's network with its wall and its loop.
+func (rt *Runtime) loopNetworkLabels(loopID string) []string {
+	return labels("egress=loop-network", loopNetworkWallKey+"="+rt.egressNetwork(), "loop.id="+loopID)
 }
 
 // connectProxy attaches the proxy to network, which is all a workstation
@@ -226,17 +238,23 @@ func (rt *Runtime) connectProxy(ctx context.Context, network string) error {
 // network of its wall. A running workstation would otherwise lose its way
 // out until its own next wake.
 func (rt *Runtime) reconnectLoopNetworks(ctx context.Context) error {
-	out, err := rt.command(ctx, queryTimeout, "network", "ls", "--format", "{{.Name}}",
-		"--filter", "label="+filterLabel(loopNetworkWallKey+"="+rt.egressNetwork()))
+	networks, err := rt.loopNetworks(ctx)
 	if err != nil {
 		return err
 	}
-	for _, network := range strings.Fields(string(out)) {
+	for _, network := range networks {
 		if err := rt.connectProxy(ctx, network); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// loopNetworks names every loop network of this wall.
+func (rt *Runtime) loopNetworks(ctx context.Context) ([]string, error) {
+	out, err := rt.command(ctx, queryTimeout, "network", "ls", "--format", "{{.Name}}",
+		"--filter", "label="+filterLabel(loopNetworkWallKey+"="+rt.egressNetwork()))
+	return strings.Fields(string(out)), err
 }
 
 // removeLoopNetwork takes a destroyed loop's network down. The proxy is
@@ -269,8 +287,11 @@ func (rt *Runtime) removeLoopNetwork(ctx context.Context, loopID string) error {
 // proxy's allowlist any more, and it holds the relay's ingest key, so a
 // workstation still behind it would keep a way out the operator can no
 // longer narrow until its loop next wakes, which may be never. Without it
-// such a workstation has no way out at all: the wall fails closed until
-// the wake that makes it again behind this one (ADR-0074). No home moves
+// such a workstation has no way to the internet until the wake that makes
+// it again behind this wall (ADR-0074). It can still connect to services
+// that listen on all the host's addresses (#2093): its old network is not
+// isolated, and the hub a failed upgrade rolls back to needs it as it is,
+// since that hub puts no workstation back on a network. No home moves
 // here. Best effort: a failure is logged, and the next start tries again.
 // A host with no daemon to reach has no proxy to remove, and is not told.
 //
@@ -372,14 +393,28 @@ func (rt *Runtime) ensureInternalNetwork(ctx context.Context, network string, re
 		}
 		return fields[1:], nil
 	}
-	argv := []string{"network", "create", "--internal"}
+	return nil, rt.createInternalNetwork(ctx, network, labels...)
+}
+
+// createInternalNetwork makes network, isolated where the engine can
+// (isolatedGateway). One made meanwhile by another caller is no error.
+func (rt *Runtime) createInternalNetwork(ctx context.Context, network string, labels ...string) error {
+	options, err := rt.isolatedGateway(ctx)
+	if err != nil {
+		return err
+	}
+	return rt.createNetwork(ctx, network, options, labels)
+}
+
+func (rt *Runtime) createNetwork(ctx context.Context, network string, options, labels []string) error {
+	argv := append([]string{"network", "create", "--internal"}, options...)
 	for _, label := range labels {
 		argv = append(argv, "--label", label)
 	}
 	if _, err := rt.command(ctx, startTimeout, append(argv, network)...); err != nil && !alreadyExists(err) {
-		return nil, err
+		return err
 	}
-	return nil, nil
+	return nil
 }
 
 // stateRead is one inspect of a container's state.
