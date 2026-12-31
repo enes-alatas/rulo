@@ -648,6 +648,28 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+      # The docker runtime's suite with its workstations under gVisor (#2099).
+      # In this job because branch protection requires it, and first because
+      # it takes about a minute. gVisor is pinned, so a release of its own
+      # can't turn every PR red: to move it, take the version and SHA256 from
+      # https://storage.googleapis.com/gvisor/releases/dists/release/main/binary-amd64/Packages
+      - name: install gVisor
+        env:
+          GVISOR_VERSION: "20261231.0"
+          GVISOR_SHA256: d2f16f65f82d3d8d2e6eb138de574f66d253bcb2adaceecd312d89ecd3e3f3ea
+        run: |
+          set -euo pipefail
+          deb="$RUNNER_TEMP/runsc.deb"
+          curl -fsSL --retry 3 -o "$deb" "https://storage.googleapis.com/gvisor/releases/pool/$GVISOR_VERSION/binary-amd64/runsc.deb"
+          echo "$GVISOR_SHA256  $deb" | sha256sum -c -
+          sudo dpkg -i "$deb"
+          sudo runsc install --runtime runsc-rulo -- --allow-suid --overlay2=none
+          sudo systemctl reload docker
+          echo "gVisor: $(runsc --version | head -n 1), Docker Engine $(docker version --format '{{.Server.Version}}')" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: docker workstations under gVisor
+        run: |
+          set -o pipefail
+          make itest-gvisor 2>&1 | tee go-test.log
       - name: integration tests (tier 2, vs fakeclaude)
         run: |
           set -o pipefail

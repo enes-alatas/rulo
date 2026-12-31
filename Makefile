@@ -12,7 +12,7 @@ COMMIT   ?= $(shell git rev-parse --short HEAD 2>/dev/null)
 BUILT_AT ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 LDFLAGS  := -X main.buildVersion=$(VERSION) -X main.buildCommit=$(COMMIT) -X main.buildTime=$(BUILT_AT)
 
-.PHONY: build dev test race itest perf-docker lint secret-scan workflow-lint fakeclaude egress hook vet vet-darwin e2e-context e2e-m1 ui ui-dev ui-shots site-shots ui-smoke ui-align demo site-video image image-multiarch site clean
+.PHONY: build dev test race itest itest-gvisor perf-docker lint secret-scan workflow-lint fakeclaude egress hook vet vet-darwin e2e-context e2e-m1 ui ui-dev ui-shots site-shots ui-smoke ui-align demo site-video image image-multiarch site clean
 
 build: ui
 	$(MAKE) server
@@ -79,6 +79,15 @@ itest: server fakeclaude egress
 	$(ITEST) -skip '^TestDockerRows$$' -parallel $(ITEST_PARALLEL) ./itest/... ./internal/runtime/docker/ || status=1; \
 	wait $$docker_rows || status=1; \
 	exit $$status
+
+# The docker runtime's suite with every workstation under gVisor (#2099). It
+# needs gVisor registered with docker as runsc-rulo (ADR-0077), and fails
+# without it. CI's `itest` job runs it before `make itest`.
+itest-gvisor: server fakeclaude egress
+	docker build -q -t spool-workstation-itest -f itest/testdata/workstation/Dockerfile bin >/dev/null
+	docker build -q -t spool-egress-itest -f docker/egress/Dockerfile bin >/dev/null
+	docker tag spool-egress-itest spool-egress-itest-docker
+	RULO_ITEST_CONTAINMENT=gvisor $(ITEST) ./internal/runtime/docker/
 
 # The perf smoke on docker workstations (#445): a hundred of them, so it is
 # not part of itest. It needs a daemon whose address pools hold a hundred

@@ -300,7 +300,9 @@ protection (#1) requires all three:
   what stops a broken filter from producing a green PR that ran nothing.
 - `checks` — tier 1 + lint + govulncheck, web, the secret scans, the
   workflow rules, the skills gate (ADR-0065).
-- `itest` — tier 2.
+- `itest` — tier 2, and before it the docker runtime's suite with its
+  workstations under gVisor (`make itest-gvisor`, #2099). The job installs
+  the gVisor version `ci.yml` pins and names it in the run's summary.
 
 `race` (#1269) runs tier 1 under Go's race detector (`make race`) on a pull
 request that sets the tier-1 filter, in parallel with `checks`. It needs a C
