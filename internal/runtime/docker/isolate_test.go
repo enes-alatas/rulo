@@ -282,6 +282,7 @@ case "$*" in
 'inspect --format {{json .NetworkSettings.Networks}} '*) echo '` + proxyNetworks(rt, "l1", "other") + `' ;;
 *'{{.Id}}'*) echo sha256:1 ;;
 *'.State'*' rulo-egress-proxy') echo '{"State":{"Running":true},"Labels":{"` + legacyLabelPrefix + egressSpecKey + `":"` + rt.egressSpecHash("sha256:1") + `"},"Networks":{"rulo-egress":{}}}' ;;
+*'.State'*' rulo-ws-other'|*'.State'*' langfuse-1') echo '{"State":{"Running":true},"Runtime":"runc"}' ;;
 *'.State'*) echo 'Error: No such object' >&2; exit 1 ;;
 esac
 `

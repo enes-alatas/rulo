@@ -124,7 +124,7 @@ func (rt *Runtime) openNetworks(ctx context.Context) ([]string, error) {
 
 // isolateNetworks makes each of openNetworks again as an isolated one. A
 // network's options are fixed when it is made, so it is made again under
-// its containers, which keep running (isolateNetwork).
+// its containers (isolateNetwork).
 //
 // It runs once a hub run, in the first check of the wall that finds the
 // proxy up. Every docker turn follows a check, so no turn is in flight for
@@ -151,8 +151,10 @@ func (rt *Runtime) isolateNetworks(ctx context.Context) {
 
 // isolateNetwork makes a network of the wall again as an isolated one. Its
 // containers are taken off it and put back on, running or stopped, so what
-// is installed and running in them stays; a connection open across it is
-// cut. When a step fails they go back on the network as it was.
+// is installed in them stays. What is running in them stays too, except in a
+// workstation under gVisor, which is restarted (connectContainer). A
+// connection open across the network is cut. When a step fails they go back
+// on the network as it was.
 func (rt *Runtime) isolateNetwork(ctx context.Context, network string) error {
 	networkLabels := labels("egress=network")
 	if loopID, ok := strings.CutPrefix(network, rt.loopNetwork("")); ok {
@@ -235,10 +237,27 @@ func (rt *Runtime) rejoinLoopNetwork(ctx context.Context, loopID, container stri
 	return rt.connectContainer(ctx, network, container)
 }
 
+// connectContainer puts container on network. gVisor reads its networks as
+// the container starts and sees none that joins later, so a workstation
+// running under it is off while it is connected. A hub stopped in between
+// leaves it off, and its loop's next wake starts it.
 func (rt *Runtime) connectContainer(ctx context.Context, network, container string, options ...string) error {
+	state, err := rt.inspectState(ctx, container)
+	if err != nil {
+		return err
+	}
+	restart := state.Running && state.Runtime == gvisorRuntime
+	if restart {
+		if _, err := rt.command(ctx, startTimeout, "stop", container); err != nil {
+			return err
+		}
+	}
 	argv := append([]string{"network", "connect"}, options...)
 	if _, err := rt.command(ctx, startTimeout, append(argv, network, container)...); err != nil && !alreadyConnected(err) {
 		return err
 	}
-	return nil
+	if restart {
+		_, err = rt.command(ctx, startTimeout, "start", container)
+	}
+	return err
 }

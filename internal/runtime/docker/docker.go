@@ -244,7 +244,21 @@ func (rt *Runtime) Preflight(ctx context.Context) (string, error) {
 // read waits on another: a wake that finds all three up costs the slowest
 // read, not their sum (#1133). Nothing is provisioned, started or replaced
 // until the wall is up.
+//
+// A loop under gVisor takes more care around the same steps
+// (ensureOnGVisor).
 func (rt *Runtime) Ensure(ctx context.Context, spec runtime.Spec) error {
+	switch spec.Containment {
+	case "", runtime.ContainmentStandard:
+		return rt.ensureWorkstation(ctx, spec)
+	case runtime.ContainmentGVisor:
+		return rt.ensureOnGVisor(ctx, spec)
+	default:
+		return fmt.Errorf("unknown containment %q", spec.Containment)
+	}
+}
+
+func (rt *Runtime) ensureWorkstation(ctx context.Context, spec runtime.Spec) error {
 	isolating := rt.egressEnabled() && !rt.isolationTried.Load()
 	walled := make(chan error, 1)
 	go func() { walled <- rt.ensureEgress(ctx) }()
@@ -324,22 +338,28 @@ func (rt *Runtime) Ensure(ctx context.Context, spec runtime.Spec) error {
 // reports whether it did. current is the ID the image names now, or the
 // error reading it gave.
 // An image that is not here any more replaces nothing: there would be
-// nothing to provision from.
+// nothing to provision from. A loop under gVisor whose workstation is in
+// plain docker can't go on as it is, though, so that is an error.
 func (rt *Runtime) replaceStale(ctx context.Context, spec runtime.Spec, container string, state *containerState, current string, err error) (bool, error) {
 	image := workstationImage(spec, rt.defaultImage)
+	// read from docker, not only from the posture label, which is our word
+	onWrongRuntime := spec.Containment == runtime.ContainmentGVisor && state.Runtime != gvisorRuntime
 	switch {
+	case errors.Is(err, errNotFound) && onWrongRuntime:
+		return false, fmt.Errorf("the loop's workstation has to be made again under gVisor: %w",
+			missingImage(image, image != rt.defaultImage, rt.runName))
 	case errors.Is(err, errNotFound):
 		return false, nil
 	case err != nil:
 		return false, err
-	case current == state.Image && state.Posture == rt.posture(spec) && !rt.moveDue(spec.LoopID, state.Volume):
+	case current == state.Image && state.Posture == rt.posture(spec) && !onWrongRuntime && !rt.moveDue(spec.LoopID, state.Volume):
 		return false, nil
 	case current != state.Image:
 		slog.Default().Info("workstation image changed", "loop", spec.LoopName, "image", image,
 			"old", shortID(state.Image), "new", shortID(current))
-	case state.Posture != rt.posture(spec):
+	case state.Posture != rt.posture(spec) || onWrongRuntime:
 		slog.Default().Info("workstation posture changed", "loop", spec.LoopName,
-			"old", state.Posture, "new", rt.posture(spec))
+			"old", state.Posture, "new", rt.posture(spec), "runs_under", state.Runtime)
 	default:
 		slog.Default().Info("workstation home moves to its new volume", "loop", spec.LoopName)
 	}
@@ -374,13 +394,24 @@ func (rt *Runtime) provision(ctx context.Context, spec runtime.Spec) error {
 		return err
 	}
 	rt.remember(spec.LoopID, containerName(spec.LoopID))
-	if _, err := rt.command(ctx, runTimeout, runArgv(spec, volume, rt.defaultImage, rt.workstationNetworkArgs(spec))...); err != nil {
+	if _, err := rt.command(ctx, runTimeout, runArgv(spec, volume, rt.defaultImage, rt.postureArgs(spec))...); err != nil {
 		// A half-finished earlier provision can have left the container
 		// created but not running; then the name is taken and starting the
 		// existing one is the right move.
 		if !nameInUse(err) {
 			image := workstationImage(spec, rt.defaultImage)
 			return withImageRemedy(err, image, image != rt.defaultImage, rt.runName)
+		}
+		// What holds the name may be in plain docker, where a loop under
+		// gVisor never starts. Its next wake makes that one again.
+		if spec.Containment == runtime.ContainmentGVisor {
+			state, err := rt.inspectState(ctx, containerName(spec.LoopID))
+			if err != nil {
+				return err
+			}
+			if state.Runtime != gvisorRuntime {
+				return fmt.Errorf("the workstation %s is not under gVisor, so it was not started; the loop's next wake makes it again", containerName(spec.LoopID))
+			}
 		}
 		if _, err := rt.command(ctx, startTimeout, "start", containerName(spec.LoopID)); err != nil {
 			return err
@@ -557,8 +588,8 @@ func labelArgs(spec runtime.Spec) []string {
 // as PID 1 under tini (--init reaps orphans that exec'd claudes leave
 // behind), restart unless-stopped so the workstation outlives daemon
 // restarts, the loop's volume as its home, and no published ports
-// (ADR-0017). It sits on network, and is denied NET_RAW (ADR-0028).
-func runArgv(spec runtime.Spec, volume, defaultImage string, network []string) []string {
+// (ADR-0017). It is run with postureArgs, and is denied NET_RAW (ADR-0028).
+func runArgv(spec runtime.Spec, volume, defaultImage string, postureArgs []string) []string {
 	argv := []string{
 		"run", "--pull=never", "--detach", "--init",
 		"--name", containerName(spec.LoopID),
@@ -568,9 +599,9 @@ func runArgv(spec runtime.Spec, volume, defaultImage string, network []string) [
 		// another container on its network.
 		"--cap-drop", "NET_RAW",
 	}
-	argv = append(argv, network...)
+	argv = append(argv, postureArgs...)
 	argv = append(argv, labelArgs(spec)...)
-	argv = append(argv, labelFlags(postureKey+"="+workstationPosture(network))...)
+	argv = append(argv, labelFlags(postureKey+"="+workstationPosture(postureArgs))...)
 	if spec.MemMB > 0 {
 		argv = append(argv, "--memory", strconv.Itoa(spec.MemMB)+"m")
 	}
@@ -581,26 +612,32 @@ func runArgv(spec runtime.Spec, volume, defaultImage string, network []string) [
 }
 
 // postureLabel records the posture a workstation was provisioned under:
-// the capability it is denied and the network it sits on. Both are fixed
-// at docker run, so a workstation under another posture, such as one from
-// before loop networks, is replaced as a rebuilt image's is. It is read
-// under either prefix, so the rename alone replaces nothing (ADR-0074).
+// the capability it is denied, the runtime it is under when that isn't
+// docker's own, and the network it sits on. All are fixed at docker run,
+// so a workstation under another posture, such as one from before loop
+// networks, is replaced as a rebuilt image's is. It is read under either
+// prefix, so the rename alone replaces nothing (ADR-0074).
 const postureKey = "ws.posture"
 
 // workstationPosture is the posture label's value for a workstation
-// provisioned with network.
-func workstationPosture(network []string) string {
-	return strings.Join(append([]string{"--cap-drop", "NET_RAW"}, network...), " ")
+// provisioned with postureArgs.
+func workstationPosture(postureArgs []string) string {
+	return strings.Join(append([]string{"--cap-drop", "NET_RAW"}, postureArgs...), " ")
 }
 
-// workstationNetworkArgs puts a loop's workstation on its loop network.
-func (rt *Runtime) workstationNetworkArgs(spec runtime.Spec) []string {
-	return rt.networkArgs(rt.loopNetwork(spec.LoopID))
+// postureArgs are the run arguments that differ with a loop's posture: gVisor
+// when that is its containment, and its loop network.
+func (rt *Runtime) postureArgs(spec runtime.Spec) []string {
+	network := rt.networkArgs(rt.loopNetwork(spec.LoopID))
+	if spec.Containment == runtime.ContainmentGVisor {
+		return append([]string{"--runtime", gvisorRuntime}, network...)
+	}
+	return network
 }
 
 // posture is the posture a workstation for spec is provisioned under now.
 func (rt *Runtime) posture(spec runtime.Spec) string {
-	return workstationPosture(rt.workstationNetworkArgs(spec))
+	return workstationPosture(rt.postureArgs(spec))
 }
 
 // workstationImage is the image a loop's workstation is provisioned from:

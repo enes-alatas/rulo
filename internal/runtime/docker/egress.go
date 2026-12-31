@@ -236,7 +236,8 @@ func (rt *Runtime) connectProxy(ctx context.Context, network string) error {
 
 // reconnectLoopNetworks attaches a newly provisioned proxy to every loop
 // network of its wall. A running workstation would otherwise lose its way
-// out until its own next wake.
+// out until its own next wake, as one under gVisor does all the same: it
+// has the old proxy's address until then (openWayToProxy).
 func (rt *Runtime) reconnectLoopNetworks(ctx context.Context) error {
 	networks, err := rt.loopNetworks(ctx)
 	if err != nil {
@@ -435,8 +436,9 @@ func (rt *Runtime) ensureEgressProxy(ctx context.Context, imageID string, imageE
 		// or a hub that has moved to another port — is the wrong wall, and
 		// its run arguments are fixed at creation. Replacing it is cheap: its
 		// one state, the operator's extra hosts, is the hub's to copy back
-		// in, and a workstation reconnects to the name. With its image gone
-		// there is nothing to replace it from, so it is kept.
+		// in, and a workstation reconnects to the name. One under gVisor
+		// has no way out until its loop's next wake (ADR-0077). With its
+		// image gone there is nothing to replace it from, so it is kept.
 		if state.EgressSpec != rt.egressSpecHash(imageID) {
 			slog.Default().Info("egress proxy configuration changed", "image", rt.egressImage, "id", shortID(imageID))
 			if _, rmErr := rt.command(ctx, startTimeout, "rm", "--force", rt.egressContainer()); rmErr != nil && !notFound(rmErr) {

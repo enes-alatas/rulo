@@ -36,6 +36,16 @@ var (
 // loops have host workspaces instead.
 const WorkstationHome = "/home/loop"
 
+// The containments a docker loop's workstation can have (ADR-0077).
+const (
+	// ContainmentStandard is a plain docker container, which shares the
+	// machine's kernel.
+	ContainmentStandard = "standard"
+	// ContainmentGVisor is a container under gVisor, whose own kernel
+	// stands between the loop and the machine's.
+	ContainmentGVisor = "gvisor"
+)
+
 // Spec is everything a runtime needs for one wake of one loop. Plain data —
 // no live channels, no callbacks, no store types.
 type Spec struct {
@@ -52,6 +62,9 @@ type Spec struct {
 	Image string  // workstation image; never empty for runtimes that use it
 	MemMB int     // workstation memory limit
 	CPUs  float64 // workstation CPU limit
+	// Containment is what a docker workstation runs under (ADR-0077),
+	// ContainmentStandard when it is "". Other runtimes ignore it.
+	Containment string
 
 	Model  string
 	Effort string // ""|low|medium|high|xhigh|max

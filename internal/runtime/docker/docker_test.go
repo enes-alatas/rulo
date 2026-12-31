@@ -126,11 +126,11 @@ func TestEgressShapesTheWorkstation(t *testing.T) {
 		}
 	}
 
-	open := (&Runtime{}).workstationNetworkArgs(runtime.Spec{LoopID: "abc"})
+	open := (&Runtime{}).postureArgs(runtime.Spec{LoopID: "abc"})
 	if !reflect.DeepEqual(open, []string{"--add-host", "host.docker.internal:host-gateway"}) {
 		t.Errorf("without a proxy image the workstation must keep its own way to the hub, got %q", open)
 	}
-	walled := walledRT.workstationNetworkArgs(runtime.Spec{LoopID: "abc"})
+	walled := walledRT.postureArgs(runtime.Spec{LoopID: "abc"})
 	if !reflect.DeepEqual(walled, []string{"--network", "rulo-egress-loop-abc"}) {
 		t.Errorf("walled workstation networkArgs = %q", walled)
 	}
