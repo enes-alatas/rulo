@@ -276,6 +276,9 @@ loop listener.
   message, a turn, problem text, a connection's config, a secret or a
   token; `get_mission`, under `configure`, is the one tool that answers
   with a mission.
+- No tool sets a loop's containment, so an agent can't take a loop out of
+  gVisor; `get_loop` shows it. An admin sets it in the hub's API (ADR-0077,
+  #2096).
 - `configure`'s tools act on docker loops alone. `create_loop` makes one
   on the hub's default image and limits, in no team, and is refused on a
   hub with no docker; `update_loop` and `get_mission` refuse a bare loop
@@ -1170,6 +1173,8 @@ the CLI (ADR-0018).
   machine's** (ADR-0077). It never runs a turn in plain Docker: a
   workstation found there, or a registration of gVisor with any flag but
   the two the hub asks for, is stopped, and the wake fails with the reason.
+  A loop moved to gVisor has its old workstation stopped at once, or after
+  the turn in flight, with whatever ran in its background.
 - **One reading can't lift or stretch a login's plan cap.** A stream's
   plan-usage reading can only raise a window that hasn't reset, never
   moves that window's reset, and is refused with a reset beyond the

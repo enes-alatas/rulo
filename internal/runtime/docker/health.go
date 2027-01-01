@@ -67,13 +67,35 @@ func parseFleet(out []byte) map[string]runtime.Health {
 		if loopID == "" {
 			continue
 		}
-		health := runtime.Health{Up: row.State == "running"}
+		health := runtime.Health{Up: row.State == "running", Containment: containmentOf(row.Labels)}
 		if !health.Up {
 			health.Detail = row.Status
 		}
 		fleet[loopID] = health
 	}
 	return fleet
+}
+
+// containmentOf reads a workstation's containment off its posture label in
+// docker ps's rendering, which shows no runtime. The label is written by the
+// docker run that chose the runtime, and neither changes after. It is for
+// saying what a workstation runs under; whether a turn may run in it is
+// asked of docker itself (ensureOnGVisor).
+func containmentOf(labels string) string {
+	posture := labelValue(labels, labelPrefix+postureKey)
+	if strings.Contains(" "+posture+" ", " --runtime "+gvisorRuntime+" ") {
+		return runtime.ContainmentGVisor
+	}
+	return runtime.ContainmentStandard
+}
+
+// healthChanged has the next Health read docker again, after the hub made,
+// started or stopped a workstation: a verdict from before would contradict
+// what it just did.
+func (rt *Runtime) healthChanged() {
+	rt.healthMu.Lock()
+	defer rt.healthMu.Unlock()
+	rt.healthAt = time.Time{}
 }
 
 // labelValue pulls one key out of docker ps's comma-joined "k=v,k=v" label

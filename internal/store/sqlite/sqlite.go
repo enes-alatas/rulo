@@ -246,7 +246,7 @@ const loopCols = `id, name, mission, model, workspace_mode, workspace_path, repo
 	workstation_off, status, current_session_id, current_pid, created_at, updated_at,
 	runtime, image, mem_mb, cpus, hub_mcp_token, rotate_pending, rotate_reason, handoff_note, prompt_hash, model_refusal,
 	slack_app_token, slack_bot_token, slack_bot_user_id, slack_bot_name, slack_team_id, slack_team_name,
-	owner_slack_user_id, owner_slack_dm_channel`
+	owner_slack_user_id, owner_slack_dm_channel, containment`
 
 var loopReadCols = loopCols + `,
 	created_by, updated_by, doing, doing_at, hub_mcp_token_hash <> '', hub_mcp_token_hash,
@@ -299,7 +299,7 @@ func (table loops) scanLoop(row interface{ Scan(...any) error }) (*store.Loop, e
 		&loopRecord.RotatePending, &loopRecord.RotateReason, &loopRecord.HandoffNote, &loopRecord.PromptHash, &loopRecord.ModelRefusal,
 		&loopRecord.SlackAppToken, &loopRecord.SlackBotToken, &loopRecord.SlackBotUserID, &loopRecord.SlackBotName,
 		&loopRecord.SlackTeamID, &loopRecord.SlackTeamName,
-		&loopRecord.OwnerSlackUserID, &loopRecord.OwnerSlackDMChannel,
+		&loopRecord.OwnerSlackUserID, &loopRecord.OwnerSlackDMChannel, &loopRecord.Containment,
 		&loopRecord.CreatedBy, &loopRecord.UpdatedBy, &loopRecord.Doing, &loopRecord.DoingAt, &loopRecord.HasHubToken, &loopRecord.HubTokenHash,
 		&loopRecord.CloudAllowlistDigest, &loopRecord.CloudAllowlistConfirmedAt, &cloudCheck, &loopRecord.CloudScriptDigest, &loopRecord.PausedBy, &loopRecord.Team,
 		&loopRecord.BackgroundRunning, &loopRecord.BackgroundEnded, &loopRecord.BackgroundEndedBy, &fixedWakes, &loopRecord.TeamClaudeLogin,
@@ -396,6 +396,9 @@ func (table loops) Create(ctx context.Context, loopRecord *store.Loop) error {
 	if loopRecord.Subagents == "" {
 		loopRecord.Subagents = store.SubagentsAllowed
 	}
+	if loopRecord.Containment == "" && loopRecord.Runtime == store.RuntimeDocker {
+		loopRecord.Containment = store.ContainmentStandard
+	}
 	// a loop with no token keeps no hash: the empty string's would read as
 	// a token held, and the unique index would refuse a second such loop
 	// (#1213)
@@ -412,7 +415,7 @@ func (table loops) Create(ctx context.Context, loopRecord *store.Loop) error {
 	}
 	defer tx.Rollback()
 	_, err = tx.ExecContext(ctx, `INSERT INTO loops (`+loopCols+`, hub_mcp_token_hash, team) VALUES
-		(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULLIF(?, ''))`,
+		(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULLIF(?, ''))`,
 		loopRecord.ID, loopRecord.Name, loopRecord.Mission, loopRecord.Model, loopRecord.WorkspaceMode, loopRecord.WorkspacePath, loopRecord.RepoPath,
 		loopRecord.WorktreePath, loopRecord.Branch, loopRecord.TickIntervalSec, loopRecord.MinWakeSec, loopRecord.MaxWakeSec,
 		loopRecord.IdleTimeoutSec, loopRecord.Pacing, loopRecord.Effort, loopRecord.Subagents, loopRecord.DailyCapUSD, loopRecord.ClaudeLogin,
@@ -424,7 +427,7 @@ func (table loops) Create(ctx context.Context, loopRecord *store.Loop) error {
 		loopRecord.HandoffNote, loopRecord.PromptHash, loopRecord.ModelRefusal,
 		sealer.seal(loopRecord.SlackAppToken), sealer.seal(loopRecord.SlackBotToken), loopRecord.SlackBotUserID, loopRecord.SlackBotName,
 		loopRecord.SlackTeamID, loopRecord.SlackTeamName,
-		loopRecord.OwnerSlackUserID, loopRecord.OwnerSlackDMChannel, hash, loopRecord.Team)
+		loopRecord.OwnerSlackUserID, loopRecord.OwnerSlackDMChannel, loopRecord.Containment, hash, loopRecord.Team)
 	if err != nil && strings.Contains(err.Error(), "UNIQUE") {
 		return store.ErrDuplicate
 	}
@@ -501,6 +504,9 @@ func (table loops) Edit(ctx context.Context, id string, edit store.LoopEdit) (*s
 	}
 	if edit.ClaudeLogin != nil {
 		set("claude_login", *edit.ClaudeLogin)
+	}
+	if edit.Containment != nil {
+		set("containment", *edit.Containment)
 	}
 	if edit.Cloud != nil {
 		set("cloud_repo", edit.Cloud.Repo)
@@ -889,8 +895,8 @@ func (table loops) SetWorkstationOff(ctx context.Context, id string, off bool, u
 func (table loops) Rehome(ctx context.Context, id, workspacePath string, memMB int, cpus float64, updatedAt int64) error {
 	res, err := table.db.ExecContext(ctx,
 		`UPDATE loops SET runtime=?, workspace_mode=?, workspace_path=?, repo_path='', worktree_path='', branch='',
-		 mem_mb=?, cpus=?, updated_at=? WHERE id=?`,
-		store.RuntimeDocker, store.WorkspaceNone, workspacePath, memMB, cpus, updatedAt, id)
+		 mem_mb=?, cpus=?, containment=?, updated_at=? WHERE id=?`,
+		store.RuntimeDocker, store.WorkspaceNone, workspacePath, memMB, cpus, store.ContainmentStandard, updatedAt, id)
 	if err != nil {
 		return err
 	}

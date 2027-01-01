@@ -1,6 +1,6 @@
 # ADR-0053: The hub checks each loop's health, and tells the owner once when a problem opens and once when it clears
 
-Date: 2026-10-14 · Status: accepted (operator decision of 2026-10-12 on #754 for the shape, and of 2026-10-14 on #764 for the three defaults below) · Relates to: ADR-0017, ADR-0026, ADR-0029, ADR-0047 · Amended: 2026-11-01 (item 9 added: turn_stuck, #1142); 2026-11-01 (item 10 added: wake_missed, #1143); 2026-11-01 (item 11 added: send_failed, #1144); 2026-11-02 (item 9: the turn limit checked outside the actor, #1260); 2026-11-08 (item 3: an operator-ended turn is not counted, #1420); 2026-11-14 (item 11: an acknowledgement silences its failures for a while, #1588); 2026-11-18 (item 12 added: usage_limit, #1649)
+Date: 2026-10-14 · Status: accepted (operator decision of 2026-10-12 on #754 for the shape, and of 2026-10-14 on #764 for the three defaults below) · Relates to: ADR-0017, ADR-0026, ADR-0029, ADR-0047 · Amended: 2026-11-01 (item 9 added: turn_stuck, #1142); 2026-11-01 (item 10 added: wake_missed, #1143); 2026-11-01 (item 11 added: send_failed, #1144); 2026-11-02 (item 9: the turn limit checked outside the actor, #1260); 2026-11-08 (item 3: an operator-ended turn is not counted, #1420); 2026-11-14 (item 11: an acknowledgement silences its failures for a while, #1588); 2026-11-18 (item 12 added: usage_limit, #1649); 2027-01-01 (item 4: containment_pending is calm, #2096)
 
 ## Context
 
@@ -53,6 +53,10 @@ an amendment here.
    - `unauthenticated`, which the login notice tells;
    - `powered_off`, which the operator chose;
    - `not_provisioned`, which raises no alert (ADR-0017).
+
+   **Amendment (2027-01-01, #2096):** nor does `containment_pending`, a
+   workstation the hub stopped for a change of containment, until a wake is
+   tried (ADR-0077).
 
    If it is still down when the grace period ends, the problem opens,
    dated from when it went down. The grace period is **5 minutes**

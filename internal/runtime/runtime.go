@@ -124,6 +124,10 @@ type Health struct {
 	// yet, or it was removed. The caller, which knows whether the loop has
 	// ever run, decides which (#55).
 	Missing bool
+	// Containment is what the workstation was made to run under, running
+	// or stopped (ADR-0077), "" for a runtime that has none or a loop that
+	// has no workstation.
+	Containment string
 }
 
 // Runtime owns a loop's workstation: it provisions it, execs claude inside

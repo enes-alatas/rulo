@@ -28,6 +28,9 @@ import (
 // team, and update_loop and get_mission refuse a bare loop, which can read
 // the operator token, and a cloud loop, whose session reaches the
 // claude.ai account.
+//
+// None of them takes a containment: an agent never raises or lowers what a
+// loop runs under (ADR-0077). get_loop shows it.
 
 // configureSettings are the settings create_loop and update_loop take:
 // a nil field is one the call leaves alone, or to the default on a
