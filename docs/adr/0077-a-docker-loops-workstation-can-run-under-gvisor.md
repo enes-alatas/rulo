@@ -1,6 +1,6 @@
 # ADR-0077: A docker loop's workstation can run under gVisor
 
-Date: 2026-12-31 · Status: accepted (the operator approved the design on #2092 on 2026-12-31, in a direct message to Terra) · Relates to: ADR-0010, ADR-0017, ADR-0018, ADR-0028
+Date: 2026-12-31 · Amended: 2027-01-01 (#2096) · Status: accepted (the operator approved the design on #2092 on 2026-12-31, in a direct message to Terra) · Relates to: ADR-0010, ADR-0017, ADR-0018, ADR-0028
 
 ## Context
 
@@ -59,6 +59,30 @@ found:
 
 An admin will choose a loop's containment in the hub's API and the control
 room (#2096, #2097). Until those land, every loop is `standard`.
+
+**Amendment (2027-01-01, #2096):** an admin chooses it in the hub's API, as
+the design on #2092 says:
+- **Choosing.** A docker loop is given a containment when it is created or
+  later. A bare or cloud loop has none, and giving it one is refused. So is
+  `gvisor` on a machine that fails item 2's check, with what to run, and the
+  loop stays as it was. The management tools can't set it; `get_loop` shows
+  it.
+- **Moving to `gvisor`** stops the old workstation as soon as no Claude
+  process runs in it: at once for a sleeping loop, otherwise after the turn
+  in flight. This ends its background commands. The next wake makes the new
+  one. Until a wake is tried the loop is down for a reason of its own,
+  `containment_pending`, which is calm like `not_provisioned` (ADR-0021): it
+  raises no alert and opens no problem. A wake that fails ends it.
+- **Moving to `standard`** waits for the next wake.
+- **Each wake reads the choice from the store.** One that can't read it makes
+  no workstation and fails, and the loop says why until it has one.
+- **What the API answers.** `containment` is the one chosen, and
+  `workstation_containment` is what the workstation runs under now. The
+  second is read from the label the hub puts on the container when it makes
+  it. Item 3's check before a turn still asks Docker.
+- **A refused wake keeps its reason.** A `gvisor` loop that can't start,
+  or one moved back that can't, says why until it has a workstation, where
+  other loops show what Docker says of the stopped container.
 
 ## Consequences
 

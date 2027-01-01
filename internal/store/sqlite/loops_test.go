@@ -876,3 +876,58 @@ func TestACloudLoopWithNoTokenKeepsNoHash(t *testing.T) {
 		t.Errorf("a row written with the empty string's hash still holds a token after the migration (%v)", err)
 	}
 }
+
+// A hub upgraded from before the choice has every docker loop on standard
+// and no other loop on anything. A loop is created and rehomed onto
+// standard, and an edit that names no containment leaves it alone
+// (ADR-0077).
+func TestLoopsAreOnStandardContainmentUntilMoved(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "test.db")
+	db, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	for id, loopRuntime := range map[string]string{"l1": store.RuntimeDocker, "l2": store.RuntimeBare, "l3": store.RuntimeCloud} {
+		if err := db.Loops().Create(ctx, &store.Loop{ID: id, Name: id, Status: store.StatusActive, WorkspaceMode: store.WorkspaceNone,
+			Runtime: loopRuntime, Pacing: store.PacingFixed, CreatedAt: 1, UpdatedAt: 1}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := func(when, id, containment string) {
+		t.Helper()
+		if loopRecord, err := db.Loops().Get(ctx, id); err != nil || loopRecord.Containment != containment {
+			t.Errorf("%s, %s is on %q (%v), want %q", when, id, loopRecord.Containment, err, containment)
+		}
+	}
+	want("created", "l1", store.ContainmentStandard)
+	want("created", "l2", "")
+	for _, stmt := range []string{
+		`ALTER TABLE loops DROP COLUMN containment`,
+		`DELETE FROM schema_migrations WHERE version = '0100_loop_containment.sql'`,
+	} {
+		if _, err := db.db.ExecContext(ctx, stmt); err != nil {
+			t.Fatalf("rewinding the schema: %v", err)
+		}
+	}
+	db.Close()
+	if db, err = Open(path); err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	want("upgraded", "l1", store.ContainmentStandard)
+	want("upgraded", "l2", "")
+	want("upgraded", "l3", "")
+
+	gvisor, mission := store.ContainmentGVisor, "another"
+	for _, edit := range []store.LoopEdit{{Containment: &gvisor}, {Mission: &mission}} {
+		if _, err := db.Loops().Edit(ctx, "l1", edit); err != nil {
+			t.Fatal(err)
+		}
+		want("edited", "l1", store.ContainmentGVisor)
+	}
+	if err := db.Loops().Rehome(ctx, "l2", "/home/loop", 4096, 2, 2); err != nil {
+		t.Fatal(err)
+	}
+	want("rehomed", "l2", store.ContainmentStandard)
+}

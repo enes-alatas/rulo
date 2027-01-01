@@ -18,6 +18,9 @@ import (
 type manageLoopSettings struct {
 	Name    string `json:"name"`
 	Runtime string `json:"runtime"`
+	// Containment is what the loop was chosen to run under, standard or
+	// gvisor, "" for a bare or cloud loop (ADR-0077).
+	Containment string `json:"containment"`
 	// Model is "" for the hub's default.
 	Model string `json:"model"`
 	// Effort is "" for the model's default.
@@ -101,7 +104,7 @@ type listConnectionsIn struct{}
 func (server *Server) addGetLoop(mcpServer *mcp.Server) {
 	mcp.AddTool(mcpServer, &mcp.Tool{
 		Name: "get_loop",
-		Description: "A loop's settings, by its name: runtime, model, effort, pacing, wake range, " +
+		Description: "A loop's settings, by its name: runtime, containment, model, effort, pacing, wake range, " +
 			"fixed wake times, idle timeout, daily cap, Claude login and team; the connections it holds, by name and " +
 			"kind; and for Telegram and Slack whether it has a bot, with the bot's public name. " +
 			"No mission, message or credential.",
@@ -137,7 +140,7 @@ func (server *Server) getLoopTool() func(context.Context, *mcp.CallToolRequest, 
 			return nil, getLoopOut{}, errors.New("internal error; try again")
 		}
 		settings := manageLoopSettings{
-			Name: loopRecord.Name, Runtime: loopRecord.Runtime, Model: loopRecord.Model, Effort: loopRecord.Effort,
+			Name: loopRecord.Name, Runtime: loopRecord.Runtime, Containment: loopRecord.Containment, Model: loopRecord.Model, Effort: loopRecord.Effort,
 			Pacing: loopRecord.Pacing, TickIntervalSec: loopRecord.TickIntervalSec,
 			MinWakeSec: loopRecord.MinWakeSec, MaxWakeSec: loopRecord.MaxWakeSec, IdleTimeoutSec: loopRecord.IdleTimeoutSec,
 			FixedWakes: loopRecord.FixedWakes, DailyCapUSD: loopRecord.DailyCapUSD, ClaudeLogin: loopRecord.ClaudeLogin, Team: loopRecord.Team,

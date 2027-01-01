@@ -103,6 +103,11 @@ const (
 	RuntimeDocker = "docker" // long-lived container + volume workstation
 	RuntimeCloud  = "cloud"  // a Claude Code cloud session (ADR-0056)
 
+	// What a docker loop's workstation runs under (ADR-0077): a plain
+	// container, or one behind gVisor's own kernel.
+	ContainmentStandard = "standard"
+	ContainmentGVisor   = "gvisor"
+
 	// A loop's surface: the chat platform it has an identity on, if any
 	// (ADR-0029: at most one, attached after the loop exists).
 	SurfaceTelegram = "telegram"
@@ -523,6 +528,10 @@ type Loop struct {
 	Image   string  `json:"image"`   // workstation image; "" = the server default
 	MemMB   int     `json:"mem_mb"`  // workstation memory limit
 	CPUs    float64 `json:"cpus"`    // workstation CPU limit
+	// Containment is what the operator chose for a docker loop's workstation
+	// to run under, standard or gvisor, and "" for a bare or cloud loop
+	// (ADR-0077). An admin may change it later, unlike the rest here.
+	Containment string `json:"containment"`
 
 	TickIntervalSec int    `json:"tick_interval_sec"`
 	MinWakeSec      int    `json:"min_wake_sec"`
@@ -1187,6 +1196,7 @@ type LoopEdit struct {
 	Subagents   *string
 	DailyCapUSD *float64
 	ClaudeLogin *string
+	Containment *string
 	// Cloud replaces a cloud loop's repos and environment whole.
 	Cloud *CloudSetup
 	// RevokeHubToken forgets the loop's hub token in the same statement, as
@@ -1348,6 +1358,7 @@ type LoopStore interface {
 	// Rehome makes a bare loop a docker one whose workspace is workspacePath,
 	// the workstation's home, sized memMB and cpus. The host workspace it
 	// leaves is no longer the loop's: repo, worktree and branch are cleared.
+	// Its containment is standard.
 	// Written from the actor goroutine, like the power intent (#624).
 	// ErrNotFound if the loop is gone.
 	Rehome(ctx context.Context, id, workspacePath string, memMB int, cpus float64, updatedAt int64) error

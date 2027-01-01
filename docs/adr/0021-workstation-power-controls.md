@@ -1,6 +1,6 @@
 # ADR-0021: The operator can power a workstation, and switched-off is not down
 
-Date: 2026-08-20 · Status: accepted · Amended: 2026-09-24 (item 5, model_unrecognized), 2026-09-27 (item 5, down_reason values), 2026-09-28 (item 5, a rejected login), 2026-09-29 (item 5, one tick through a rejected login), 2026-10-01 (item 5, hub_unreachable)
+Date: 2026-08-20 · Status: accepted · Amended: 2026-09-24 (item 5, model_unrecognized), 2026-09-27 (item 5, down_reason values), 2026-09-28 (item 5, a rejected login), 2026-09-29 (item 5, one tick through a rejected login), 2026-10-01 (item 5, hub_unreachable), 2027-01-01 (item 5, containment_pending)
 
 ## Context
 
@@ -101,6 +101,11 @@ reachable. Rendered naively, a successful power-off shows up as the alert
    loop retries on the crash ladder, and the queue keeps one tick as it
    does through a rejected login. A handoff turn is let run, since its note
    needs no tools and the rotation it is for still happens.
+
+   **Amendment (2027-01-01, #2096):** `down_reason` gains
+   `containment_pending`: the hub stopped the workstation because its loop's
+   containment changed, and the next wake brings it up (ADR-0077). It is
+   calm, like `not_provisioned`, until a wake is tried.
 6. **A switched-off workstation stays off.** While the intent stands, ticks are
    skipped — not queued, so power-on is not met by a backlog of stale wakes —
    and inbound messages go to the loop's stored inbox without waking it. They

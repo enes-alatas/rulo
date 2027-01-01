@@ -129,10 +129,11 @@ next sign-in shows the page again.
 - `list_loops`: each loop's name, runtime, state, whether it is paused
   and whether `resume_loop` can resume it, its health (`ok`, `warning`
   or `failing`) and when its latest turn started.
-- `get_loop`, by the loop's name: its runtime, model, effort, pacing,
-  wake range, fixed wake times, idle timeout, daily cap, Claude login
-  and team; the connections it holds, by name and kind; and for
-  Telegram and Slack whether it has a bot, with the bot's public name.
+- `get_loop`, by the loop's name: its runtime, containment, model,
+  effort, pacing, wake range, fixed wake times, idle timeout, daily
+  cap, Claude login and team; the connections it holds, by name and
+  kind; and for Telegram and Slack whether it has a bot, with the bot's
+  public name.
 - `list_teams`: each team's name, description, home channel, Claude
   login and loops.
 - `list_connections`: each connection's name and kind, the loop it is

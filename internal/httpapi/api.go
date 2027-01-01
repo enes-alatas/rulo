@@ -96,6 +96,9 @@ type Server struct {
 	// RuntimeAvailable answers whether a runtime kind can host a new loop
 	// right now; wired in cmd so this package stays free of runtime imports.
 	RuntimeAvailable func(ctx context.Context, kind string) error
+	// GVisorReady says why a workstation can't run under gVisor on this
+	// machine, nil when it can (ADR-0077). Choosing gVisor asks it.
+	GVisorReady func(ctx context.Context) error
 	// LoopListenerReachable answers whether a docker workstation can reach
 	// the loop listener; an error is the reason, naming the fix (#474). A
 	// docker loop that cannot would come up looking healthy and never talk.
@@ -518,6 +521,9 @@ const (
 	codeLoopListenerUnreachable = "loop_listener_unreachable"
 	// A cloud loop on a hub whose Settings → Cloud is not green (ADR-0056).
 	codeCloudNotReady = "cloud_not_ready"
+	// gVisor was chosen for a loop on a machine where it isn't registered
+	// with docker as the hub asks for it (ADR-0077).
+	codeGVisorNotReady = "gvisor_not_ready"
 )
 
 func writeJSON(w http.ResponseWriter, code int, body any) {
@@ -578,6 +584,11 @@ type loopView struct {
 	// with no running actor, and after a restart that lost the request.
 	Rehoming          bool   `json:"rehoming"`
 	WorkstationDetail string `json:"workstation_detail,omitempty"`
+	// WorkstationContainment is what a docker loop's workstation runs under
+	// now. It differs from Loop.Containment, the one chosen, from a change
+	// until the loop's next wake, and is "" while there is no workstation
+	// or the hub hasn't looked yet (ADR-0077).
+	WorkstationContainment string `json:"workstation_containment"`
 	// ContextTokens is the context occupancy the last finished turn of the
 	// loop's current session measured at its final API call — what the next
 	// prompt would carry into the window. Measured at that turn, not a live
@@ -600,8 +611,8 @@ type loopView struct {
 	// is Loop.Model; a refused one says so in Loop.ModelRefusal.
 	ResolvedModel string `json:"resolved_model"`
 	// DownReason says why the workstation is not up, empty while it is:
-	// powered_off, not_provisioned, unauthenticated, unreachable or
-	// hub_unreachable (ADR-0021).
+	// powered_off, not_provisioned, unauthenticated, unreachable,
+	// hub_unreachable or containment_pending (ADR-0021, ADR-0077).
 	DownReason string `json:"down_reason"`
 	// CappedUntil is when a capped loop wakes: the latest reset among the
 	// plan windows over their thresholds (ADR-0047), the next local day for
@@ -775,6 +786,9 @@ func (server *Server) view(ctx context.Context, loopRecord *store.Loop) *loopVie
 		out.WorkstationUp = health.Up
 		out.WorkstationDetail = health.Detail
 		out.DownReason = actor.DownReason()
+		if loopRecord.Runtime == store.RuntimeDocker {
+			out.WorkstationContainment = actor.WorkstationContainment()
+		}
 		if problems := actor.Problems(); len(problems) > 0 {
 			out.Problems, out.Health = problems, loop.Health(problems)
 		}
@@ -901,6 +915,7 @@ type createLoopReq struct {
 	Image           string  `json:"image"`          // docker only; "" = the server's default image
 	MemMB           int     `json:"mem_mb"`         // docker only; 0 = 4096 (ADR-0017)
 	CPUs            float64 `json:"cpus"`           // docker only; 0 = 2
+	Containment     string  `json:"containment"`    // docker only; ""(=standard)|standard|gvisor (ADR-0077)
 	WorkspacePath   string  `json:"workspace_path"` // bare only; empty = no workspace
 	WorkspaceMode   string  `json:"workspace_mode"` // "auto" (default) | "dir" | "none"
 	TickIntervalSec int     `json:"tick_interval_sec"`
@@ -948,6 +963,26 @@ func subagentsRefusal(subagents, loopRuntime string) string {
 		return "subagents can't be turned off on a cloud loop: the hub starts its session with no say over its tools"
 	}
 	return ""
+}
+
+// containmentRefusal says why a loop on loopRuntime can't have containment,
+// or nil when it can. gVisor is refused on a machine that can't run it, with
+// what to do about it, so no loop is left that can't wake (ADR-0077).
+func (server *Server) containmentRefusal(ctx context.Context, containment, loopRuntime string) *requestError {
+	switch {
+	case containment != store.ContainmentStandard && containment != store.ContainmentGVisor:
+		return refusalf(400, "", "containment must be 'standard' or 'gvisor'")
+	case loopRuntime != store.RuntimeDocker:
+		return refusalf(400, "", "containment applies to docker loops only")
+	case containment == store.ContainmentStandard:
+		return nil
+	case server.GVisorReady == nil:
+		return refusalf(409, codeGVisorNotReady, "this hub can't check for gVisor")
+	}
+	if err := server.GVisorReady(ctx); err != nil {
+		return refusalf(409, codeGVisorNotReady, "%v", err)
+	}
+	return nil
 }
 
 // maxDailyCapUSD bounds a loop's daily cap: past it a cap is a typo, not
@@ -1065,6 +1100,11 @@ func (server *Server) prepareLoop(ctx context.Context, req *createLoopReq) (*sto
 	if refusal := subagentsRefusal(req.Subagents, loopRuntime); refusal != "" {
 		return nil, refusalf(400, "", "%s", refusal)
 	}
+	if req.Containment != "" {
+		if refusal := server.containmentRefusal(ctx, req.Containment, loopRuntime); refusal != nil {
+			return nil, refusal
+		}
+	}
 	if refusal := dailyCapRefusal(req.DailyCapUSD); refusal != "" {
 		return nil, refusalf(400, "", "%s", refusal)
 	}
@@ -1124,6 +1164,7 @@ func (server *Server) prepareLoop(ctx context.Context, req *createLoopReq) (*sto
 		if loopRecord.CPUs == 0 {
 			loopRecord.CPUs = 2
 		}
+		loopRecord.Containment = defaultStr(req.Containment, store.ContainmentStandard)
 	}
 
 	if telegram := server.Surfaces[store.SurfaceTelegram]; loopRecord.TGBotToken != "" && telegram != nil {
@@ -1317,6 +1358,7 @@ type patchLoopReq struct {
 	Subagents       *string  `json:"subagents"`
 	DailyCapUSD     *float64 `json:"daily_cap_usd"`
 	ClaudeLogin     *string  `json:"claude_login"`
+	Containment     *string  `json:"containment"` // docker only
 	TickIntervalSec *int     `json:"tick_interval_sec"`
 	MinWakeSec      *int     `json:"min_wake_sec"`
 	MaxWakeSec      *int     `json:"max_wake_sec"`
@@ -1420,6 +1462,15 @@ func (server *Server) handlePatchLoop(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		edit.DailyCapUSD = req.DailyCapUSD
+	}
+	// one the loop already has is no choice, so a client that sends every
+	// setting back can still edit a loop whose gVisor is gone
+	if req.Containment != nil && *req.Containment != loopRecord.Containment {
+		if refusal := server.containmentRefusal(r.Context(), *req.Containment, loopRecord.Runtime); refusal != nil {
+			server.refuse(w, refusal)
+			return
+		}
+		edit.Containment = req.Containment
 	}
 	putOn := ""
 	if req.ClaudeLogin != nil {

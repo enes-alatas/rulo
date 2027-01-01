@@ -468,6 +468,10 @@ type loopView struct {
 		Since   int64  `json:"since"`
 	} `json:"problems"`
 	Health string `json:"health"`
+	// Containment is the one chosen, WorkstationContainment the one the
+	// workstation runs under now (ADR-0077).
+	Containment            string `json:"containment"`
+	WorkstationContainment string `json:"workstation_containment"`
 }
 
 type turn struct {

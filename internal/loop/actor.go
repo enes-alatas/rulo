@@ -76,6 +76,10 @@ const (
 	// not connect, so the loop cannot send anything (#476). The workstation
 	// cannot reach the hub's loop listener, or the hub refused its token.
 	DownReasonHubUnreachable = "hub_unreachable"
+	// DownReasonContainmentPending: the loop was moved to gVisor, and the
+	// hub stopped the workstation it had in a plain container (ADR-0077).
+	// Calm: the next wake makes the one under gVisor.
+	DownReasonContainmentPending = "containment_pending"
 )
 
 // The operator's power controls, as passed to Power.
@@ -276,6 +280,10 @@ type Actor struct {
 	turnStartedAt atomic.Int64  // when the latest turn started, which answers every wake owed before it
 	wakeMu        sync.Mutex    // orders opening, acknowledging and clearing wake_missed, which run on three goroutines
 	problemsMu    sync.Mutex    // one read of the open problems at a time, so the last one stored is the newest
+
+	// containmentSnap is what the loop's workstation runs under as last
+	// seen, a string, for REST reads: "" while the hub knows of none.
+	containmentSnap atomic.Value
 
 	// The turn clock (#1260), read by the turn check outside the actor, so
 	// an actor that stopped answering mid-turn is caught as well as a slow
@@ -489,6 +497,15 @@ type Actor struct {
 	// fires at it (#1982).
 	releaseAt    int64
 	releaseTimer *time.Timer
+
+	// ensureRefusal is why a loop under gVisor, one leaving it, or one whose
+	// containment can't be read, last failed to get its workstation, ""
+	// once it has it; haltedForMove is whether the hub stopped the one it
+	// had in a plain container, until the next is up; moveTried is whether
+	// a wake was tried since the containment last changed (ADR-0077).
+	ensureRefusal string
+	haltedForMove bool
+	moveTried     bool
 }
 
 func NewActor(deps Deps, loopRecord *store.Loop) *Actor {
@@ -914,6 +931,10 @@ func (actor *Actor) handleCmd(command cmd) {
 		actor.loop.MemMB, actor.loop.CPUs = token.MemMB, token.CPUs
 		actor.paused = actor.loop.Status == store.StatusPaused
 		actor.loginMoved(login)
+		actor.loop.Containment = actor.storedContainment(command.loop.Containment, token.Containment)
+		if actor.loop.Containment != token.Containment {
+			actor.containmentChanged()
+		}
 		if token.ModelRefusal != "" && actor.loop.ModelRefusal == "" {
 			// An edit of the model cleared the refusal in the same statement:
 			// a new model, or the same one saved again, since access may have
@@ -1139,6 +1160,7 @@ func (actor *Actor) pump() {
 
 func (actor *Actor) wake() {
 	ctx := context.Background()
+	actor.moveTried = true
 	// the thresholds this wake will judge its turns by, read once
 	actor.armPct, actor.forcePct = RotationThresholds(ctx, actor.deps.Store.Settings(), actor.log())
 	if actor.loop.CurrentSessionID != "" && actor.loop.CurrentSessionID == actor.unwritten {
@@ -1225,7 +1247,7 @@ func (actor *Actor) wake() {
 	// The loop still reads its pre-wake state while Ensure builds or pulls
 	// the workstation, so this is the only sign that a wake is under way.
 	actor.ensureSnap.Store(true)
-	err = loopRuntime.Ensure(ctx, spec)
+	err = actor.ensure(ctx, loopRuntime, spec)
 	actor.ensureSnap.Store(false)
 	if err != nil {
 		actor.log().Error("workstation not ready", "err", err)
@@ -1646,6 +1668,7 @@ func (actor *Actor) wakeSpec(fresh bool, prompt string, connections []*store.Con
 		Image:              actor.loop.Image,
 		MemMB:              actor.loop.MemMB,
 		CPUs:               actor.loop.CPUs,
+		Containment:        actor.loop.Containment,
 		AppendSystemPrompt: prompt,
 		PartialMessages:    actor.deps.PartialMessages,
 	}
@@ -2298,6 +2321,7 @@ func (actor *Actor) handleProcExit() {
 	actor.idleTimer.Stop()
 	_ = actor.deps.Store.Loops().SetRuntime(context.Background(), actor.loop.ID, actor.loop.CurrentSessionID, 0)
 	actor.storeHubEvent("proc_exit", fmt.Sprintf(`{"pid":%d,"code":%d}`, pid, exit.Code))
+	actor.leavePlainContainer()
 
 	wasDraining := actor.state == StateDraining
 	inTurn := actor.turn != nil
@@ -3077,14 +3101,14 @@ func (actor *Actor) power(verb string) error {
 		// is not asked: it may replace a workstation whose image was rebuilt
 		// (#715), which only a wake, with no turn in flight, may do.
 		if actor.proc == nil {
-			err = loopRuntime.Ensure(ctx, spec)
+			err = actor.ensure(ctx, loopRuntime, spec)
 		}
 		if err == nil {
 			actor.setWorkstationOff(false)
 		}
 	case PowerRestart:
 		if err = loopRuntime.Halt(ctx, actor.loop.ID); err == nil {
-			err = loopRuntime.Ensure(ctx, spec)
+			err = actor.ensure(ctx, loopRuntime, spec)
 		}
 		if err == nil {
 			actor.setWorkstationOff(false)
@@ -3092,7 +3116,7 @@ func (actor *Actor) power(verb string) error {
 	case PowerRecreate:
 		if err = loopRuntime.Destroy(ctx, actor.loop.ID); err == nil {
 			actor.forgetSession(ctx, store.EndReasonLost)
-			err = loopRuntime.Ensure(ctx, spec)
+			err = actor.ensure(ctx, loopRuntime, spec)
 		}
 		if err == nil {
 			actor.setWorkstationOff(false)
@@ -3207,6 +3231,7 @@ func (actor *Actor) checkWorkstation() {
 		actor.wsReason = ""
 		actor.wsDetail = ""
 		actor.healthSnap.Store(workstationSnap{Health: runtime.Health{Up: false, Detail: poweredOffDetail}})
+		actor.readContainment()
 		actor.watchDown()
 		actor.publishState()
 		actor.publishWorkstation()
@@ -3217,6 +3242,8 @@ func (actor *Actor) checkWorkstation() {
 		actor.setWorkstationDown(DownReasonUnreachable, fmt.Sprintf("no %q runtime available", actor.loop.Runtime))
 		return
 	}
+	// one the move didn't stop, as when the hub went down in between
+	actor.leavePlainContainer()
 	if needsClaudeToken(loopRuntime) {
 		token, err := actor.claudeToken(context.Background())
 		switch {
@@ -3233,11 +3260,20 @@ func (actor *Actor) checkWorkstation() {
 	ctx, cancel := context.WithTimeout(context.Background(), healthCheckTimeout)
 	defer cancel()
 	health, err := loopRuntime.Health(ctx, actor.loop.ID)
+	if err == nil {
+		actor.noteContainment(health)
+	}
 	switch {
 	case err != nil:
 		actor.setWorkstationDown(DownReasonUnreachable, err.Error())
 	case health.Up:
 		actor.setWorkstationUp()
+	case actor.ensureRefusal != "":
+		// docker's word on a stopped workstation says less than why the
+		// wake would not start it
+		actor.setWorkstationDown(DownReasonUnreachable, actor.ensureRefusal)
+	case containmentKnown(health) && actor.moving() && !actor.moveTried:
+		actor.setWorkstationDown(DownReasonContainmentPending, containmentPendingDetail)
 	case health.Missing && !actor.wsEverUp:
 		// never built: nothing has been lost
 		actor.setWorkstationDown(DownReasonNotProvisioned, health.Detail)
@@ -3258,11 +3294,12 @@ func (actor *Actor) healthInterval() time.Duration {
 }
 
 // setWorkstationDown records a workstation that is not up, and why. Every
-// reason but not_provisioned raises the workstation_down alert: a loop that
-// has never been woken has lost nothing, and its next wake builds the machine.
+// reason but the two calm ones raises the workstation_down alert: a loop that
+// has never been woken, or was just moved to gVisor, has lost nothing, and
+// its next wake builds the machine.
 func (actor *Actor) setWorkstationDown(reason, detail string) {
 	actor.healthSnap.Store(workstationSnap{Health: runtime.Health{Up: false, Detail: detail}, reason: reason})
-	alert := reason != DownReasonNotProvisioned
+	alert := reason != DownReasonNotProvisioned && reason != DownReasonContainmentPending
 	if actor.wsReason == reason && actor.wsDetail == detail && actor.wsDown == alert {
 		return
 	}
@@ -3343,6 +3380,7 @@ func (actor *Actor) publishWorkstation() {
 		"up":          health.Up,
 		"down_reason": actor.DownReason(),
 		"detail":      health.Detail,
+		"containment": actor.WorkstationContainment(),
 	}})
 }
 
@@ -3592,14 +3630,18 @@ const (
 
 // WakeFailure reports how the loop's last try to run failed, "" when it
 // did not (safe from any goroutine). A workstation that is down outranks
-// the rest, as it does in the loop's state; one down for a calm reason
-// (switched off, or not built yet, which the first wake does) is not a
-// failure, and reads "". The record is the actor's memory only, so a hub
-// restart forgets it until the next try.
+// the rest, as it does in the loop's state. One down for a calm reason is
+// not a failure, and reads "":
+//   - switched off by the operator;
+//   - not built yet, which the next wake does;
+//   - stopped for a change of containment, until a wake is tried.
+//
+// The record is the actor's memory only, so a hub restart forgets it until
+// the next try.
 func (actor *Actor) WakeFailure() string {
 	if actor.State() == StateWorkstationDown {
 		switch actor.DownReason() {
-		case DownReasonPoweredOff, DownReasonNotProvisioned:
+		case DownReasonPoweredOff, DownReasonNotProvisioned, DownReasonContainmentPending:
 			return ""
 		}
 		return WakeFailureWorkstation

@@ -320,15 +320,16 @@ func (rt *Runtime) ensureWorkstation(ctx context.Context, spec runtime.Spec) err
 		return rt.provision(ctx, spec)
 	case err != nil:
 		return err
-	case state.Paused:
+	case state.Running && !state.Paused:
+		return nil
+	}
+	defer rt.healthChanged()
+	if state.Paused {
 		_, err := rt.command(ctx, startTimeout, "unpause", name)
 		return err
-	case state.Running:
-		return nil
-	default:
-		_, err := rt.command(ctx, startTimeout, "start", name)
-		return err
 	}
+	_, err = rt.command(ctx, startTimeout, "start", name)
+	return err
 }
 
 // replaceStale replaces the workstation, keeping its volume, when the image
@@ -394,6 +395,7 @@ func (rt *Runtime) provision(ctx context.Context, spec runtime.Spec) error {
 		return err
 	}
 	rt.remember(spec.LoopID, containerName(spec.LoopID))
+	defer rt.healthChanged()
 	if _, err := rt.command(ctx, runTimeout, runArgv(spec, volume, rt.defaultImage, rt.postureArgs(spec))...); err != nil {
 		// A half-finished earlier provision can have left the container
 		// created but not running; then the name is taken and starting the
@@ -503,6 +505,7 @@ func (rt *Runtime) Reap(ctx context.Context, loopID string, pid int) error {
 // switched the workstation off, and Ensure starts it again with everything
 // still on it.
 func (rt *Runtime) Halt(ctx context.Context, loopID string) error {
+	defer rt.healthChanged()
 	if _, err := rt.command(ctx, startTimeout, "stop", rt.container(ctx, loopID)); err != nil && !notFound(err) {
 		return err
 	}

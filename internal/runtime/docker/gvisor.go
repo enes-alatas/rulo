@@ -56,6 +56,10 @@ func (rt *Runtime) ensureOnGVisor(ctx context.Context, spec runtime.Spec) error 
 	return rt.openWayToProxy(ctx, spec)
 }
 
+// GVisorReady says why a loop's workstation can't run under gVisor on this
+// machine, for validating the choice. Each wake checks again.
+func (rt *Runtime) GVisorReady(ctx context.Context) error { return rt.gvisorReady(ctx) }
+
 // gvisorReady checks docker's registration of gVisor. A registration with
 // no path is refused too: docker shows one made by runtime type that way,
 // with none of its flags.
@@ -74,7 +78,7 @@ func (rt *Runtime) gvisorReady(ctx context.Context) error {
 	gvisor, ok := registered[gvisorRuntime]
 	switch {
 	case !ok:
-		return fmt.Errorf("this loop runs under gVisor, and docker has no runtime named %s: %s", gvisorRuntime, gvisorRemedy)
+		return fmt.Errorf("docker has no runtime named %s, which a loop under gVisor runs on: %s", gvisorRuntime, gvisorRemedy)
 	case gvisor.Path == "":
 		return fmt.Errorf("docker doesn't show how %s is registered, so the hub can't check its flags: %s", gvisorRuntime, gvisorRemedy)
 	}

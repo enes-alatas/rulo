@@ -257,3 +257,38 @@ func assertOff(t *testing.T, rt *Runtime, calls string) {
 		t.Errorf("the workstation is %+v (%v), want it off", state, err)
 	}
 }
+
+// Health says what each workstation was made to run under, and is read
+// afresh once the hub has stopped one, however recent the last read is.
+func TestHealthSaysWhatAWorkstationRunsUnder(t *testing.T) {
+	rt, calls := gvisorDocker(t, "runsc-rulo", knownRegistration, beforeNoon, `'ps '*)
+  cat <<'PS'
+{"Labels":"rulo.loop.id=l1,rulo.ws.posture=--cap-drop NET_RAW --runtime runsc-rulo --network rulo-egress-loop-l1","State":"running"}
+{"Labels":"rulo.ws.posture=--cap-drop NET_RAW --network rulo-egress-loop-l2,rulo.loop.id=l2","State":"exited"}
+{"Labels":"spool.loop.id=l3","State":"running"}
+PS
+  ;;`)
+	for loopID, want := range map[string]string{"l1": runtime.ContainmentGVisor, "l2": runtime.ContainmentStandard,
+		"l3": runtime.ContainmentStandard, "gone": ""} {
+		if health, err := rt.Health(context.Background(), loopID); err != nil || health.Containment != want {
+			t.Errorf("%s reads %+v (%v), want containment %q", loopID, health, err, want)
+		}
+	}
+	reads := func() (count int) {
+		for _, call := range readCalls(t, calls) {
+			if strings.HasPrefix(call, "ps ") {
+				count++
+			}
+		}
+		return count
+	}
+	if got := reads(); got != 1 {
+		t.Fatalf("four reads in a row asked docker %d times, want once", got)
+	}
+	if err := rt.Halt(context.Background(), "l1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rt.Health(context.Background(), "l1"); err != nil || reads() != 2 {
+		t.Errorf("after a halt docker was asked %d times in all (%v), want again", reads(), err)
+	}
+}

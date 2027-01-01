@@ -104,6 +104,8 @@ func TestDockerRows(t *testing.T) {
 		{"LangfuseFollowsTheWall", langfuseFollowsTheWall},
 		{"AnAgentCreatesAndEditsADockerLoop", anAgentCreatesAndEditsADockerLoop},
 		{"AnAgentGivesADockerLoopASecret", anAgentGivesADockerLoopASecret},
+		{"DockerRefusesGVisorWhereItIsMissing", dockerRefusesGVisorWhereItIsMissing},
+		{"DockerLoopsMoveToGVisorAndBack", dockerLoopsMoveToGVisorAndBack},
 	} {
 		t.Run(row.name, row.run)
 	}

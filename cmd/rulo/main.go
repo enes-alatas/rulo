@@ -753,6 +753,7 @@ func main() {
 			}
 			return nil
 		},
+		GVisorReady:           dockerRuntime.GVisorReady,
 		LoopListenerReachable: listenerReachable,
 		SecretsChanged: func(ctx context.Context) {
 			if err := redactor.Refresh(ctx); err != nil {

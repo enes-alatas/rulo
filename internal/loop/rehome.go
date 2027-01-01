@@ -69,6 +69,7 @@ func rehome(ctx context.Context, deps *Deps, loopRecord *store.Loop) (string, er
 	loopRecord.WorkspacePath = runtime.WorkstationHome
 	loopRecord.RepoPath, loopRecord.WorktreePath, loopRecord.Branch = "", "", ""
 	loopRecord.MemMB, loopRecord.CPUs = memMB, cpus
+	loopRecord.Containment = store.ContainmentStandard
 	return left, nil
 }
 
