@@ -42,6 +42,19 @@ describe('workstationCondition', () => {
     })
   })
 
+  it('reads one stopped for a change of containment as calm, true if the change is taken back (#2097)', () => {
+    const pending = down('containment_pending', "stopped because the loop's containment changed")
+    expect(workstationCondition(pending)).toEqual({
+      status: 'waiting to wake',
+      alert: false,
+      powerOnHelps: true,
+    })
+    expect(workstationNote(pending)).toEqual({
+      text: 'workstation stopped until its next wake',
+      bad: false,
+    })
+  })
+
   it('alerts on a missing or refused login without offering Power on, which cannot fix it', () => {
     expect(workstationCondition(down('unauthenticated'))).toEqual({
       status: 'no Claude login',

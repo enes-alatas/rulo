@@ -44,6 +44,7 @@ import { PaceFacts, PaceRange } from '../components/PaceRange'
 import { useMay } from '../components/Session'
 import { Doing } from '../components/Doing'
 import { Problems } from '../components/Health'
+import { LoopContainment } from '../components/LoopContainment'
 import { LoopConnections } from '../components/LoopConnections'
 import { LoopChangesPanel, LoopProvenance } from '../components/LoopChanges'
 import { needsLogin } from '../session'
@@ -778,6 +779,13 @@ function WorkstationNote({ loop }: { loop: LoopView }) {
           Workstation not built yet. The loop's first wake builds it, or Power on does now.
         </div>
       )
+    case 'containment_pending':
+      return (
+        <div className="ws-off-note">
+          Workstation stopped because the loop's containment changed. Its next wake brings it up, or Power on
+          does now.
+        </div>
+      )
     case 'unauthenticated':
       return (
         <div className="ws-down-note">
@@ -912,6 +920,7 @@ function WorkstationPanel({ loop, runningVerb }: { loop: LoopView; runningVerb: 
         <span className="k">runtime</span>
         <span className="v">{loop.runtime}</span>
       </div>
+      <LoopContainment key={loop.name} loop={loop} />
       <LoopLogin loop={loop} />
       <WorkspaceRows loop={loop} />
       {contained ? (

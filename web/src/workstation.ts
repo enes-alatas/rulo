@@ -4,8 +4,9 @@ import { unmarked } from './marked'
 type Station = Pick<LoopView, 'workstation_up' | 'down_reason' | 'workstation_detail' | 'runtime'>
 
 // What a workstation's condition asks of the operator (#55). A down
-// workstation is one of five things, and only three of them are faults: one
-// the operator switched off, or one no wake has built yet, explains itself;
+// workstation is one of six things, and only three of them are faults: one
+// the operator switched off, one no wake has built yet, or one stopped
+// because the loop's containment changed, explains itself;
 // one that should be running and is not, one with no usable Claude login to
 // run claude under, or one whose claude cannot reach the hub, needs doing
 // something about. The faults are fixed in different places, which is the
@@ -13,7 +14,14 @@ type Station = Pick<LoopView, 'workstation_up' | 'down_reason' | 'workstation_de
 // conjure a login or open a path to the hub.
 export interface WorkstationCondition {
   // the side panel's status word
-  status: 'up' | 'powered off' | 'not built yet' | 'no Claude login' | "can't reach the hub" | 'down'
+  status:
+    | 'up'
+    | 'powered off'
+    | 'not built yet'
+    | 'waiting to wake'
+    | 'no Claude login'
+    | "can't reach the hub"
+    | 'down'
   // a fault the operator must act on, drawn as the alert
   alert: boolean
   // whether Power on is an answer to it
@@ -28,6 +36,8 @@ export function workstationCondition(loop: Station): WorkstationCondition {
     // Power on builds it, as the first wake would.
     case 'not_provisioned':
       return { status: 'not built yet', alert: false, powerOnHelps: true }
+    case 'containment_pending':
+      return { status: 'waiting to wake', alert: false, powerOnHelps: true }
     case 'unauthenticated':
       return { status: 'no Claude login', alert: true, powerOnHelps: false }
     // The machine is up and claude runs; what fails is the path from it to
@@ -87,6 +97,8 @@ function rowNote(loop: Station): { text: string; bad: boolean } | undefined {
       return { text: 'workstation off', bad: false }
     case 'not_provisioned':
       return { text: 'workstation not built yet', bad: false }
+    case 'containment_pending':
+      return { text: 'workstation stopped until its next wake', bad: false }
     case 'unauthenticated':
       return { text: `workstation down: ${claudeLoginDown(loop)}`, bad: true }
     case 'hub_unreachable':

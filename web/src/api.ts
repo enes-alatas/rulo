@@ -102,6 +102,12 @@ export interface LoopView {
   image: string
   mem_mb: number
   cpus: number
+  // A docker loop's containment (ADR-0077): the one chosen, and what its
+  // workstation runs under now, which a moved loop's next wake changes. The
+  // second is '' with no workstation, or before the hub has looked; both are ''
+  // on a bare or cloud loop. Absent from a hub too old to know gVisor.
+  containment?: Containment | ''
+  workstation_containment?: Containment | ''
   tick_interval_sec: number
   min_wake_sec: number
   max_wake_sec: number
@@ -197,8 +203,17 @@ export interface LoopView {
   // operator switched it off, 'not_provisioned' before a wake has built it,
   // 'unauthenticated' when there is no usable Claude login to run under
   // (none is configured, or the API refused the one in use), and
-  // 'unreachable' when it should be running and isn't.
-  down_reason: '' | 'powered_off' | 'not_provisioned' | 'unauthenticated' | 'unreachable' | 'hub_unreachable'
+  // 'unreachable' when it should be running and isn't. 'containment_pending'
+  // is calm: the hub stopped it to move the loop to gVisor, and the next wake
+  // makes the new one.
+  down_reason:
+    | ''
+    | 'powered_off'
+    | 'not_provisioned'
+    | 'unauthenticated'
+    | 'unreachable'
+    | 'hub_unreachable'
+    | 'containment_pending'
   // How the owner is known on the surface the loop writes to them on: the
   // Telegram handle, or the Slack display name. Absent when the loop can't
   // reach its owner there, or the account carries no such name.
@@ -1530,6 +1545,8 @@ export interface PatchLoopResp extends LoopView {
   rotation: Rotation
 }
 
+export type Containment = 'standard' | 'gvisor'
+
 export interface CreateLoopReq {
   name: string
   mission: string
@@ -1553,6 +1570,9 @@ export interface CreateLoopReq {
   image?: string // docker only
   mem_mb?: number // docker only
   cpus?: number // docker only
+  // Docker only, '' or absent = standard. `gvisor` is refused 409
+  // `gvisor_not_ready`, saying what to run, where the machine can't run it.
+  containment?: Containment
   workspace_path?: string // bare only
   workspace_mode?: 'auto' | 'dir' | 'none'
   tick_interval_sec?: number
