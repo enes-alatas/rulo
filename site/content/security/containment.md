@@ -40,6 +40,16 @@ On a Docker Engine older than 28 it can reach services on your machine that
 listen on all its addresses; the hub warns at boot, and
 [Run Rulo as a service](../../run-a-hub/service/) says what to do.
 
+## A stronger box: gVisor
+
+A workstation is a plain container, which shares your machine's kernel, so a
+flaw in that kernel could let a loop out. An admin can run a docker loop under
+gVisor instead, which puts a kernel of its own in between. We strongly
+recommend it for a loop that people outside your team can message, or that
+reads what they write, such as public issues. It costs some speed and memory,
+and you install it on the machine first:
+[Run a loop under gVisor](../../run-a-hub/gvisor/).
+
 ## Bare loops
 
 **Without a reachable Docker daemon, `--runtime auto` refuses to start** and
