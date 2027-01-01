@@ -1,7 +1,14 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, type LoopView, type PromptsChatDraft, type PromptsChatTeam, type Subagents } from '../api'
+import {
+  api,
+  type Containment,
+  type LoopView,
+  type PromptsChatDraft,
+  type PromptsChatTeam,
+  type Subagents,
+} from '../api'
 import {
   CLOUD_TRUST_WARNING,
   EFFORT_OPTIONS,
@@ -12,6 +19,7 @@ import {
   workspaceFieldNote,
   GITHUB_PROXY_DOCS,
 } from '../options'
+import { CONTAINMENT_ADVICE, CONTAINMENT_OPTIONS } from '../containment'
 import { keptModel, ModelChoices, useModelOptions } from '../models'
 import { customModelError } from '../forms'
 import { joinsOnCreate } from '../channels'
@@ -96,6 +104,7 @@ export function NewLoopForm({
   const [capChoice, setCapChoice] = useState<number | 'custom'>(0)
   const [customCap, setCustomCap] = useState('')
   const [runtime, setRuntime] = useState('')
+  const [containment, setContainment] = useState<Containment>('standard')
   const [login, setLogin] = useState('default')
   const [wsPath, setWsPath] = useState('')
   const [wsInfo, setWsInfo] = useState<{ exists: boolean; is_git: boolean } | null>(null)
@@ -263,6 +272,9 @@ export function NewLoopForm({
         // choice existed: the hub resolves its own default, and that cannot
         // be wrong.
         runtime: (chosenRuntime as 'bare' | 'docker' | 'cloud') || undefined,
+        // Omitted for standard, the hub's default, and for a loop that has no
+        // container: a choice made before switching runtime is dropped.
+        containment: chosenRuntime === 'docker' && containment === 'gvisor' ? containment : undefined,
         workspace_path: (!wsLocked && wsPath.trim()) || undefined,
         tick_interval_sec: pace.tick,
         min_wake_sec: pace.min,
@@ -432,6 +444,24 @@ export function NewLoopForm({
           are never passed to a loop (<code>--strict-mcp-config</code>).
         </div>
       </div>
+
+      {chosenRuntime === 'docker' && (
+        <div className="field">
+          <label htmlFor="nl-containment">Containment</label>
+          <select
+            id="nl-containment"
+            value={containment}
+            onChange={(e) => setContainment(e.target.value as Containment)}
+          >
+            {CONTAINMENT_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+          <div className="hint">{CONTAINMENT_ADVICE}</div>
+        </div>
+      )}
 
       {imported && <EgressHints hints={imported.egress} />}
 

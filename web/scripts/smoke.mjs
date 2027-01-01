@@ -508,6 +508,49 @@ try {
   for (const host of ['db.example.com:5432', 'index.crates.io'])
     await see(hosts.getByText(host, { exact: true }), `${host}, which was not selected,`)
 
+  // A docker loop's containment (#2097): picking gVisor says what a move costs
+  // and saves nothing, and Cancel puts the choice back. The hub's refusal is
+  // stubbed, since the machine the walk runs on may have gVisor.
+  step = 'containment'
+  await page.goto(base + '/loops/gardener')
+  const containment = page.getByLabel('containment', { exact: true })
+  const lost = page.getByText('tools installed outside its home', { exact: false })
+  const patches = []
+  const refuseMove = (route) => {
+    if (route.request().method() !== 'PATCH') return route.continue()
+    patches.push(route.request().postDataJSON())
+    return route.fulfill({ status: 409, json: { error: 'install gVisor first', code: 'gvisor_not_ready' } })
+  }
+  await page.route('**/api/loops/gardener', refuseMove)
+  await containment.selectOption('gvisor')
+  await see(lost, 'what a move loses')
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await gone(lost, 'the cancelled move')
+  if ((await containment.inputValue()) !== 'standard') throw new Error(`${step}: Cancel kept gVisor picked`)
+  if (patches.length) throw new Error(`${step}: a move was sent before it was confirmed`)
+  await containment.selectOption('gvisor')
+  await page.getByRole('button', { name: 'Move to gVisor' }).click()
+  await see(page.getByText('install gVisor first'), "the hub's reason")
+  if (JSON.stringify(patches) !== '[{"containment":"gvisor"}]')
+    throw new Error(`${step}: the move sent ${JSON.stringify(patches)}`)
+  await page.unroute('**/api/loops/gardener', refuseMove)
+  // taken back before the loop has moved, the choice costs nothing
+  const notMoved = async (route) => {
+    const response = await route.fetch()
+    const loop = await response.json()
+    return route.fulfill({
+      response,
+      json: { ...loop, containment: 'gvisor', workstation_containment: 'standard' },
+    })
+  }
+  await page.route('**/api/loops/gardener', notMoved)
+  await page.goto(base + '/loops/gardener')
+  await see(page.getByText('Not moved yet', { exact: false }), 'the loop not moved yet')
+  await containment.selectOption('standard')
+  await see(page.getByText('nothing is lost', { exact: false }), 'a move taken back at no cost')
+  await gone(lost, 'the cost of a move not made')
+  await page.unroute('**/api/loops/gardener', notMoved)
+
   // A loop's fixed wake times (#2064): one the hub refuses keeps what was
   // typed under its reason, then one is added, changed and removed. Another
   // set while the form is open is kept, and one removed meanwhile is not
@@ -695,6 +738,27 @@ try {
   )
   if (await page.getByRole('button', { name: 'Create loop' }).isEnabled())
     throw new Error('Create loop is enabled for a cloud loop on a hub not set up for one')
+
+  // The form sends gVisor, which a loop made without it would silently lack,
+  // and shows the hub's refusal (#2097), stubbed as on the loop's page.
+  step = 'New loop, gVisor'
+  await page.goto(base + '/new')
+  const creates = []
+  const refuseCreate = (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    creates.push(route.request().postDataJSON())
+    return route.fulfill({ status: 409, json: { error: 'install gVisor first', code: 'gvisor_not_ready' } })
+  }
+  await page.route('**/api/loops', refuseCreate)
+  await page.getByLabel('Name').fill('triage')
+  await page.getByLabel('Mission').fill('Sort new public issues.')
+  await page.getByLabel('Runtime').selectOption('docker')
+  await page.getByLabel('Containment').selectOption('gvisor')
+  await page.getByRole('button', { name: 'Create loop' }).click()
+  await see(page.getByRole('alert').getByText('install gVisor first'), "the hub's reason in the form")
+  if (creates.length !== 1 || creates[0].runtime !== 'docker' || creates[0].containment !== 'gvisor')
+    throw new Error(`${step}: the form sent ${JSON.stringify(creates)}`)
+  await page.unroute('**/api/loops', refuseCreate)
 
   // Access is a part of Settings since #732; the old address lands there.
   step = 'Access'

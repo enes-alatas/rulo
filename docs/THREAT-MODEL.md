@@ -277,8 +277,8 @@ loop listener.
   token; `get_mission`, under `configure`, is the one tool that answers
   with a mission.
 - No tool sets a loop's containment, so an agent can't take a loop out of
-  gVisor; `get_loop` shows it. An admin sets it in the hub's API (ADR-0077,
-  #2096).
+  gVisor; `get_loop` shows it. An admin sets it in the control room or the
+  hub's API (ADR-0077, #2096, #2097).
 - `configure`'s tools act on docker loops alone. `create_loop` makes one
   on the hub's default image and limits, in no team, and is refused on a
   hub with no docker; `update_loop` and `get_mission` refuse a bare loop
