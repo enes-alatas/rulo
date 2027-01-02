@@ -50,6 +50,15 @@ reads what they write, such as public issues. It costs some speed and memory,
 and you install it on the machine first:
 [Run a loop under gVisor](../../run-a-hub/gvisor/).
 
+| | Standard | gVisor |
+|---|---|---|
+| Kernel | your machine's | gVisor's own |
+| Network | only through the allowlist | the same |
+| Setup | none | install once on the machine |
+| Speed | normal | slower with many files or processes |
+| Extra memory | none | about 100 MB per loop |
+| Past the memory limit | the process is killed | the whole workstation restarts |
+
 ## Bare loops
 
 **Without a reachable Docker daemon, `--runtime auto` refuses to start** and
