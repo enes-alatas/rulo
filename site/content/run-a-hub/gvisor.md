@@ -43,6 +43,9 @@ sudo systemctl reload docker
 docker info --format '{{(index .Runtimes "runsc-rulo").Args}}'    # [--allow-suid --overlay2=none]
 ```
 
+The first command prints `Runtime runsc-rulo not found: adding` the first
+time. That is normal.
+
 The hub needs exactly these two flags:
 
 - `--allow-suid` lets a loop use `sudo` to install tools. It makes the loop
